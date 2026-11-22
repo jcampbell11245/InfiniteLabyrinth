@@ -1,0 +1,73 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/enemies/TankSlime.gd" id="1"]
+[ext_resource type="SpriteFrames" path="res://src/enemies/TankSlimeFrames.tres" id="2"]
+[ext_resource type="AudioStream" path="res://assets/sfx/slime_hit.wav" id="3"]
+[ext_resource type="AudioStream" path="res://assets/sfx/slime_death.wav" id="4"]
+[ext_resource type="AudioStream" path="res://assets/sfx/tank_charge.wav" id="5"]
+[ext_resource type="AudioStream" path="res://assets/sfx/tank_fire.wav" id="6"]
+
+[sub_resource type="RectangleShape2D" id="body"]
+size = Vector2(36, 8)
+
+[sub_resource type="RectangleShape2D" id="hurt"]
+size = Vector2(40, 26)
+
+[node name="TankSlime" type="CharacterBody2D" unique_id=1553201078]
+collision_layer = 2
+collision_mask = 289
+motion_mode = 1
+script = ExtResource("1")
+speed = 14.0
+knockback_speed = 25.0
+health = 10.0
+attack_frame = 3
+attack_end_frame = 4
+attack_cooldown_length = 3.5
+dizzy_offset = Vector2(0, -32)
+coin_reward = 8
+blood_color = Color(0.9, 0.5, 0.15, 1)
+side_wall_margin = 18.0
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1690571865]
+position = Vector2(0, -8)
+sprite_frames = ExtResource("2")
+animation = &"idle_right"
+autoplay = "idle_right"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1271165722]
+position = Vector2(0, 4)
+shape = SubResource("body")
+
+[node name="AttackCooldown" type="Timer" parent="." unique_id=286699713]
+one_shot = true
+
+[node name="Hurtbox" type="Area2D" parent="." unique_id=1368073012]
+collision_layer = 2
+collision_mask = 13
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox" unique_id=1006070220]
+position = Vector2(0, -4)
+shape = SubResource("hurt")
+
+[node name="InvincibilityCooldown" type="Timer" parent="." unique_id=168252793]
+one_shot = true
+
+[node name="Hit" type="AudioStreamPlayer" parent="." unique_id=163989047]
+stream = ExtResource("3")
+bus = &"SFX"
+
+[node name="Death" type="AudioStreamPlayer" parent="." unique_id=301209005]
+stream = ExtResource("4")
+bus = &"SFX"
+
+[node name="Charge" type="AudioStreamPlayer" parent="." unique_id=569521477]
+stream = ExtResource("5")
+bus = &"SFX"
+
+[node name="Fire" type="AudioStreamPlayer" parent="." unique_id=599635468]
+stream = ExtResource("6")
+bus = &"SFX"
+
+[connection signal="area_shape_entered" from="Hurtbox" to="." method="_on_hurtbox_area_shape_entered"]
+[connection signal="timeout" from="InvincibilityCooldown" to="." method="_on_invincibility_cooldown_timeout"]

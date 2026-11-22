@@ -1,0 +1,145 @@
+extends "res://tools/tests/test_case.gd"
+
+# Rocket slimes (missile volleys onto a reticle; a countered missile kills its slime) and tank
+# slimes (a charged, straight, parryable tank missile).
+
+func boot_design(design: RoomDesign) -> Room:
+	Overworld.test_design = design
+	await boot_floor()
+	Overworld.test_design = null # So later tests get real floors
+	return autoload("Game").room_by_id(Overworld.TEST_ROOM_ID)
+
+static func first(room: Room, type: Variant) -> Node:
+	for child in room.get_children():
+		if is_instance_of(child, type) && !child.is_queued_for_deletion():
+			return child
+	return null
+
+# A room with one slime of `kind` in it, quiet: anything it fired while the floor booted is
+# gone and it won't attack on its own during the test.
+func quiet_slime(kind: String) -> Slime:
+	var design := RoomDesign.new()
+	design.set_object(Vector2i(6, 6), kind)
+	var room: Room = await boot_design(design)
+	var slime: Slime = first(room, Slime)
+	slime.reset_to_spawn()
+	slime.attack_cooldown.start(100.0)
+	for child in room.get_children():
+		if child is Projectile:
+			child.free()
+	return slime
+
+# One of `slime`'s missiles, aimed at the player and about to land.
+func falling_missile(slime: RocketSlime) -> RocketMissile:
+	var missile: RocketMissile = (load(RocketSlime.MISSILE_SCENE) as PackedScene).instantiate()
+	slime.room.add_child(missile)
+	missile.launch(slime)
+	missile._set_state(RocketMissile.State.FALLING)
+	missile.global_position = autoload("Game").player.global_position
+	return missile
+
+func test_a_rocket_slime_fires_a_volley_of_missiles() -> void:
+	var slime: RocketSlime = await quiet_slime("rocket_slime")
+	var tuning := autoload("Tuning")
+	slime._shoot()
+	expect_equal(slime.live_missiles().size(), 1, "the first missile goes up at once")
+	expect_equal(slime.volley_left(), tuning.rocket_volley_size - 1, "the rest are still to come")
+	await wait_real(tuning.rocket_volley_interval * tuning.rocket_volley_size + 0.1)
+	expect_equal(slime.live_missiles().size(), tuning.rocket_volley_size, "the whole volley is out")
+	expect(!slime._can_attack(), "no new volley while this one is out")
+
+func test_a_missile_hurts_the_player_in_its_circle() -> void:
+	var slime: RocketSlime = await quiet_slime("rocket_slime")
+	var player: Player = autoload("Game").player
+	falling_missile(slime).explode(true)
+	expect(player.invincibility_cooldown.time_left > 0, "the player was hit")
+
+func test_a_missile_spares_a_player_outside_its_circle_or_rolling() -> void:
+	var slime: RocketSlime = await quiet_slime("rocket_slime")
+	var player: Player = autoload("Game").player
+	var missile := falling_missile(slime)
+	missile.global_position = player.global_position \
+		+ Vector2(autoload("Tuning").rocket_blast_radius + 5, 0)
+	missile.explode(true)
+	expect_equal(player.invincibility_cooldown.time_left, 0.0, "out of the circle: not hit")
+	player.rolling.start(1.0)
+	falling_missile(slime).explode(true)
+	expect_equal(player.invincibility_cooldown.time_left, 0.0, "rolling: not hit")
+	player.rolling.stop()
+
+func test_only_a_swing_after_the_twinkle_counters() -> void:
+	var slime: RocketSlime = await quiet_slime("rocket_slime")
+	var missile := falling_missile(slime)
+	var at := missile.global_position
+	expect(!missile.swing_counters(5000, true, at), "no counter before the twinkle shows")
+	missile._twinkled_at = 1000
+	expect(!missile.swing_counters(999, true, at), "a swing begun before the twinkle is early")
+	expect(missile.swing_counters(1001, true, at), "a swing begun after it counters")
+	expect(!missile.swing_counters(1001, false, at), "the sword has to be out")
+	var far := at + Vector2(autoload("Tuning").rocket_blast_radius \
+		+ autoload("Tuning").rocket_counter_reach + 5, 0)
+	expect(!missile.swing_counters(1001, true, far), "out of reach: no counter")
+
+func test_a_countered_missile_kills_its_slime() -> void:
+	var slime: RocketSlime = await quiet_slime("rocket_slime")
+	var missile := falling_missile(slime)
+	missile.counter()
+	expect_equal(missile.state, RocketMissile.State.RETURNING, "it heads back")
+	await wait_real(autoload("Tuning").rocket_return_time + 0.4)
+	expect(!is_instance_valid(slime) || slime.is_queued_for_deletion(), "the slime is dead")
+
+func test_a_missile_that_lands_calls_off_the_rest_of_the_volley() -> void:
+	var slime: RocketSlime = await quiet_slime("rocket_slime")
+	slime._shoot()
+	var launched := slime.live_missiles()
+	slime.landed_hit()
+	expect_equal(slime.volley_left(), 0, "no more are launched")
+	for missile in launched:
+		expect(missile.is_queued_for_deletion(), "the one still out fizzles")
+	await tree.process_frame
+	expect(slime.live_missiles().is_empty(), "and is gone from its list once freed")
+
+func test_the_tank_charges_then_fires_a_straight_missile() -> void:
+	var tank: TankSlime = await quiet_slime("tank_slime")
+	var player: Player = autoload("Game").player
+	player.global_position = tank.global_position + Vector2(-100, 30)
+	tank._start_attack()
+	await wait_real(0.45) # Past the frames before the charge
+	expect(tank.is_charging(), "the cannon is charging")
+	expect(first(tank.room, Projectile) == null, "nothing fired yet")
+	await wait_real(autoload("Tuning").tank_charge_time + 0.2)
+	var missile: Projectile = first(tank.room, Projectile)
+	expect(missile != null, "it fired")
+	if missile == null:
+		return
+	expect(missile.homing_target == null, "the missile doesn't home")
+	var heading := missile._heading
+	expect(heading.x < 0 && heading.y > 0, "aimed at the player, down and to the left")
+	player.global_position = tank.global_position + Vector2(0, -100)
+	for i in 5:
+		await tree.physics_frame
+	expect(missile._heading.is_equal_approx(heading), "it flies straight on when the player moves")
+
+func test_a_batted_back_tank_missile_flies_at_the_tank() -> void:
+	var tank: TankSlime = await quiet_slime("tank_slime")
+	var player: Player = autoload("Game").player
+	player.global_position = tank.global_position + Vector2(-100, 0)
+	tank._shoot()
+	var missile: Projectile = first(tank.room, Projectile)
+	missile.global_position = player.global_position + Vector2(10, 0)
+	missile.deflect("right")
+	expect(!missile.hostile_to_player, "it's the player's now")
+	expect_near(missile.damage, autoload("Tuning").tank_missile_reflected_damage, 0.001,
+		"it hits for the batted-back damage")
+	var to_tank := missile.global_position.direction_to(tank.global_position)
+	expect(missile._heading.dot(to_tank) > 0.99, "aimed at the tank")
+	expect(missile.homing_target == null, "still not homing")
+
+func test_slimes_are_in_the_room_creator() -> void:
+	for kind: String in ["rocket_slime", "tank_slime"]:
+		expect(RoomDesign.OBJECT_SCENES.has(kind), "%s has a scene" % kind)
+		expect(RoomDesign.OBJECT_CHARS.has(kind), "%s has an export character" % kind)
+	var design := RoomDesign.new()
+	design.set_object(Vector2i(1, 1), "rocket_slime")
+	design.set_object(Vector2i(2, 1), "tank_slime")
+	expect_equal(design.enemy_count(), 2, "both count towards clearing the room")
