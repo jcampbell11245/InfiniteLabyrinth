@@ -188,6 +188,44 @@ func test_pressure_plate_rises_when_left() -> void:
 	await physics_frames(2)
 	expect_equal(layer(room).get_cell_atlas_coords(0, cell).x, SpecialTiles.Frame.PLATE, "raised as soon as it's left")
 
+# A plate twinkles a parry window before it goes live, as an enemy does before it strikes.
+func test_plate_twinkles_a_parry_window_before_going_live() -> void:
+	var tuning := autoload("Tuning")
+	tuning.plate_delay = tuning.parry_window + 0.4
+	var design := RoomDesign.new()
+	design.set_cell(Vector2i(4, 6), RoomDesign.Cell.PLATE)
+	var room: Room = await boot_design(design)
+	var cell := RoomDesign.tile_cell(Vector2i(4, 6))
+	stand_on(room, Vector2i(4, 6))
+	await physics_frames(3)
+	expect(!layer(room)._tiles[cell].get("twinkled", false), "no twinkle as it clicks down")
+	await wait_real(0.4 + 0.05)
+	expect_equal(layer(room)._tiles[cell].phase, SpecialTiles.Phase.WARNING, "not live yet")
+	expect(layer(room)._tiles[cell].get("twinkled", false), "but twinkled a parry window ahead")
+
+# Standing on a plate, a swing in that window breaks it before it can shock: no damage.
+func test_countering_the_plate_underfoot_breaks_it_without_damage() -> void:
+	var tuning := autoload("Tuning")
+	tuning.plate_delay = tuning.parry_window + 0.3
+	var design := RoomDesign.new()
+	design.set_cell(Vector2i(4, 6), RoomDesign.Cell.PLATE)
+	var room: Room = await boot_design(design)
+	var cell := RoomDesign.tile_cell(Vector2i(4, 6))
+	player().direction = Direction.RIGHT
+	stand_on(room, Vector2i(4, 6))
+	var before := player().level_countdown.time_left
+	var started := Time.get_ticks_msec()
+	await wait_real(0.3 + 0.05) # Into the window
+	Input.action_press("melee_attack")
+	await physics_frames(4)
+	Input.action_release("melee_attack")
+	await wait_real(tuning.parry_window + tuning.plate_live_time)
+	expect_equal(layer(room)._tiles[cell].phase, SpecialTiles.Phase.BROKEN, "broken by the counter")
+	# The countdown is health and ticks away by itself, so only a drop beyond that is a shock.
+	var lost := before - player().level_countdown.time_left - (Time.get_ticks_msec() - started) / 1000.0
+	var shock := maxf(tuning.shock_damage * tuning.seconds_per_damage, 1.0)
+	expect(lost < shock * 0.5, "and never shocked (lost %.2f s)" % lost)
+
 # Held in paste, an enemy walks as usual until its next step would take it past the paste's
 # reach; then it goes nowhere, though it's still walking (straining on the spot).
 func test_enemies_strain_at_the_edge_of_paste() -> void:
