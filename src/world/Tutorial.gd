@@ -6,7 +6,7 @@ extends Node
 #
 # Talking to the merchant in the start room gets WELCOME (Merchant says it); once it's moved
 # on, the start room's lever-locked door opens. Walking into the first room has him speak up
-# about the minimap, though he isn't there, and opening that room's chest has him explain
+# about the minimap, though he isn't there, with a Spotlight on it, and opening that room's chest has him explain
 # the key. His remote lines wait for the player to finish walking through a doorway, so the
 # box doesn't freeze them mid-step, and for the room to be mostly faded in
 # (ROOM_LINE_FADE), so it's in view before the game pauses.
@@ -77,17 +77,19 @@ const ROLL_ROOM := 4 # Room id of the fifth, with the line of pitfalls
 const KNIGHT_ROOM := 5 # Room id of the sixth, with the heavy attack knight
 const WIZARD_ROOM := 6 # Room id of the seventh, with the wizard
 const KEY_LINE_DELAY := 0.6 # Seconds after the chest opens, so the key is seen popping out
+const MINIMAP_NODE := "MinimapLayer/Minimap" # Under the GameCamera
 const ROOM_LINE_FADE := 0.75 # How far a room has faded in (0 to 1) before he speaks there
 
 var _dialogue: DialogueBox
 var _said := {} # Lines already said, so each is said once
 # Lines waiting to be said, in order, once the player is free to hear them: each
 # {"lines": Array[String], "wait": game seconds before they may start, counted once the
-# player's room is mostly faded in, "then": Callable}.
+# player's room is mostly faded in, "before": Callable called as they start (or invalid),
+# "then": Callable}.
 var _queue: Array[Dictionary] = []
 var _then := Callable() # Called once the lines being said are moved on
 var _spotlight: Spotlight
-var _freeze_action := "" # The action that lets a frozen, spotlit moment go, and is done then
+var _freeze_action := "" # The action that lets a frozen, spotlit moment go, and is done then; "" for none
 var _goblin: TutorialGoblin
 var _double_goblin: TutorialGoblin
 var _wizard: Enemy # A TutorialWizard (no class_name; see there)
@@ -146,34 +148,40 @@ func _process(delta: float) -> void:
 		return
 	_queue.pop_front()
 	_then = next["then"]
+	var before: Callable = next["before"]
+	if before.is_valid():
+		before.call()
 	_say_now(next["lines"])
 
 # Pressing the frozen moment's action lets the game go, and the same press does it (the
 # press came while paused, so the player didn't see it): attack swings, roll rolls.
 func _input(event: InputEvent) -> void:
-	if _spotlight == null || !_dialogue.visible || !event.is_action_pressed(_freeze_action):
+	if _spotlight == null || _freeze_action == "" || !_dialogue.visible 			|| !event.is_action_pressed(_freeze_action):
 		return
+	var action := _freeze_action # Closing the box clears it
 	_dialogue.close()
-	if _freeze_action == "melee_attack":
+	if action == "melee_attack":
 		Game.player.queue_swing()
-	elif _freeze_action == "roll":
+	elif action == "roll":
 		Game.player.queue_roll()
 
 # True while the merchant has something to say or is saying it.
 func is_speaking() -> bool:
 	return _dialogue.visible || !_queue.is_empty()
 
-# Queues `lines` to say once, `delay` game seconds from now, then calls `then` once they've
-# been moved on. A line already said (by `id`) isn't said again.
-func _say_once(id: String, lines: Array[String], delay := 0.0, then := Callable()) -> void:
+# Queues `lines` to say once, `delay` game seconds from now, calling `before` just as they
+# start (to light something up) and `then` once they've been moved on. A line already said
+# (by `id`) isn't said again.
+func _say_once(id: String, lines: Array[String], delay := 0.0, then := Callable(),
+		before := Callable()) -> void:
 	if _said.has(id):
 		return
 	_said[id] = true
-	_say(lines, delay, then)
+	_say(lines, delay, then, before)
 
 # Queues `lines` to say, as _say_once does, however often they've been said before.
-func _say(lines: Array[String], delay := 0.0, then := Callable()) -> void:
-	_queue.append({"lines": lines, "wait": delay, "then": then})
+func _say(lines: Array[String], delay := 0.0, then := Callable(), before := Callable()) -> void:
+	_queue.append({"lines": lines, "wait": delay, "then": then, "before": before})
 
 func _say_now(lines: Array[String]) -> void:
 	Music.play_through_pause(true)
@@ -184,6 +192,7 @@ func _on_dialogue_finished() -> void:
 	if _spotlight != null:
 		_spotlight.hide_light()
 		_spotlight = null
+	_freeze_action = ""
 	var then := _then
 	_then = Callable()
 	if then.is_valid():
@@ -201,9 +210,18 @@ func _freeze_on(at: Vector2, id: String, lines: Array[String], action: String) -
 	_spotlight.show_on(at)
 	_say_now(lines)
 
+# Lights up the minimap in the corner of the HUD, for the lines about it.
+func _light_minimap() -> void:
+	var minimap := Game.camera.get_node_or_null(MINIMAP_NODE) as Control
+	if minimap == null:
+		return
+	_spotlight = Spotlight.new()
+	add_child(_spotlight)
+	_spotlight.show_on_screen_rect(minimap.get_global_rect())
+
 func _on_room_entered(id: int) -> void:
 	if id == MINIMAP_ROOM:
-		_say_once("minimap", MINIMAP)
+		_say_once("minimap", MINIMAP, 0.0, Callable(), _light_minimap)
 	elif id == PARRY_ROOM && _goblin != null:
 		var goblin_line: Array[String] = [GOBLIN % button_name("melee_attack")]
 		_say_once("goblin", goblin_line)

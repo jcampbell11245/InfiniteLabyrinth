@@ -122,7 +122,9 @@ func test_merchant_speaks_in_the_first_room() -> void:
 	expect(await _wait_for(func() -> bool: return box.visible, 4.0), "he speaks up on entering")
 	expect(room0.fade_in_progress() >= Tutorial.ROOM_LINE_FADE, "once it's mostly faded in")
 	expect_equal(box._lines, Tutorial.MINIMAP, "about the minimap")
+	expect(tutorial._spotlight != null, "with a spotlight on it")
 	await _dismiss(box)
+	expect(tutorial._spotlight == null, "which goes once he's done")
 	autoload("Game").room_entered.emit(0)
 	await tree.process_frame
 	await tree.process_frame
