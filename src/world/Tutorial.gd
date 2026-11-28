@@ -24,23 +24,23 @@ extends Node
 # him say MULTIPLE_PARRIES; parrying that one dazes it, and the room opens once it's dead.
 # Its swings land if they aren't parried, but cost the player nothing (there's no timer).
 #
-# The fourth room has a line of pitfalls across it, one tile wide, between its doors.
+# The fourth room teaches the spin attack, round three TutorialGoblins (rush_lesson).
+# Walking in, he warns of group attacks and says how to spin (GROUP_RUSH); once that's
+# moved on they all rush the player at once. A spin catching them mid-swing dazes them for
+# good, and the room opens once they're dead.
+#
+# The fifth room has a line of pitfalls across it, one tile wide, between its doors.
 # Walking in, he tells the player how to roll over it (ROLL).
 #
-# The fifth room teaches rolling through attacks, round a TutorialKnight whose every swing
+# The sixth room teaches rolling through attacks, round a TutorialKnight whose every swing
 # is the red heavy attack, which can't be parried. The moment its first red star shows, the
 # game freezes with a Spotlight on the star and ROLL_THROUGH; pressing roll (or moving the
 # line on) lets the game go, and the same press rolls. Struck from behind, the knight is
 # dazed for good, and the room opens once it's dead.
 #
-# The sixth room teaches deflecting, round a TutorialWizard. Walking in, he says to hit its
+# The seventh room teaches deflecting, round a TutorialWizard. Walking in, he says to hit its
 # fireballs back (DEFLECT); once that's moved on it starts casting. It never bats one back,
 # and the first fireball the player returns finishes it, opening the room.
-#
-# The seventh room teaches the spin attack, round three TutorialGoblins (rush_lesson).
-# Walking in, he warns of group attacks and says how to spin (GROUP_RUSH); once that's
-# moved on they all rush the player at once. A spin catching them mid-swing dazes them for
-# good, and the room opens once they're dead.
 
 const WELCOME: Array[String] = [
 	"Welcome to Infinite Labyrinth. [insert story]",
@@ -68,10 +68,10 @@ const SPIN := "Hold %s to charge a spin attack and release!" # %s: the attack bu
 const MINIMAP_ROOM := 0 # Room id of the first tutorial room, which holds the chest
 const PARRY_ROOM := 1 # Room id of the second, with the lesson goblin
 const DOUBLE_PARRY_ROOM := 2 # Room id of the third, with the double attack goblin
-const ROLL_ROOM := 3 # Room id of the fourth, with the line of pitfalls
-const KNIGHT_ROOM := 4 # Room id of the fifth, with the heavy attack knight
-const WIZARD_ROOM := 5 # Room id of the sixth, with the wizard
-const RUSH_ROOM := 6 # Room id of the seventh, with the goblin pack
+const RUSH_ROOM := 3 # Room id of the fourth, with the goblin pack
+const ROLL_ROOM := 4 # Room id of the fifth, with the line of pitfalls
+const KNIGHT_ROOM := 5 # Room id of the sixth, with the heavy attack knight
+const WIZARD_ROOM := 6 # Room id of the seventh, with the wizard
 const KEY_LINE_DELAY := 0.6 # Seconds after the chest opens, so the key is seen popping out
 const ROOM_LINE_FADE := 0.75 # How far a room has faded in (0 to 1) before he speaks there
 
