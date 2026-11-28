@@ -116,11 +116,11 @@ func test_merchant_speaks_in_the_first_room() -> void:
 	autoload("Game").room_entered.emit(0)
 	var box: DialogueBox = tutorial._dialogue
 	var room0: Room = world.rooms_by_id[0]
-	await wait_real(Tutorial.ROOM_LINE_DELAY + 0.2)
-	expect(room0.is_fading_in(), "the room is still fading in")
+	await wait_real(0.4)
+	expect(room0.fade_in_progress() < Tutorial.ROOM_LINE_FADE, "the room is still fading in")
 	expect(!box.visible, "so he waits")
 	expect(await _wait_for(func() -> bool: return box.visible, 4.0), "he speaks up on entering")
-	expect(!room0.is_fading_in(), "once it's fully faded in")
+	expect(room0.fade_in_progress() >= Tutorial.ROOM_LINE_FADE, "once it's mostly faded in")
 	expect_equal(box._lines, Tutorial.MINIMAP, "about the minimap")
 	await _dismiss(box)
 	autoload("Game").room_entered.emit(0)

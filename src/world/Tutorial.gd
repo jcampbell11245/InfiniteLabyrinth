@@ -8,8 +8,8 @@ extends Node
 # on, the start room's lever-locked door opens. Walking into the first room has him speak up
 # about the minimap, though he isn't there, and opening that room's chest has him explain
 # the key. His remote lines wait for the player to finish walking through a doorway, so the
-# box doesn't freeze them mid-step, and for the room to finish fading in, so it's all in
-# view before the game pauses.
+# box doesn't freeze them mid-step, and for the room to be mostly faded in
+# (ROOM_LINE_FADE), so it's in view before the game pauses.
 #
 # The second room is the parry lesson, round a TutorialGoblin that can't hurt the player
 # or be beaten out of turn; the room stays locked until it's dead. Walking in, he tells the
@@ -73,13 +73,13 @@ const KNIGHT_ROOM := 4 # Room id of the fifth, with the heavy attack knight
 const WIZARD_ROOM := 5 # Room id of the sixth, with the wizard
 const RUSH_ROOM := 6 # Room id of the seventh, with the goblin pack
 const KEY_LINE_DELAY := 0.6 # Seconds after the chest opens, so the key is seen popping out
-const ROOM_LINE_DELAY := 0.2 # Seconds after a room has faded in, so it's seen for a beat first
+const ROOM_LINE_FADE := 0.75 # How far a room has faded in (0 to 1) before he speaks there
 
 var _dialogue: DialogueBox
 var _said := {} # Lines already said, so each is said once
 # Lines waiting to be said, in order, once the player is free to hear them: each
 # {"lines": Array[String], "wait": game seconds before they may start, counted once the
-# player's room has faded in, "then": Callable}.
+# player's room is mostly faded in, "then": Callable}.
 var _queue: Array[Dictionary] = []
 var _then := Callable() # Called once the lines being said are moved on
 var _spotlight: Spotlight
@@ -134,7 +134,7 @@ func _process(delta: float) -> void:
 	if player == null || player.in_transition || _dialogue.visible:
 		return
 	var room := Game.room_by_id(player.current_room)
-	if room != null && room.is_fading_in():
+	if room != null && room.fade_in_progress() < ROOM_LINE_FADE:
 		return
 	var next: Dictionary = _queue[0]
 	next["wait"] = float(next["wait"]) - delta
@@ -195,20 +195,20 @@ func _freeze_on(at: Vector2, id: String, lines: Array[String], action: String) -
 
 func _on_room_entered(id: int) -> void:
 	if id == MINIMAP_ROOM:
-		_say_once("minimap", MINIMAP, ROOM_LINE_DELAY)
+		_say_once("minimap", MINIMAP)
 	elif id == PARRY_ROOM && _goblin != null:
 		var goblin_line: Array[String] = [GOBLIN % button_name("melee_attack")]
-		_say_once("goblin", goblin_line, ROOM_LINE_DELAY)
+		_say_once("goblin", goblin_line)
 	elif id == DOUBLE_PARRY_ROOM && _double_goblin != null:
 		_double_goblin.start_attacking()
 	elif id == ROLL_ROOM:
 		var roll_line: Array[String] = [ROLL % button_name("roll")]
-		_say_once("roll", roll_line, ROOM_LINE_DELAY)
+		_say_once("roll", roll_line)
 	elif id == WIZARD_ROOM && _wizard != null:
-		_say_once("deflect", DEFLECT, ROOM_LINE_DELAY, Callable(_wizard, "start_attacking"))
+		_say_once("deflect", DEFLECT, 0.0, Callable(_wizard, "start_attacking"))
 	elif id == RUSH_ROOM && !_pack.is_empty():
 		var lines: Array[String] = [GROUP_RUSH, SPIN % button_name("melee_attack")]
-		_say_once("group rush", lines, ROOM_LINE_DELAY, _rush)
+		_say_once("group rush", lines, 0.0, _rush)
 
 # The pack starts attacking, all rushing in together as soon as they're in the fight.
 func _rush() -> void:
