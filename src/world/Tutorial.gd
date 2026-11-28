@@ -22,6 +22,9 @@ extends Node
 # comes at the player as they walk in. Parrying its first swing starts its second and has
 # him say MULTIPLE_PARRIES; parrying that one dazes it, and the room opens once it's dead.
 # Its swings land if they aren't parried, but cost the player nothing (there's no timer).
+#
+# The fourth room has a line of pitfalls across it, one tile wide, between its doors.
+# Walking in, he tells the player how to roll over it (ROLL).
 
 const WELCOME: Array[String] = [
 	"Welcome to Infinite Labyrinth. [insert story]",
@@ -39,11 +42,13 @@ const GOBLIN := "A goblin! Quick, use %s to attack it!" # %s: the attack button
 const NOT_LIKE_THAT: Array[String] = ["Not like that! Wait for the right moment then parry its attack!"]
 const STRIKE_NOW: Array[String] = ["Strike now!"]
 const DAZED: Array[String] = ["Quick, while he's dazed!"]
+const ROLL := "You can roll over gaps by pressing %s" # %s: the roll button
 const MULTIPLE_PARRIES: Array[String] = ["Sometimes you'll need to parry multiple times to stun an enemy"]
 
 const MINIMAP_ROOM := 0 # Room id of the first tutorial room, which holds the chest
 const PARRY_ROOM := 1 # Room id of the second, with the lesson goblin
 const DOUBLE_PARRY_ROOM := 2 # Room id of the third, with the double attack goblin
+const ROLL_ROOM := 3 # Room id of the fourth, with the line of pitfalls
 const KEY_LINE_DELAY := 0.6 # Seconds after the chest opens, so the key is seen popping out
 const ROOM_LINE_DELAY := 0.4 # Seconds after walking into a room, so it's faded in first
 
@@ -57,11 +62,11 @@ var _spotlight: Spotlight
 var _goblin: TutorialGoblin
 var _double_goblin: TutorialGoblin
 
-# The name of the attack button on the device the player last used, for GOBLIN.
-static func attack_button() -> String:
+# The name of `action`'s button on the device the player last used, for GOBLIN and ROLL.
+static func button_name(action: String) -> String:
 	if InputGlyphs.device() == InputGlyphs.Device.KEYBOARD:
-		return Bindings.key_name(Bindings.key_for("melee_attack"))
-	return Bindings.pad_label("melee_attack")
+		return Bindings.key_name(Bindings.key_for(action))
+	return Bindings.pad_label(action)
 
 func _ready() -> void:
 	# Runs while paused, to let an attack press end the frozen STRIKE_NOW moment.
@@ -146,7 +151,10 @@ func _on_room_entered(id: int) -> void:
 	if id == MINIMAP_ROOM:
 		_say_once("minimap", MINIMAP, ROOM_LINE_DELAY)
 	elif id == PARRY_ROOM && _goblin != null:
-		var goblin_line: Array[String] = [GOBLIN % attack_button()]
+		var goblin_line: Array[String] = [GOBLIN % button_name("melee_attack")]
 		_say_once("goblin", goblin_line, ROOM_LINE_DELAY)
 	elif id == DOUBLE_PARRY_ROOM && _double_goblin != null:
 		_double_goblin.start_attacking()
+	elif id == ROLL_ROOM:
+		var roll_line: Array[String] = [ROLL % button_name("roll")]
+		_say_once("roll", roll_line, ROOM_LINE_DELAY)

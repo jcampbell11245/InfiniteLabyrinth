@@ -159,7 +159,7 @@ func test_parry_lesson() -> void:
 	player.current_room = Tutorial.PARRY_ROOM
 	game.room_entered.emit(Tutorial.PARRY_ROOM)
 	expect(await _wait_for(func() -> bool: return box.visible, 2.0), "he speaks on entering")
-	expect(box._lines[0].contains(Tutorial.attack_button()), "naming the attack button")
+	expect(box._lines[0].contains(Tutorial.button_name("melee_attack")), "naming the attack button")
 	expect(room.has_locked_doors(), "the room is locked until the goblin is beaten")
 	await _dismiss(box)
 
@@ -258,4 +258,28 @@ func test_double_parry_lesson() -> void:
 	expect_equal(goblin.stage, TutorialGoblin.Stage.DAZED, "the second parry dazes it")
 	await wait_real(0.3)
 	expect(!box.visible, "he says nothing more")
+	_leave_tutorial()
+
+func test_roll_lesson() -> void:
+	var world := await _boot_tutorial()
+	var game := autoload("Game")
+	var tutorial := _script(world)
+	var box: DialogueBox = tutorial._dialogue
+	var room: Room = world.rooms_by_id[Tutorial.ROLL_ROOM]
+	# A line of pits, one tile wide, from the top wall to the bottom one, with no floor under it.
+	var pits: TileMap = room.get_node("Pitfalls")
+	var tiles: TileMap = room.get_node("Tiles")
+	var column: int = room.door_line # Down the middle
+	for y in range(Room.FLOOR_FIRST, room.floor_last + 1):
+		for x in range(Room.FLOOR_FIRST, room.floor_last + 1):
+			var cell := Vector2i(x, y)
+			expect_equal(pits.get_cell_source_id(0, cell) != -1, x == column, "pit at %s" % cell)
+			expect_equal(tiles.get_cell_source_id(0, cell) == -1, x == column, "no floor at %s" % cell)
+	expect(!room.has_locked_doors(), "nothing locks its doors")
+
+	game.player.current_room = Tutorial.ROLL_ROOM
+	game.room_entered.emit(Tutorial.ROLL_ROOM)
+	expect(await _wait_for(func() -> bool: return box.visible, 2.0), "he speaks on entering")
+	expect_equal(box._lines, [Tutorial.ROLL % Tutorial.button_name("roll")], "naming the roll button")
+	await _dismiss(box)
 	_leave_tutorial()

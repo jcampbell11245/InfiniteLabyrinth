@@ -174,7 +174,8 @@ parry lesson against a goblin that can't hurt the player (`TutorialGoblin`): it 
 their first attacks, then the game freezes with a spotlight on its parry star until they
 strike. The third room's goblin only throws double attacks, and its swings land if they
 aren't parried (taking no time off): after the first parry he explains that some enemies
-take more than one, and the second parry dazes it
+take more than one, and the second parry dazes it. The fourth room has a line of
+pitfalls across it, one tile wide, and he tells the player which button rolls over gaps
 (`src/world/Tutorial.gd` holds his lines). One key opens the tutorial's end room (`Tuning.tutorial_keys_to_finish`),
 and its exit goes back to the title screen.
 
