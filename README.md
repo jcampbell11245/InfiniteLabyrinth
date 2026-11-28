@@ -179,7 +179,8 @@ pitfalls across it, one tile wide, and he tells the player which button rolls ov
 fifth room's knight (`TutorialKnight`) only uses its red heavy attack: the game freezes with a
 spotlight on its first red star while he says to roll through it and strike from behind. The
 sixth room's wizard waits while he says to hit its fireballs back, then casts; it never bats
-one back, and only a returned fireball hurts it
+one back, and only a returned fireball hurts it. In the seventh room he warns of group attacks
+and says how to charge a spin, then its three goblins rush the player together
 (`src/world/Tutorial.gd` holds his lines). One key opens the tutorial's end room (`Tuning.tutorial_keys_to_finish`),
 and its exit goes back to the title screen.
 

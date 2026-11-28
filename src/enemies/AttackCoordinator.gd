@@ -25,6 +25,7 @@ var _rushers: Array[Enemy] = [] # In the group rush under way; see Group rushes
 var _rush_time := 0.0 # Seconds since it started
 var _rush_launched := false # Its swings have started
 var _next_rush := -1.0 # Seconds of fighting until the next; -1 until rolled
+var _rush_at_size := 0 # rush_when(): rush as soon as this many are in the fight; 0 for none
 
 # The coordinator for `room`, made on first use.
 static func for_room(room: Node) -> AttackCoordinator:
@@ -165,8 +166,22 @@ func rush_active() -> bool:
 func rusher_count() -> int:
 	return _rushers.size()
 
-# Counts down to the next rush and starts it. True if one started.
+# Starts a group rush as soon as `count` members are circling the player, instead of
+# waiting out the countdown (the tutorial's group rush lesson). Nobody gets a turn of their
+# own meanwhile, so the first attack is the rush. Waiting for them to close in matters: a
+# rush gives them only Tuning.group_rush_gather_time to reach their sides.
+func rush_when(count: int) -> void:
+	_rush_at_size = count
+
+# Counts down to the next rush and starts it. True if one started, or turns are held back
+# for one (rush_when).
 func _update_rush_countdown(delta: float) -> bool:
+	if _rush_at_size > 0:
+		if _last_seen.size() < _rush_at_size || _circling_count() < _rush_at_size || _anyone_swinging():
+			return true
+		_rush_at_size = 0
+		_next_rush = -1.0
+		return _start_rush()
 	if _last_seen.size() < Tuning.group_rush_min:
 		_next_rush = -1.0 # Starts again when there's a pack
 		return false

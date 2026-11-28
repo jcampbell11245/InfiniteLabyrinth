@@ -381,3 +381,56 @@ func test_deflect_lesson() -> void:
 	await tree.process_frame
 	expect(!room.has_locked_doors(), "beating it opens the room")
 	_leave_tutorial()
+
+func test_group_rush_lesson() -> void:
+	var world := await _boot_tutorial()
+	var game := autoload("Game")
+	var tutorial := _script(world)
+	var box: DialogueBox = tutorial._dialogue
+	var room: Room = world.rooms_by_id[Tutorial.RUSH_ROOM]
+	var pack: Array[TutorialGoblin] = []
+	for child in room.get_children():
+		if child is TutorialGoblin:
+			pack.append(child)
+	expect_equal(pack.size(), 3, "three goblins")
+	var player: Player = game.player
+	player.position = room.position + room.centre + Vector2(-40, 0)
+	player.current_room = Tutorial.RUSH_ROOM
+	game.room_entered.emit(Tutorial.RUSH_ROOM)
+	expect(room.has_locked_doors(), "the room is locked until they're beaten")
+	expect(await _wait_for(func() -> bool: return box.visible, 2.0), "he speaks on entering")
+	expect_equal(box._lines, [Tutorial.GROUP_RUSH, Tutorial.SPIN % Tutorial.button_name("melee_attack")],
+		"about group attacks and the spin, naming the attack button")
+	for goblin in pack:
+		expect_equal(goblin.stage, TutorialGoblin.Stage.GUARDING, "they wait for him to finish")
+	await _dismiss(box)
+
+	# They all rush in together; a spin catching them mid-swing dazes (or kills) them.
+	var coordinator := AttackCoordinator.for_room(room)
+	expect(await _wait_for(func() -> bool: return coordinator.rusher_count() == 3, 3.0), "all three rush at once")
+	var swinging := func() -> bool:
+		return pack.all(func(g: TutorialGoblin) -> bool: return g._animation_is("slash"))
+	expect(await _wait_for(swinging, 4.0), "and swing together")
+	var health_before := pack[0].health
+	pack[0].take_damage(Direction.RIGHT, 5.0)
+	expect_equal(pack[0].health, health_before, "a sword hit mid-rush does no harm")
+	for goblin in pack:
+		goblin.invincibility_cooldown.stop()
+		goblin.spin_hit()
+	await tree.process_frame
+	for goblin: Variant in pack:
+		if is_instance_valid(goblin) && (goblin as TutorialGoblin).health > 0:
+			expect_equal((goblin as TutorialGoblin).stage, TutorialGoblin.Stage.DAZED, "the spin dazes it")
+
+	for i in 30:
+		# Untyped: a dead goblin is a freed object, which a typed lambda can't take.
+		var left := pack.filter(func(g: Variant) -> bool: return is_instance_valid(g) && (g as Enemy).health > 0)
+		if left.is_empty():
+			break
+		for goblin: Enemy in left:
+			goblin.invincibility_cooldown.stop()
+			goblin.take_damage(Direction.RIGHT, 1.0)
+		await tree.process_frame
+	await tree.process_frame
+	expect(!room.has_locked_doors(), "beating them opens the room")
+	_leave_tutorial()

@@ -16,6 +16,11 @@ extends MeleeEnemy
 # - DAZED (parried): dazed for good, the daze never running down, and now it takes damage,
 #   so the player can finish it off.
 #
+# With rush_lesson (the group rush lesson, three of them) the tutorial has the room's
+# AttackCoordinator rush all of them in together as soon as they start attacking, and a
+# spin that catches one mid-swing lands as it would on any goblin, dazing it for good (or
+# killing it). Their windups aren't held open, so a rush that isn't spun or parried lands.
+#
 # With double_lesson (the double parry lesson) every swing is a double attack: parrying the
 # first starts the follow-up (sending `followed_up`) instead of dazing it, and only the
 # second parry dazes it. The player knows how to parry by then, so its windows aren't held
@@ -35,9 +40,11 @@ const LESSON_STUN := 1.0 # Seconds the daze starts at; it never runs down from t
 const FIRST_SWING_DELAY := 0.8
 
 @export var double_lesson := false # Every swing is a double attack; see above
+@export var rush_lesson := false # A spin mid-swing lands; see above
 
 var stage := Stage.GUARDING
 var _has_twinkled := false
+var _spun := false # The hit being taken is a spin's
 var _held_star: HeldTwinkle # On its blade while the parry window is held open
 
 func _ready() -> void:
@@ -79,7 +86,7 @@ func _on_player_sword(from_direction: String) -> void:
 # Anything that isn't a parry is shrugged off until it's dazed: sword hits that get past
 # its guard, arrows, blasts.
 func take_damage(from_direction: String, amount: float) -> void:
-	if stage == Stage.DAZED:
+	if stage == Stage.DAZED || _spun && rush_lesson && _animation_is("slash"):
 		super(from_direction, amount)
 	else:
 		_lesson_block(from_direction)
@@ -111,11 +118,16 @@ func _lesson_block(from_direction: String) -> void:
 	else:
 		_block_counter_pending = true
 
+func spin_hit() -> void:
+	_spun = true
+	super()
+	_spun = false
+
 # Its star shows: hold the parry window open until the player parries (not in the double
-# parry lesson).
+# parry or group rush lessons).
 func _twinkle() -> void:
 	super()
-	if stage != Stage.ATTACKING || double_lesson:
+	if stage != Stage.ATTACKING || double_lesson || rush_lesson:
 		return
 	_parry_timer.paused = true
 	_drop_held_star()

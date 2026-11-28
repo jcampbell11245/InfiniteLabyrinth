@@ -35,6 +35,11 @@ extends Node
 # The sixth room teaches deflecting, round a TutorialWizard. Walking in, he says to hit its
 # fireballs back (DEFLECT); once that's moved on it starts casting. It never bats one back,
 # and the first fireball the player returns finishes it, opening the room.
+#
+# The seventh room teaches the spin attack, round three TutorialGoblins (rush_lesson).
+# Walking in, he warns of group attacks and says how to spin (GROUP_RUSH); once that's
+# moved on they all rush the player at once. A spin catching them mid-swing dazes them for
+# good, and the room opens once they're dead.
 
 const WELCOME: Array[String] = [
 	"Welcome to Infinite Labyrinth. [insert story]",
@@ -56,6 +61,8 @@ const ROLL := "You can roll over gaps by pressing %s" # %s: the roll button
 const MULTIPLE_PARRIES: Array[String] = ["Sometimes you'll need to parry multiple times to stun an enemy"]
 const ROLL_THROUGH: Array[String] = ["Some attacks can't be parried. Roll through it and strike from behind to daze it!"]
 const DEFLECT: Array[String] = ["Some projectiles can be deflected by hitting them! Try it now"]
+const GROUP_RUSH := "Sometimes groups of enemies will attack you at once!"
+const SPIN := "Hold %s to charge a spin attack and release!" # %s: the attack button
 
 const MINIMAP_ROOM := 0 # Room id of the first tutorial room, which holds the chest
 const PARRY_ROOM := 1 # Room id of the second, with the lesson goblin
@@ -63,6 +70,7 @@ const DOUBLE_PARRY_ROOM := 2 # Room id of the third, with the double attack gobl
 const ROLL_ROOM := 3 # Room id of the fourth, with the line of pitfalls
 const KNIGHT_ROOM := 4 # Room id of the fifth, with the heavy attack knight
 const WIZARD_ROOM := 5 # Room id of the sixth, with the wizard
+const RUSH_ROOM := 6 # Room id of the seventh, with the goblin pack
 const KEY_LINE_DELAY := 0.6 # Seconds after the chest opens, so the key is seen popping out
 const ROOM_LINE_DELAY := 0.4 # Seconds after walking into a room, so it's faded in first
 
@@ -77,6 +85,7 @@ var _freeze_action := "" # The action that lets a frozen, spotlit moment go, and
 var _goblin: TutorialGoblin
 var _double_goblin: TutorialGoblin
 var _wizard: Enemy # A TutorialWizard (no class_name; see there)
+var _pack: Array[TutorialGoblin] = [] # The group rush lesson's goblins
 
 # The name of `action`'s button on the device the player last used, for GOBLIN and ROLL.
 static func button_name(action: String) -> String:
@@ -112,6 +121,9 @@ func _ready() -> void:
 	if knight != null:
 		knight.twinkled.connect(_freeze_on.bind("roll through", ROLL_THROUGH, "roll"))
 	_wizard = Game.room_by_id(WIZARD_ROOM).get_node_or_null("Wizard") as Enemy
+	for child in Game.room_by_id(RUSH_ROOM).get_children():
+		if child is TutorialGoblin && (child as TutorialGoblin).rush_lesson:
+			_pack.append(child)
 
 func _process(delta: float) -> void:
 	if get_tree().paused || _queue.is_empty():
@@ -187,3 +199,16 @@ func _on_room_entered(id: int) -> void:
 		_say_once("roll", roll_line, ROOM_LINE_DELAY)
 	elif id == WIZARD_ROOM && _wizard != null:
 		_say_once("deflect", DEFLECT, ROOM_LINE_DELAY, Callable(_wizard, "start_attacking"))
+	elif id == RUSH_ROOM && !_pack.is_empty():
+		var lines: Array[String] = [GROUP_RUSH, SPIN % button_name("melee_attack")]
+		_say_once("group rush", lines, ROOM_LINE_DELAY, _rush)
+
+# The pack starts attacking, all rushing in together as soon as they're in the fight.
+func _rush() -> void:
+	var fighting := 0
+	for goblin in _pack:
+		if is_instance_valid(goblin):
+			goblin.start_attacking()
+			fighting += 1
+	if fighting > 0:
+		AttackCoordinator.for_room(Game.room_by_id(RUSH_ROOM)).rush_when(fighting)
