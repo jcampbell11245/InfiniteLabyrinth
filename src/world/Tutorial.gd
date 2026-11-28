@@ -8,7 +8,8 @@ extends Node
 # on, the start room's lever-locked door opens. Walking into the first room has him speak up
 # about the minimap, though he isn't there, and opening that room's chest has him explain
 # the key. His remote lines wait for the player to finish walking through a doorway, so the
-# box doesn't freeze them mid-step.
+# box doesn't freeze them mid-step, and for the room to finish fading in, so it's all in
+# view before the game pauses.
 #
 # The second room is the parry lesson, round a TutorialGoblin that can't hurt the player
 # or be beaten out of turn; the room stays locked until it's dead. Walking in, he tells the
@@ -72,12 +73,13 @@ const KNIGHT_ROOM := 4 # Room id of the fifth, with the heavy attack knight
 const WIZARD_ROOM := 5 # Room id of the sixth, with the wizard
 const RUSH_ROOM := 6 # Room id of the seventh, with the goblin pack
 const KEY_LINE_DELAY := 0.6 # Seconds after the chest opens, so the key is seen popping out
-const ROOM_LINE_DELAY := 0.4 # Seconds after walking into a room, so it's faded in first
+const ROOM_LINE_DELAY := 0.2 # Seconds after a room has faded in, so it's seen for a beat first
 
 var _dialogue: DialogueBox
 var _said := {} # Lines already said, so each is said once
 # Lines waiting to be said, in order, once the player is free to hear them: each
-# {"lines": Array[String], "wait": game seconds before they may start, "then": Callable}.
+# {"lines": Array[String], "wait": game seconds before they may start, counted once the
+# player's room has faded in, "then": Callable}.
 var _queue: Array[Dictionary] = []
 var _then := Callable() # Called once the lines being said are moved on
 var _spotlight: Spotlight
@@ -128,10 +130,15 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if get_tree().paused || _queue.is_empty():
 		return
+	var player := Game.player
+	if player == null || player.in_transition || _dialogue.visible:
+		return
+	var room := Game.room_by_id(player.current_room)
+	if room != null && room.is_fading_in():
+		return
 	var next: Dictionary = _queue[0]
 	next["wait"] = float(next["wait"]) - delta
-	var player := Game.player
-	if float(next["wait"]) > 0.0 || _dialogue.visible || player == null || player.in_transition:
+	if float(next["wait"]) > 0.0:
 		return
 	_queue.pop_front()
 	_then = next["then"]

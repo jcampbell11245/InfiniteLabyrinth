@@ -680,6 +680,10 @@ func _draw_unlocked_doors() -> void:
 
 # --- Signals ---
 
+# True while the room is still coming out of black after the player walked in.
+func is_fading_in() -> bool:
+	return fade.is_playing() && fade.current_animation == "FadeIn"
+
 func _on_room_entered(id: int) -> void:
 	if id != room_id && !faded_out:
 		fade.play("FadeOut")

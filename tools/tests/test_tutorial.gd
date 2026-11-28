@@ -115,8 +115,12 @@ func test_merchant_speaks_in_the_first_room() -> void:
 	player.current_room = 0
 	autoload("Game").room_entered.emit(0)
 	var box: DialogueBox = tutorial._dialogue
+	var room0: Room = world.rooms_by_id[0]
 	await wait_real(Tutorial.ROOM_LINE_DELAY + 0.2)
-	expect(box.visible, "he speaks up on entering")
+	expect(room0.is_fading_in(), "the room is still fading in")
+	expect(!box.visible, "so he waits")
+	expect(await _wait_for(func() -> bool: return box.visible, 4.0), "he speaks up on entering")
+	expect(!room0.is_fading_in(), "once it's fully faded in")
 	expect_equal(box._lines, Tutorial.MINIMAP, "about the minimap")
 	await _dismiss(box)
 	autoload("Game").room_entered.emit(0)
@@ -158,7 +162,7 @@ func test_parry_lesson() -> void:
 	player.position = room.position + room.centre + Vector2(-60, 0)
 	player.current_room = Tutorial.PARRY_ROOM
 	game.room_entered.emit(Tutorial.PARRY_ROOM)
-	expect(await _wait_for(func() -> bool: return box.visible, 2.0), "he speaks on entering")
+	expect(await _wait_for(func() -> bool: return box.visible, 4.0), "he speaks on entering")
 	expect(box._lines[0].contains(Tutorial.button_name("melee_attack")), "naming the attack button")
 	expect(room.has_locked_doors(), "the room is locked until the goblin is beaten")
 	await _dismiss(box)
@@ -279,7 +283,7 @@ func test_roll_lesson() -> void:
 
 	game.player.current_room = Tutorial.ROLL_ROOM
 	game.room_entered.emit(Tutorial.ROLL_ROOM)
-	expect(await _wait_for(func() -> bool: return box.visible, 2.0), "he speaks on entering")
+	expect(await _wait_for(func() -> bool: return box.visible, 4.0), "he speaks on entering")
 	expect_equal(box._lines, [Tutorial.ROLL % Tutorial.button_name("roll")], "naming the roll button")
 	await _dismiss(box)
 	_leave_tutorial()
@@ -358,7 +362,7 @@ func test_deflect_lesson() -> void:
 	player.current_room = Tutorial.WIZARD_ROOM
 	game.room_entered.emit(Tutorial.WIZARD_ROOM)
 	expect(room.has_locked_doors(), "the room is locked until the wizard is beaten")
-	expect(await _wait_for(func() -> bool: return box.visible, 2.0), "he speaks on entering")
+	expect(await _wait_for(func() -> bool: return box.visible, 4.0), "he speaks on entering")
 	expect_equal(box._lines, Tutorial.DEFLECT, "about deflecting")
 	expect(!wizard.active, "it waits for him to finish")
 
@@ -398,7 +402,7 @@ func test_group_rush_lesson() -> void:
 	player.current_room = Tutorial.RUSH_ROOM
 	game.room_entered.emit(Tutorial.RUSH_ROOM)
 	expect(room.has_locked_doors(), "the room is locked until they're beaten")
-	expect(await _wait_for(func() -> bool: return box.visible, 2.0), "he speaks on entering")
+	expect(await _wait_for(func() -> bool: return box.visible, 4.0), "he speaks on entering")
 	expect_equal(box._lines, [Tutorial.GROUP_RUSH, Tutorial.SPIN % Tutorial.button_name("melee_attack")],
 		"about group attacks and the spin, naming the attack button")
 	for goblin in pack:
