@@ -25,6 +25,12 @@ extends Node
 #
 # The fourth room has a line of pitfalls across it, one tile wide, between its doors.
 # Walking in, he tells the player how to roll over it (ROLL).
+#
+# The fifth room teaches rolling through attacks, round a TutorialKnight whose every swing
+# is the red heavy attack, which can't be parried. The moment its first red star shows, the
+# game freezes with a Spotlight on the star and ROLL_THROUGH; pressing roll (or moving the
+# line on) lets the game go, and the same press rolls. Struck from behind, the knight is
+# dazed for good, and the room opens once it's dead.
 
 const WELCOME: Array[String] = [
 	"Welcome to Infinite Labyrinth. [insert story]",
@@ -44,11 +50,13 @@ const STRIKE_NOW: Array[String] = ["Strike now!"]
 const DAZED: Array[String] = ["Quick, while he's dazed!"]
 const ROLL := "You can roll over gaps by pressing %s" # %s: the roll button
 const MULTIPLE_PARRIES: Array[String] = ["Sometimes you'll need to parry multiple times to stun an enemy"]
+const ROLL_THROUGH: Array[String] = ["Some attacks can't be parried. Roll through it and strike from behind to daze it!"]
 
 const MINIMAP_ROOM := 0 # Room id of the first tutorial room, which holds the chest
 const PARRY_ROOM := 1 # Room id of the second, with the lesson goblin
 const DOUBLE_PARRY_ROOM := 2 # Room id of the third, with the double attack goblin
 const ROLL_ROOM := 3 # Room id of the fourth, with the line of pitfalls
+const KNIGHT_ROOM := 4 # Room id of the fifth, with the heavy attack knight
 const KEY_LINE_DELAY := 0.6 # Seconds after the chest opens, so the key is seen popping out
 const ROOM_LINE_DELAY := 0.4 # Seconds after walking into a room, so it's faded in first
 
@@ -59,6 +67,7 @@ var _said := {} # Lines already said, so each is said once
 var _queue: Array[Dictionary] = []
 var _then := Callable() # Called once the lines being said are moved on
 var _spotlight: Spotlight
+var _freeze_action := "" # The action that lets a frozen, spotlit moment go, and is done then
 var _goblin: TutorialGoblin
 var _double_goblin: TutorialGoblin
 
@@ -69,7 +78,7 @@ static func button_name(action: String) -> String:
 	return Bindings.pad_label(action)
 
 func _ready() -> void:
-	# Runs while paused, to let an attack press end the frozen STRIKE_NOW moment.
+	# Runs while paused, to let a press end a frozen, spotlit moment (STRIKE_NOW, ROLL_THROUGH).
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var layer := CanvasLayer.new()
 	layer.layer = Merchant.SHOP_LAYER
@@ -87,11 +96,14 @@ func _ready() -> void:
 	_goblin = Game.room_by_id(PARRY_ROOM).get_node_or_null("Goblin") as TutorialGoblin
 	if _goblin != null:
 		_goblin.guarded.connect(_say_once.bind("not like that", NOT_LIKE_THAT, 0.0, _goblin.start_attacking))
-		_goblin.twinkled.connect(_freeze_on_star)
+		_goblin.twinkled.connect(_freeze_on.bind("strike", STRIKE_NOW, "melee_attack"))
 		_goblin.dazed.connect(_say_once.bind("dazed", DAZED))
 	_double_goblin = Game.room_by_id(DOUBLE_PARRY_ROOM).get_node_or_null("Goblin") as TutorialGoblin
 	if _double_goblin != null:
 		_double_goblin.followed_up.connect(_say_once.bind("multiple parries", MULTIPLE_PARRIES))
+	var knight := Game.room_by_id(KNIGHT_ROOM).get_node_or_null("Knight") as TutorialKnight
+	if knight != null:
+		knight.twinkled.connect(_freeze_on.bind("roll through", ROLL_THROUGH, "roll"))
 
 func _process(delta: float) -> void:
 	if get_tree().paused || _queue.is_empty():
@@ -105,11 +117,16 @@ func _process(delta: float) -> void:
 	_then = next["then"]
 	_say_now(next["lines"])
 
-# Pressing attack while frozen on the parry star lets the game go, and the same press swings.
+# Pressing the frozen moment's action lets the game go, and the same press does it (the
+# press came while paused, so the player didn't see it): attack swings, roll rolls.
 func _input(event: InputEvent) -> void:
-	if _spotlight != null && _dialogue.visible && event.is_action_pressed("melee_attack"):
-		_dialogue.close()
-		Game.player.queue_swing() # The press came while paused, so the player didn't see it
+	if _spotlight == null || !_dialogue.visible || !event.is_action_pressed(_freeze_action):
+		return
+	_dialogue.close()
+	if _freeze_action == "melee_attack":
+		Game.player.queue_swing()
+	elif _freeze_action == "roll":
+		Game.player.queue_roll()
 
 # True while the merchant has something to say or is saying it.
 func is_speaking() -> bool:
@@ -137,15 +154,17 @@ func _on_dialogue_finished() -> void:
 	if then.is_valid():
 		then.call()
 
-# The goblin's parry star has just shown: freeze there, light it up and say to strike.
-func _freeze_on_star(at: Vector2) -> void:
-	if _said.has("strike"):
+# A star has just shown at `at`: freeze there, light it up and say `lines`, once (by `id`).
+# Pressing `action` lets the game go and does it (see _input).
+func _freeze_on(at: Vector2, id: String, lines: Array[String], action: String) -> void:
+	if _said.has(id):
 		return
-	_said["strike"] = true
+	_said[id] = true
+	_freeze_action = action
 	_spotlight = Spotlight.new()
 	add_child(_spotlight)
 	_spotlight.show_on(at)
-	_say_now(STRIKE_NOW)
+	_say_now(lines)
 
 func _on_room_entered(id: int) -> void:
 	if id == MINIMAP_ROOM:

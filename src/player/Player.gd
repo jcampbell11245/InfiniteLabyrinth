@@ -148,6 +148,7 @@ var swing_started_frame := -1 # Physics frame the current or last swing began
 var spin_started_frame := -1 # Physics frame the current or last spin attack began
 var _parried_swing := -2 # swing_started_frame of the last swing that parried an enemy
 var _queued_swing := false # queue_swing(): swing as soon as the player can
+var _queued_roll := false # queue_roll(): roll as soon as the player can
 var _daze_timer: Timer # Running while dazed from a blocked swing
 var _vulnerable_timer: Timer # Running while the next hit taken is multiplied
 var _dizzy: Node2D # Stars shown while dazed
@@ -323,7 +324,7 @@ func _read_input() -> FrameInput:
 				input.held = dir
 		if input.released == "" && Input.is_action_just_released(key):
 			input.released = dir
-	input.roll = Input.is_action_just_pressed("roll")
+	input.roll = Input.is_action_just_pressed("roll") || _queued_roll
 	input.melee = Input.is_action_just_pressed("melee_attack") || _queued_swing
 	input.melee_held = Input.is_action_pressed("melee_attack")
 	input.ranged = Input.is_action_just_pressed("ranged_attack")
@@ -338,6 +339,11 @@ func _read_input() -> FrameInput:
 # (the tutorial lets the game go on an attack press, and that press should swing).
 func queue_swing() -> void:
 	_queued_swing = true
+
+# Rolls as soon as the player can, as queue_swing() swings (the tutorial lets the game go on
+# a roll press too).
+func queue_roll() -> void:
+	_queued_roll = true
 
 # False while dazed, down a pitfall, dying, walking through a door, or while the screen is
 # still moving to a new room (the room isn't fully in view yet, so they could walk into a
@@ -368,6 +374,7 @@ func _handle_input(input: FrameInput) -> void:
 		velocity = Vector2.ZERO
 
 	if input.roll && rolling.time_left == 0 && roll_cooldown.time_left == 0:
+		_queued_roll = false
 		_end_spin()
 		_cancel_spin_charge()
 		velocity += Direction.to_vector(direction)

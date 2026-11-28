@@ -175,7 +175,9 @@ their first attacks, then the game freezes with a spotlight on its parry star un
 strike. The third room's goblin only throws double attacks, and its swings land if they
 aren't parried (taking no time off): after the first parry he explains that some enemies
 take more than one, and the second parry dazes it. The fourth room has a line of
-pitfalls across it, one tile wide, and he tells the player which button rolls over gaps
+pitfalls across it, one tile wide, and he tells the player which button rolls over gaps. The
+fifth room's knight (`TutorialKnight`) only uses its red heavy attack: the game freezes with a
+spotlight on its first red star while he says to roll through it and strike from behind
 (`src/world/Tutorial.gd` holds his lines). One key opens the tutorial's end room (`Tuning.tutorial_keys_to_finish`),
 and its exit goes back to the title screen.
 

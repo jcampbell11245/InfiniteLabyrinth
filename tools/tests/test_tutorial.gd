@@ -283,3 +283,64 @@ func test_roll_lesson() -> void:
 	expect_equal(box._lines, [Tutorial.ROLL % Tutorial.button_name("roll")], "naming the roll button")
 	await _dismiss(box)
 	_leave_tutorial()
+
+func test_knight_lesson() -> void:
+	var world := await _boot_tutorial()
+	var game := autoload("Game")
+	var tutorial := _script(world)
+	var box: DialogueBox = tutorial._dialogue
+	var room: Room = world.rooms_by_id[Tutorial.KNIGHT_ROOM]
+	var knight: TutorialKnight = room.get_node("Knight")
+	var player: Player = game.player
+	var full_health := knight.health
+	player.global_position = knight.global_position + Vector2(-50, 0) # Close enough to be seen
+	player.current_room = Tutorial.KNIGHT_ROOM
+	game.room_entered.emit(Tutorial.KNIGHT_ROOM)
+	expect(room.has_locked_doors(), "the room is locked until the knight is beaten")
+
+	# Its first swing is the red one; its star freezes the game under a spotlight.
+	var frozen := func() -> bool: return tree.paused && tutorial._spotlight != null
+	expect(await _wait_for(frozen, 6.0), "its red star freezes the game under a spotlight")
+	expect(knight._unparryable, "its swing is the heavy attack")
+	expect(is_instance_valid(knight._held_star), "its red star stays on its blade while frozen")
+	expect_equal(box._lines, Tutorial.ROLL_THROUGH, "and he says to roll through it")
+	knight.take_damage(Direction.RIGHT, 5.0)
+	expect_equal(knight.health, full_health, "a hit in its attack does it no harm")
+	var press := InputEventAction.new()
+	press.action = "roll"
+	press.pressed = true
+	tutorial._input(press)
+	expect(!tree.paused, "pressing roll lets the game go")
+	expect(player._queued_roll, "and the press rolls")
+	expect(!box.visible, "and moves the line on")
+	await tree.physics_frame
+	await tree.physics_frame
+	expect(!player._queued_roll, "the roll happened")
+
+	# Struck from behind (the sword travelling the way it faces), it's dazed for good.
+	player.swing_started_at = Time.get_ticks_msec()
+	player.swing_started_frame = Engine.get_physics_frames()
+	knight._on_player_sword(knight.direction)
+	expect(knight.is_dazed, "a strike from behind dazes it")
+	expect_equal(knight.health, full_health, "without hurting it")
+	await wait_real(2.0)
+	expect(knight.is_stunned(), "the daze doesn't run down")
+	expect(!tutorial.is_speaking(), "he says nothing more")
+
+	for i in 10:
+		if !is_instance_valid(knight) || knight.health <= 0:
+			break
+		knight.invincibility_cooldown.stop()
+		knight.take_damage(Direction.RIGHT, 1.0)
+		await tree.process_frame
+	await tree.process_frame
+	expect(!room.has_locked_doors(), "beating it opens the room")
+	_leave_tutorial()
+
+func test_every_knight_swing_is_heavy() -> void:
+	await _boot_tutorial()
+	var knight: TutorialKnight = autoload("Game").room_by_id(Tutorial.KNIGHT_ROOM).get_node("Knight")
+	for i in 5:
+		knight._start_swing(true)
+		expect(knight._unparryable, "swing %d is the heavy attack" % i)
+	_leave_tutorial()

@@ -38,20 +38,7 @@ const FIRST_SWING_DELAY := 0.8
 
 var stage := Stage.GUARDING
 var _has_twinkled := false
-var _held_star: HeldStar # On its blade while the parry window is held open
-
-# The parry star at full size, still, for as long as the window is held.
-class HeldStar extends Node2D:
-	const TwinkleArt := preload("res://src/effects/Twinkle.gd")
-
-	func _ready() -> void:
-		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		z_index = 5
-
-	func _draw() -> void:
-		var size := Vector2.ONE * TwinkleArt.SIZE
-		draw_texture_rect_region(StatusBars.ICON_SHEET, Rect2(-size / 2, size),
-			StatusBars.cell_region(TwinkleArt.SHEET_CELL))
+var _held_star: HeldTwinkle # On its blade while the parry window is held open
 
 func _ready() -> void:
 	super()
@@ -132,7 +119,7 @@ func _twinkle() -> void:
 		return
 	_parry_timer.paused = true
 	_drop_held_star()
-	_held_star = HeldStar.new()
+	_held_star = HeldTwinkle.new()
 	_held_star.position = _twinkle_position()
 	add_child(_held_star)
 	if !_has_twinkled:
