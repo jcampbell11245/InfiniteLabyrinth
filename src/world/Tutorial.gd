@@ -31,6 +31,10 @@ extends Node
 # game freezes with a Spotlight on the star and ROLL_THROUGH; pressing roll (or moving the
 # line on) lets the game go, and the same press rolls. Struck from behind, the knight is
 # dazed for good, and the room opens once it's dead.
+#
+# The sixth room teaches deflecting, round a TutorialWizard. Walking in, he says to hit its
+# fireballs back (DEFLECT); once that's moved on it starts casting. It never bats one back,
+# and the first fireball the player returns finishes it, opening the room.
 
 const WELCOME: Array[String] = [
 	"Welcome to Infinite Labyrinth. [insert story]",
@@ -51,12 +55,14 @@ const DAZED: Array[String] = ["Quick, while he's dazed!"]
 const ROLL := "You can roll over gaps by pressing %s" # %s: the roll button
 const MULTIPLE_PARRIES: Array[String] = ["Sometimes you'll need to parry multiple times to stun an enemy"]
 const ROLL_THROUGH: Array[String] = ["Some attacks can't be parried. Roll through it and strike from behind to daze it!"]
+const DEFLECT: Array[String] = ["Some projectiles can be deflected by hitting them! Try it now"]
 
 const MINIMAP_ROOM := 0 # Room id of the first tutorial room, which holds the chest
 const PARRY_ROOM := 1 # Room id of the second, with the lesson goblin
 const DOUBLE_PARRY_ROOM := 2 # Room id of the third, with the double attack goblin
 const ROLL_ROOM := 3 # Room id of the fourth, with the line of pitfalls
 const KNIGHT_ROOM := 4 # Room id of the fifth, with the heavy attack knight
+const WIZARD_ROOM := 5 # Room id of the sixth, with the wizard
 const KEY_LINE_DELAY := 0.6 # Seconds after the chest opens, so the key is seen popping out
 const ROOM_LINE_DELAY := 0.4 # Seconds after walking into a room, so it's faded in first
 
@@ -70,6 +76,7 @@ var _spotlight: Spotlight
 var _freeze_action := "" # The action that lets a frozen, spotlit moment go, and is done then
 var _goblin: TutorialGoblin
 var _double_goblin: TutorialGoblin
+var _wizard: Enemy # A TutorialWizard (no class_name; see there)
 
 # The name of `action`'s button on the device the player last used, for GOBLIN and ROLL.
 static func button_name(action: String) -> String:
@@ -104,6 +111,7 @@ func _ready() -> void:
 	var knight := Game.room_by_id(KNIGHT_ROOM).get_node_or_null("Knight") as TutorialKnight
 	if knight != null:
 		knight.twinkled.connect(_freeze_on.bind("roll through", ROLL_THROUGH, "roll"))
+	_wizard = Game.room_by_id(WIZARD_ROOM).get_node_or_null("Wizard") as Enemy
 
 func _process(delta: float) -> void:
 	if get_tree().paused || _queue.is_empty():
@@ -177,3 +185,5 @@ func _on_room_entered(id: int) -> void:
 	elif id == ROLL_ROOM:
 		var roll_line: Array[String] = [ROLL % button_name("roll")]
 		_say_once("roll", roll_line, ROOM_LINE_DELAY)
+	elif id == WIZARD_ROOM && _wizard != null:
+		_say_once("deflect", DEFLECT, ROOM_LINE_DELAY, Callable(_wizard, "start_attacking"))

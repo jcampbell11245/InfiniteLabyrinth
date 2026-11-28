@@ -344,3 +344,40 @@ func test_every_knight_swing_is_heavy() -> void:
 		knight._start_swing(true)
 		expect(knight._unparryable, "swing %d is the heavy attack" % i)
 	_leave_tutorial()
+
+func test_deflect_lesson() -> void:
+	var world := await _boot_tutorial()
+	var game := autoload("Game")
+	var tutorial := _script(world)
+	var box: DialogueBox = tutorial._dialogue
+	var room: Room = world.rooms_by_id[Tutorial.WIZARD_ROOM]
+	var wizard: Enemy = room.get_node("Wizard") # A TutorialWizard
+	var player: Player = game.player
+	var full_health := wizard.health
+	player.position = room.position + room.centre + Vector2(-90, 30)
+	player.current_room = Tutorial.WIZARD_ROOM
+	game.room_entered.emit(Tutorial.WIZARD_ROOM)
+	expect(room.has_locked_doors(), "the room is locked until the wizard is beaten")
+	expect(await _wait_for(func() -> bool: return box.visible, 2.0), "he speaks on entering")
+	expect_equal(box._lines, Tutorial.DEFLECT, "about deflecting")
+	expect(!wizard.active, "it waits for him to finish")
+
+	# Sword hits and arrows do it no harm.
+	wizard.take_damage(Direction.RIGHT, 5.0)
+	expect_equal(wizard.health, full_health, "an ordinary hit does it no harm")
+	await _dismiss(box)
+	expect(wizard.active, "then it casts")
+	expect(await _wait_for(func() -> bool: return is_instance_valid(wizard._fireball), 6.0), "a fireball comes")
+
+	# Hit back, the fireball reaches it (it never bats one back) and finishes it.
+	var fireball: Projectile = wizard._fireball
+	fireball.deflect(Direction.RIGHT)
+	expect(!fireball.hostile_to_player, "the hit-back fireball is the player's")
+	var wizard_ref: WeakRef = weakref(wizard) # It's freed once it dies
+	var dead := func() -> bool:
+		var alive: Enemy = wizard_ref.get_ref()
+		return alive == null || alive.health <= 0
+	expect(await _wait_for(dead, 6.0), "the returned fireball finishes it")
+	await tree.process_frame
+	expect(!room.has_locked_doors(), "beating it opens the room")
+	_leave_tutorial()

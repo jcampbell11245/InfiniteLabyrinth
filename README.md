@@ -177,7 +177,9 @@ aren't parried (taking no time off): after the first parry he explains that some
 take more than one, and the second parry dazes it. The fourth room has a line of
 pitfalls across it, one tile wide, and he tells the player which button rolls over gaps. The
 fifth room's knight (`TutorialKnight`) only uses its red heavy attack: the game freezes with a
-spotlight on its first red star while he says to roll through it and strike from behind
+spotlight on its first red star while he says to roll through it and strike from behind. The
+sixth room's wizard waits while he says to hit its fireballs back, then casts; it never bats
+one back, and only a returned fireball hurts it
 (`src/world/Tutorial.gd` holds his lines). One key opens the tutorial's end room (`Tuning.tutorial_keys_to_finish`),
 and its exit goes back to the title screen.
 
