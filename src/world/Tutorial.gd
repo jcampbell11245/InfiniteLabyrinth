@@ -27,7 +27,8 @@ extends Node
 # The fourth room teaches the spin attack, round three TutorialGoblins (rush_lesson).
 # Walking in, he warns of group attacks and says how to spin (GROUP_RUSH); once that's
 # moved on they all rush the player at once. A spin catching them mid-swing dazes them for
-# good, and the room opens once they're dead.
+# good, and the room opens once they're dead. A rush the player doesn't spin through comes
+# again, with whoever isn't dazed, for as long as at least two are left to rush.
 #
 # The fifth room has a line of pitfalls across it, one tile wide, between its doors.
 # Walking in, he tells the player how to roll over it (ROLL).
@@ -240,10 +241,19 @@ func _on_room_entered(id: int) -> void:
 
 # The pack starts attacking, all rushing in together as soon as they're in the fight.
 func _rush() -> void:
-	var fighting := 0
 	for goblin in _pack:
 		if is_instance_valid(goblin):
 			goblin.start_attacking()
-			fighting += 1
-	if fighting > 0:
-		AttackCoordinator.for_room(Game.room_by_id(RUSH_ROOM)).rush_when(fighting)
+	var coordinator := AttackCoordinator.for_room(Game.room_by_id(RUSH_ROOM))
+	coordinator.rush_ended.connect(_rush_again.bind(coordinator))
+	_rush_again(coordinator)
+
+# Rushes again with every goblin of the pack still standing and not yet dazed, if there are
+# enough for a group rush; a lone one is left to fight as usual.
+func _rush_again(coordinator: AttackCoordinator) -> void:
+	var left := 0
+	for goblin in _pack:
+		if is_instance_valid(goblin) && goblin.health > 0 && goblin.stage != TutorialGoblin.Stage.DAZED:
+			left += 1
+	if left >= Tuning.group_rush_min:
+		coordinator.rush_when(left)

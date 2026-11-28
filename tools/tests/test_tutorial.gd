@@ -417,6 +417,12 @@ func test_group_rush_lesson() -> void:
 	var swinging := func() -> bool:
 		return pack.all(func(g: TutorialGoblin) -> bool: return g._animation_is("slash"))
 	expect(await _wait_for(swinging, 4.0), "and swing together")
+
+	# Missed: the rush lands, and they come at the player together again.
+	var rush_over := func() -> bool: return coordinator.rusher_count() == 0
+	expect(await _wait_for(rush_over, 4.0), "the rush plays out")
+	expect(await _wait_for(func() -> bool: return coordinator.rusher_count() == 3, 6.0), "then all three rush again")
+	expect(await _wait_for(swinging, 4.0), "and swing together again")
 	var health_before := pack[0].health
 	pack[0].take_damage(Direction.RIGHT, 5.0)
 	expect_equal(pack[0].health, health_before, "a sword hit mid-rush does no harm")
