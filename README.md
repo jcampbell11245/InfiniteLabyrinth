@@ -76,8 +76,9 @@ extra attack keys stay active alongside your chosen inputs. In the pause menu, t
 | Pause | Esc | Start |
 | Room creator (title screen) | F1 | |
 | Debug menu (debug builds) | F2 | |
+| Tutorial (title screen) | F3 | |
 
-Every action in the table except F1 and F2 can be rebound in Options → Controls. Escape can be
+Every action in the table except F1, F2 and F3 can be rebound in Options → Controls. Escape can be
 rebound off Pause and bound back: while capturing Pause's key, a tap of Escape restores it and
 holding Escape (or B) cancels instead.
 
@@ -165,7 +166,24 @@ from the Godot project manager) and press **Run** (F5). Or run it straight from 
 The main scene is the title screen (`src/ui/menus/TitleScreen.tscn`). **Start** goes through
 `Boot`, which starts a run on floor 1, to the generated floor (`src/world/Overworld.tscn`).
 While the title screen is up, the room scenes load in the background so the run starts
-quickly.
+quickly. **F3** on the title screen starts the tutorial instead: the start room, the seven
+rooms in `src/world/tutorial/` in a line, then the end room, with no timer, no boss door and
+no shop. The start room's door is lever-locked until the merchant has welcomed the player;
+he then talks them through the first room's minimap and chest, and the second room's
+parry lesson against a goblin that can't hurt the player (`TutorialGoblin`): it blocks
+their first attacks, then the game freezes with a spotlight on its parry star until they
+strike. The third room's goblin only throws double attacks, and its swings land if they
+aren't parried (taking no time off): after the first parry he explains that some enemies
+take more than one, and the second parry dazes it. In the fourth room he warns of group
+attacks and says how to charge a spin, then its three goblins rush the player together. The
+fifth room has a line of pitfalls across it, one tile wide, and he tells the player which
+button rolls over gaps. The sixth room's knight (`TutorialKnight`) only uses its red heavy
+attack: the game freezes with a spotlight on its first red star while he says to roll through
+it and strike from behind. The seventh room's wizard waits while he says to hit its fireballs
+back, then casts; it never bats one back, and only a returned fireball hurts it
+(`src/world/Tutorial.gd` holds his lines). Reaching the end room without the chest's key, he
+says they missed a chest. One key opens the tutorial's end room (`Tuning.tutorial_keys_to_finish`),
+and its exit goes back to the title screen.
 
 Progress (floor, coins, upgrade levels) is saved in `user://save.cfg` through the
 `SaveData` autoload. Delete it to start over.
@@ -428,6 +446,7 @@ src/world/     floor layout (WorldGenerator), building it (Overworld), room scri
   rooms/       random rooms (every .tscn here is picked up automatically)
   keyrooms/    rooms holding the three keys
   special/     start, end and boss rooms
+  tutorial/    the tutorial's rooms, Tutorial1..7, in order from the start room
   tiles/       TileMap scenes used by rooms (SpecialTiles.tscn: traps and teleporters)
 src/editor/    room creator (RoomEditor), its design model and export (RoomDesign) and the
                blank room it paints on

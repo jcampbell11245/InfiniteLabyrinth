@@ -12,6 +12,8 @@ extends Node
 # Lives as a child of its Room, made by the first enemy that asks (for_room). Members that
 # stop checking in (dead, reset, gave up the chase) drop out on their own.
 
+signal rush_ended # A group rush's swings are over (or all its rushers dropped out)
+
 const NODE_NAME := "AttackCoordinator"
 const STALE_FRAMES := 2 # A member that misses this many physics frames has left the fight
 const TURN_RANGE := 1.4 # Turns go to members within this many circle radii of the player
@@ -25,6 +27,7 @@ var _rushers: Array[Enemy] = [] # In the group rush under way; see Group rushes
 var _rush_time := 0.0 # Seconds since it started
 var _rush_launched := false # Its swings have started
 var _next_rush := -1.0 # Seconds of fighting until the next; -1 until rolled
+var _rush_at_size := 0 # rush_when(): rush as soon as this many are in the fight; 0 for none
 
 # The coordinator for `room`, made on first use.
 static func for_room(room: Node) -> AttackCoordinator:
@@ -165,8 +168,23 @@ func rush_active() -> bool:
 func rusher_count() -> int:
 	return _rushers.size()
 
-# Counts down to the next rush and starts it. True if one started.
+# Starts a group rush as soon as `count` members are circling the player (and the gap
+# after the last rush is over), instead of waiting out the countdown (the tutorial's group
+# rush lesson). Nobody gets a turn of their own meanwhile, so the next attack is the rush.
+# Waiting for them to close in matters: a rush gives them only Tuning.group_rush_gather_time
+# to reach their sides.
+func rush_when(count: int) -> void:
+	_rush_at_size = count
+
+# Counts down to the next rush and starts it. True if one started, or turns are held back
+# for one (rush_when).
 func _update_rush_countdown(delta: float) -> bool:
+	if _rush_at_size > 0:
+		if _last_seen.size() < _rush_at_size || _circling_count() < _rush_at_size 				|| _anyone_swinging() || _gap > 0:
+			return true
+		_rush_at_size = 0
+		_next_rush = -1.0
+		return _start_rush()
 	if _last_seen.size() < Tuning.group_rush_min:
 		_next_rush = -1.0 # Starts again when there's a pack
 		return false
@@ -266,3 +284,4 @@ func _end_rush() -> void:
 	_rush_launched = false
 	_next_rush = -1.0
 	_gap = randf_range(Tuning.pack_turn_gap_min, maxf(Tuning.pack_turn_gap_min, Tuning.pack_turn_gap_max))
+	rush_ended.emit()
