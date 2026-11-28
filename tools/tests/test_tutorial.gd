@@ -214,9 +214,10 @@ func test_parry_lesson() -> void:
 	expect(!room.has_locked_doors(), "beating it opens the room")
 	_leave_tutorial()
 
-# Parries the goblin's swing once its star shows (the window is held open, so any time after).
+# Parries the goblin's next swing as soon as its star shows (its window isn't held open).
 func _parry_when_starred(goblin: TutorialGoblin) -> bool:
-	if !await _wait_for(func() -> bool: return is_instance_valid(goblin._held_star), 6.0):
+	var starred := func() -> bool: return goblin._twinkled_at >= 0 && !goblin._parry_timer.is_stopped()
+	if !await _wait_for(starred, 6.0):
 		return false
 	var player: Player = autoload("Game").player
 	player.swing_started_at = Time.get_ticks_msec()
@@ -238,7 +239,16 @@ func test_double_parry_lesson() -> void:
 	expect_equal(goblin.stage, TutorialGoblin.Stage.ATTACKING, "it comes at the player straight away")
 	expect(room.has_locked_doors(), "the room is locked until the goblin is beaten")
 
-	expect(await _parry_when_starred(goblin), "its first swing glints")
+	# A swing that isn't parried lands, but costs nothing: there's no timer to take time off.
+	var lost := [false]
+	game.time_lost.connect(func(_s: float, _f: bool) -> void: lost[0] = true)
+	var hit := func() -> bool: return player.invincibility_cooldown.time_left > 0
+	expect(await _wait_for(hit, 6.0), "an unparried swing hits the player")
+	expect(!is_instance_valid(goblin._held_star), "its window isn't held open")
+	expect(!lost[0] && !player._dying, "the hit costs the player nothing")
+	expect(!box.visible, "and he says nothing about it")
+
+	expect(await _parry_when_starred(goblin), "its next swing glints")
 	expect_equal(goblin.stage, TutorialGoblin.Stage.ATTACKING, "one parry doesn't daze it")
 	expect(await _wait_for(func() -> bool: return box.visible, 2.0), "he speaks after the first parry")
 	expect_equal(box._lines, Tutorial.MULTIPLE_PARRIES, "about parrying more than once")

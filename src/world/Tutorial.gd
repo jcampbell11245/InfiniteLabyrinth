@@ -21,6 +21,7 @@ extends Node
 # The third room teaches double attacks, round another TutorialGoblin (double_lesson) that
 # comes at the player as they walk in. Parrying its first swing starts its second and has
 # him say MULTIPLE_PARRIES; parrying that one dazes it, and the room opens once it's dead.
+# Its swings land if they aren't parried, but cost the player nothing (there's no timer).
 
 const WELCOME: Array[String] = [
 	"Welcome to Infinite Labyrinth. [insert story]",

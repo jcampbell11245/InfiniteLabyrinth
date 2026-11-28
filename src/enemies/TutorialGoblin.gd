@@ -17,8 +17,10 @@ extends MeleeEnemy
 #   so the player can finish it off.
 #
 # With double_lesson (the double parry lesson) every swing is a double attack: parrying the
-# first starts the follow-up (sending `followed_up`) instead of dazing it, and its window is
-# held open the same way, so only the second parry dazes it.
+# first starts the follow-up (sending `followed_up`) instead of dazing it, and only the
+# second parry dazes it. The player knows how to parry by then, so its windows aren't held
+# open: a swing that isn't parried lands. That costs the player nothing, since the tutorial
+# has no timer to take time off (Player.lose_time).
 
 signal guarded # Blocked a hit in GUARDING
 signal twinkled(at: Vector2) # Its parry star showed (global position), the first time
@@ -122,10 +124,11 @@ func _lesson_block(from_direction: String) -> void:
 	else:
 		_block_counter_pending = true
 
-# Its star shows: hold the parry window open until the player parries.
+# Its star shows: hold the parry window open until the player parries (not in the double
+# parry lesson).
 func _twinkle() -> void:
 	super()
-	if stage != Stage.ATTACKING:
+	if stage != Stage.ATTACKING || double_lesson:
 		return
 	_parry_timer.paused = true
 	_drop_held_star()
@@ -149,9 +152,6 @@ func _drop_held_star() -> void:
 func _parried_follow_up() -> bool:
 	if !double_lesson || !super():
 		return false
-	# The follow-up is a fresh windup: it glints and holds its own window.
-	_parry_timer.paused = false
-	_drop_held_star()
 	followed_up.emit()
 	return true
 
