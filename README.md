@@ -172,7 +172,9 @@ no shop. The start room's door is lever-locked until the merchant has welcomed t
 he then talks them through the first room's minimap and chest, and the second room's
 parry lesson against a goblin that can't hurt the player (`TutorialGoblin`): it blocks
 their first attacks, then the game freezes with a spotlight on its parry star until they
-strike (`src/world/Tutorial.gd` holds his lines). One key opens the tutorial's end room (`Tuning.tutorial_keys_to_finish`),
+strike. The third room's goblin only throws double attacks: after the first parry he
+explains that some enemies take more than one, and the second parry dazes it
+(`src/world/Tutorial.gd` holds his lines). One key opens the tutorial's end room (`Tuning.tutorial_keys_to_finish`),
 and its exit goes back to the title screen.
 
 Progress (floor, coins, upgrade levels) is saved in `user://save.cfg` through the

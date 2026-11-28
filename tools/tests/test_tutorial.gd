@@ -213,3 +213,39 @@ func test_parry_lesson() -> void:
 	await tree.process_frame
 	expect(!room.has_locked_doors(), "beating it opens the room")
 	_leave_tutorial()
+
+# Parries the goblin's swing once its star shows (the window is held open, so any time after).
+func _parry_when_starred(goblin: TutorialGoblin) -> bool:
+	if !await _wait_for(func() -> bool: return is_instance_valid(goblin._held_star), 6.0):
+		return false
+	var player: Player = autoload("Game").player
+	player.swing_started_at = Time.get_ticks_msec()
+	player.swing_started_frame = Engine.get_physics_frames()
+	goblin._on_player_sword(Direction.RIGHT)
+	return true
+
+func test_double_parry_lesson() -> void:
+	var world := await _boot_tutorial()
+	var game := autoload("Game")
+	var tutorial := _script(world)
+	var box: DialogueBox = tutorial._dialogue
+	var room: Room = world.rooms_by_id[Tutorial.DOUBLE_PARRY_ROOM]
+	var goblin: TutorialGoblin = room.get_node("Goblin")
+	var player: Player = game.player
+	player.position = room.position + room.centre + Vector2(-60, 0)
+	player.current_room = Tutorial.DOUBLE_PARRY_ROOM
+	game.room_entered.emit(Tutorial.DOUBLE_PARRY_ROOM)
+	expect_equal(goblin.stage, TutorialGoblin.Stage.ATTACKING, "it comes at the player straight away")
+	expect(room.has_locked_doors(), "the room is locked until the goblin is beaten")
+
+	expect(await _parry_when_starred(goblin), "its first swing glints")
+	expect_equal(goblin.stage, TutorialGoblin.Stage.ATTACKING, "one parry doesn't daze it")
+	expect(await _wait_for(func() -> bool: return box.visible, 2.0), "he speaks after the first parry")
+	expect_equal(box._lines, Tutorial.MULTIPLE_PARRIES, "about parrying more than once")
+	await _dismiss(box)
+
+	expect(await _parry_when_starred(goblin), "its follow-up glints")
+	expect_equal(goblin.stage, TutorialGoblin.Stage.DAZED, "the second parry dazes it")
+	await wait_real(0.3)
+	expect(!box.visible, "he says nothing more")
+	_leave_tutorial()

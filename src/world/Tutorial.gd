@@ -17,6 +17,10 @@ extends Node
 # with a Spotlight on the star and STRIKE_NOW; pressing attack (or moving the line on) lets
 # the game go, and the goblin stays held in its parry window until it's parried. Then
 # DAZED, and the player finishes it off.
+#
+# The third room teaches double attacks, round another TutorialGoblin (double_lesson) that
+# comes at the player as they walk in. Parrying its first swing starts its second and has
+# him say MULTIPLE_PARRIES; parrying that one dazes it, and the room opens once it's dead.
 
 const WELCOME: Array[String] = [
 	"Welcome to Infinite Labyrinth. [insert story]",
@@ -34,9 +38,11 @@ const GOBLIN := "A goblin! Quick, use %s to attack it!" # %s: the attack button
 const NOT_LIKE_THAT: Array[String] = ["Not like that! Wait for the right moment then parry its attack!"]
 const STRIKE_NOW: Array[String] = ["Strike now!"]
 const DAZED: Array[String] = ["Quick, while he's dazed!"]
+const MULTIPLE_PARRIES: Array[String] = ["Sometimes you'll need to parry multiple times to stun an enemy"]
 
 const MINIMAP_ROOM := 0 # Room id of the first tutorial room, which holds the chest
 const PARRY_ROOM := 1 # Room id of the second, with the lesson goblin
+const DOUBLE_PARRY_ROOM := 2 # Room id of the third, with the double attack goblin
 const KEY_LINE_DELAY := 0.6 # Seconds after the chest opens, so the key is seen popping out
 const ROOM_LINE_DELAY := 0.4 # Seconds after walking into a room, so it's faded in first
 
@@ -48,6 +54,7 @@ var _queue: Array[Dictionary] = []
 var _then := Callable() # Called once the lines being said are moved on
 var _spotlight: Spotlight
 var _goblin: TutorialGoblin
+var _double_goblin: TutorialGoblin
 
 # The name of the attack button on the device the player last used, for GOBLIN.
 static func attack_button() -> String:
@@ -76,6 +83,9 @@ func _ready() -> void:
 		_goblin.guarded.connect(_say_once.bind("not like that", NOT_LIKE_THAT, 0.0, _goblin.start_attacking))
 		_goblin.twinkled.connect(_freeze_on_star)
 		_goblin.dazed.connect(_say_once.bind("dazed", DAZED))
+	_double_goblin = Game.room_by_id(DOUBLE_PARRY_ROOM).get_node_or_null("Goblin") as TutorialGoblin
+	if _double_goblin != null:
+		_double_goblin.followed_up.connect(_say_once.bind("multiple parries", MULTIPLE_PARRIES))
 
 func _process(delta: float) -> void:
 	if get_tree().paused || _queue.is_empty():
@@ -137,3 +147,5 @@ func _on_room_entered(id: int) -> void:
 	elif id == PARRY_ROOM && _goblin != null:
 		var goblin_line: Array[String] = [GOBLIN % attack_button()]
 		_say_once("goblin", goblin_line, ROOM_LINE_DELAY)
+	elif id == DOUBLE_PARRY_ROOM && _double_goblin != null:
+		_double_goblin.start_attacking()

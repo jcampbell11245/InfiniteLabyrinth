@@ -15,10 +15,15 @@ extends MeleeEnemy
 #   sends `twinkled` with where the star is.
 # - DAZED (parried): dazed for good, the daze never running down, and now it takes damage,
 #   so the player can finish it off.
+#
+# With double_lesson (the double parry lesson) every swing is a double attack: parrying the
+# first starts the follow-up (sending `followed_up`) instead of dazing it, and its window is
+# held open the same way, so only the second parry dazes it.
 
 signal guarded # Blocked a hit in GUARDING
 signal twinkled(at: Vector2) # Its parry star showed (global position), the first time
 signal dazed # Parried
+signal followed_up # double_lesson: the first swing was parried and the follow-up has begun
 
 enum Stage { GUARDING, ATTACKING, DAZED }
 
@@ -26,6 +31,8 @@ const LESSON_STUN := 1.0 # Seconds the daze starts at; it never runs down from t
 # Seconds it waits before its first swing, so the player (who has just swung at it) has
 # their sword back by the time its star shows.
 const FIRST_SWING_DELAY := 0.8
+
+@export var double_lesson := false # Every swing is a double attack; see above
 
 var stage := Stage.GUARDING
 var _has_twinkled := false
@@ -46,7 +53,9 @@ class HeldStar extends Node2D:
 
 func _ready() -> void:
 	super()
-	double_attack = false # One parry is the lesson; a follow-up would muddle it
+	# One parry is the first lesson, and a follow-up would muddle it; two is the next.
+	double_attack = double_lesson
+	always_double_attack = double_lesson
 
 # The merchant has explained parrying: come and fight.
 func start_attacking() -> void:
@@ -138,7 +147,13 @@ func _drop_held_star() -> void:
 	_held_star = null
 
 func _parried_follow_up() -> bool:
-	return false
+	if !double_lesson || !super():
+		return false
+	# The follow-up is a fresh windup: it glints and holds its own window.
+	_parry_timer.paused = false
+	_drop_held_star()
+	followed_up.emit()
+	return true
 
 func stagger(from_direction: String, stun_time := -1.0) -> void:
 	_parry_timer.paused = false # Stopped by the stagger; the next window runs normally
