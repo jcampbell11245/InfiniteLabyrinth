@@ -41,6 +41,9 @@ extends Node
 # The seventh room teaches deflecting, round a TutorialWizard. Walking in, he says to hit its
 # fireballs back (DEFLECT); once that's moved on it starts casting. It never bats one back,
 # and the first fireball the player returns finishes it, opening the room.
+#
+# Walking into the end room without the key to open its gate (they didn't open the first
+# room's chest) has him say MISSED_CHEST, every time.
 
 const WELCOME: Array[String] = [
 	"Welcome to Infinite Labyrinth. [insert story]",
@@ -62,6 +65,7 @@ const ROLL := "You can roll over gaps by pressing %s" # %s: the roll button
 const MULTIPLE_PARRIES: Array[String] = ["Sometimes you'll need to parry multiple times to stun an enemy"]
 const ROLL_THROUGH: Array[String] = ["Some attacks can't be parried. Roll through it and strike from behind to daze it!"]
 const DEFLECT: Array[String] = ["Some projectiles can be deflected by hitting them! Try it now"]
+const MISSED_CHEST: Array[String] = ["I think you missed a chest from earlier"]
 const GROUP_RUSH := "Sometimes groups of enemies will attack you at once!"
 const SPIN := "Hold %s to charge a spin attack and release!" # %s: the attack button
 
@@ -165,6 +169,10 @@ func _say_once(id: String, lines: Array[String], delay := 0.0, then := Callable(
 	if _said.has(id):
 		return
 	_said[id] = true
+	_say(lines, delay, then)
+
+# Queues `lines` to say, as _say_once does, however often they've been said before.
+func _say(lines: Array[String], delay := 0.0, then := Callable()) -> void:
 	_queue.append({"lines": lines, "wait": delay, "then": then})
 
 func _say_now(lines: Array[String]) -> void:
@@ -209,6 +217,8 @@ func _on_room_entered(id: int) -> void:
 	elif id == RUSH_ROOM && !_pack.is_empty():
 		var lines: Array[String] = [GROUP_RUSH, SPIN % button_name("melee_attack")]
 		_say_once("group rush", lines, 0.0, _rush)
+	elif id == Constants.END_ROOM && Game.keys < Room.keys_to_finish():
+		_say(MISSED_CHEST)
 
 # The pack starts attacking, all rushing in together as soon as they're in the fight.
 func _rush() -> void:

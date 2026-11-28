@@ -438,3 +438,37 @@ func test_group_rush_lesson() -> void:
 	await tree.process_frame
 	expect(!room.has_locked_doors(), "beating them opens the room")
 	_leave_tutorial()
+
+func test_missed_chest() -> void:
+	var world := await _boot_tutorial()
+	var game := autoload("Game")
+	var tutorial := _script(world)
+	var box: DialogueBox = tutorial._dialogue
+	var player: Player = game.player
+	game.keys = 0
+	player.current_room = Constants.END_ROOM
+	game.room_entered.emit(Constants.END_ROOM)
+	expect(await _wait_for(func() -> bool: return box.visible, 4.0), "he speaks in the end room without the key")
+	expect_equal(box._lines, Tutorial.MISSED_CHEST, "about the missed chest")
+	await _dismiss(box)
+
+	# Every time they come back without it.
+	player.current_room = Tutorial.MINIMAP_ROOM
+	game.room_entered.emit(Tutorial.MINIMAP_ROOM)
+	await _wait_for(func() -> bool: return box.visible, 4.0)
+	await _dismiss(box) # The minimap line
+	player.current_room = Constants.END_ROOM
+	game.room_entered.emit(Constants.END_ROOM)
+	expect(await _wait_for(func() -> bool: return box.visible, 4.0), "and again on coming back without it")
+	expect_equal(box._lines, Tutorial.MISSED_CHEST, "the same line")
+	await _dismiss(box)
+
+	# Not with the key.
+	game.add_keys(1)
+	player.current_room = Tutorial.MINIMAP_ROOM
+	game.room_entered.emit(Tutorial.MINIMAP_ROOM)
+	player.current_room = Constants.END_ROOM
+	game.room_entered.emit(Constants.END_ROOM)
+	await wait_real(3.0)
+	expect(!tutorial.is_speaking(), "nothing to say once they have it")
+	_leave_tutorial()

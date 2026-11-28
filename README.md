@@ -181,7 +181,8 @@ button rolls over gaps. The sixth room's knight (`TutorialKnight`) only uses its
 attack: the game freezes with a spotlight on its first red star while he says to roll through
 it and strike from behind. The seventh room's wizard waits while he says to hit its fireballs
 back, then casts; it never bats one back, and only a returned fireball hurts it
-(`src/world/Tutorial.gd` holds his lines). One key opens the tutorial's end room (`Tuning.tutorial_keys_to_finish`),
+(`src/world/Tutorial.gd` holds his lines). Reaching the end room without the chest's key, he
+says they missed a chest. One key opens the tutorial's end room (`Tuning.tutorial_keys_to_finish`),
 and its exit goes back to the title screen.
 
 Progress (floor, coins, upgrade levels) is saved in `user://save.cfg` through the
