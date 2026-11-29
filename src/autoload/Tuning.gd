@@ -147,6 +147,34 @@ var pilot_seek_speed := 1.3 # Times its speed while running to a mount
 var pilot_mount_reach := 14.0 # Pixels from a mount's feet at which a pilot climbs on
 var pilot_strike_reach := 40.0 # Pixels from the pilot its follow-up slash reaches; further off it doesn't swing
 var pilot_strike_hold := 0.6 # Seconds of windup hold on its follow-up slash; outlasts the sword cooldown
+# Rocket slimes (RocketSlime.gd, RocketMissile.gd): slow, fire volleys of missiles that drop on
+# a reticle chasing the player. A swing as one lands sends it back onto the slime, killing it.
+var rocket_slime_keep_away := 90.0 # Pixels: closer than this it backs away from the player
+var rocket_slime_approach := 160.0 # Pixels: further than this it creeps closer
+var rocket_volley_cooldown := 4.5 # Seconds from the start of one volley to the next (once the last missile is down)
+var rocket_volley_size := 3 # Missiles per volley
+var rocket_volley_interval := 0.4 # Seconds between the missiles of a volley
+var rocket_launch_time := 0.4 # Seconds a missile takes to rise off the screen
+var rocket_track_time := 1.0 # Seconds the reticle chases the player before locking
+var rocket_reticle_speed := 85.0 # Pixels/sec the reticle chases at (the player walks at player_speed)
+var rocket_fall_time := 0.6 # Seconds from the reticle locking to the missile landing (at least rocket_parry_window)
+var rocket_parry_window := 0.15 # Seconds from a barrage missile's twinkle to it landing: a swing begun in it sends it back. Tighter than parry_window
+var rocket_blast_radius := 22.0 # Pixels: the reticle's radius; the player inside it when it lands is hit
+var rocket_blast_damage := 1.0 # Damage to the player caught in a missile's blast
+var rocket_counter_reach := 10.0 # Pixels beyond the blast radius the player can still swing at a landing missile from
+var rocket_return_time := 0.45 # Seconds a countered missile takes to fly back onto its slime
+# Tank slimes (TankSlime.gd, TankMissile.gd): very slow and tough; each attack is either a rocket
+# slime's volley or a cannon shot that sparks and fires at once, parried on the spark.
+var tank_slime_keep_away := 70.0 # Pixels: closer than this it backs away from the player
+var tank_slime_approach := 140.0 # Pixels: further than this it creeps closer
+var tank_fire_cooldown := 3.5 # Seconds from one shot to the next (once its missile is gone)
+var tank_volley_chance := 0.5 # Chance (0-1) each attack is a rocket volley rather than a cannon shot
+var tank_charge_time := 0.8 # Seconds the cannon glows before it fires
+var tank_fire_kick := 40.0 # Pixels/sec the cannon shot shoves the tank back
+var tank_missile_min_speed := 250.0 # Pixels/sec: the cannon missile is timed to reach the player as the parry window closes, but never slower than this
+var tank_missile_max_speed := 600.0 # Pixels/sec: nor faster than this, so it can't skip past the player between frames
+var tank_missile_damage := 2.0 # Damage to the player hit by a tank missile
+var tank_missile_reflected_damage := 5.0 # Damage to an enemy hit by a tank missile the player batted back
 
 # --- Melee AI (goblins and knights; see MeleeEnemy and AttackCoordinator) ---
 var engage_margin := 4.0 # Pixels inside the shorter of the two attack reaches to stop at
@@ -216,7 +244,7 @@ var shock_daze := 0.3 # Seconds the player can't act after a shock
 var wire_idle_time := 2.5 # Seconds exposed wires rest between shocks
 var wire_spark_time := 1.0 # Seconds they spark (the warning) before going live
 var wire_live_time := 0.8 # Seconds they stay live
-var plate_delay := 0.35 # Seconds from a pressure plate clicking down to it going live
+var plate_twinkle_delay := 0.17 # Seconds from a pressure plate clicking down to its twinkle (about 10 frames); it goes live parry_window after that
 var plate_live_time := 0.8 # Seconds a plate stays live
 var plate_rearm_time := 1.5 # Seconds after going off before a plate can be set off again
 var crack_time := 1.0 # Seconds cracked floor takes to give way once stood on
@@ -476,7 +504,7 @@ const FIELDS := [
 	["Tiles", "wire_idle_time", "Wires rest (s)", 0.1, 20, 0.1, "new (SpecialTiles)"],
 	["Tiles", "wire_spark_time", "Wires spark warning (s)", 0, 5, 0.05, "new (SpecialTiles)"],
 	["Tiles", "wire_live_time", "Wires live (s)", 0.05, 5, 0.05, "new (SpecialTiles)"],
-	["Tiles", "plate_delay", "Plate click to live (s)", 0, 3, 0.05, "new (SpecialTiles)"],
+	["Tiles", "plate_twinkle_delay", "Plate click to twinkle (s)", 0, 3, 0.01, "new (SpecialTiles)"],
 	["Tiles", "plate_live_time", "Plate live (s)", 0.05, 5, 0.05, "new (SpecialTiles)"],
 	["Tiles", "plate_rearm_time", "Plate re-arm (s)", 0, 10, 0.1, "new (SpecialTiles)"],
 	["Tiles", "crack_time", "Cracked floor gives way after (s)", 0, 5, 0.05, "new (SpecialTiles)"],
@@ -507,6 +535,31 @@ const FIELDS := [
 	["Goblins", "pilot_mount_reach", "Pilot climb-on distance (px)", 0, 60, 1, "new (Pilot._seek_mount)"],
 	["Goblins", "pilot_strike_reach", "Pilot follow-up reach (px)", 0, 120, 1, "new (Pilot._ride)"],
 	["Goblins", "pilot_strike_hold", "Pilot follow-up windup hold (s)", 0, 2, 0.05, "new (Pilot.follow_up_strike)"],
+
+	["Slimes", "rocket_slime_keep_away", "Rocket slime backs away inside (px)", 0, 300, 5, "new (RocketSlime._keep_away)"],
+	["Slimes", "rocket_slime_approach", "Rocket slime creeps closer beyond (px)", 0, 400, 5, "new (RocketSlime._approach_distance)"],
+	["Slimes", "rocket_volley_cooldown", "Rocket volley cooldown (s)", 0.5, 20, 0.25, "new (RocketSlime._cooldown)"],
+	["Slimes", "rocket_volley_size", "Missiles per volley", 1, 10, 1, "new (RocketSlime._shoot)"],
+	["Slimes", "rocket_volley_interval", "Time between volley missiles (s)", 0.05, 3, 0.05, "new (RocketSlime._launch_next)"],
+	["Slimes", "rocket_launch_time", "Missile rise time (s)", 0.05, 3, 0.05, "new (RocketMissile._rise)"],
+	["Slimes", "rocket_track_time", "Reticle chase time (s)", 0, 5, 0.05, "new (RocketMissile._track)"],
+	["Slimes", "rocket_reticle_speed", "Reticle chase speed (px/s)", 0, 400, 5, "new (RocketMissile._track)"],
+	["Slimes", "rocket_fall_time", "Missile fall time after lock (s)", 0.05, 3, 0.05, "new (RocketMissile.fall_duration)"],
+	["Slimes", "rocket_parry_window", "Barrage parry window (s)", 0.02, 1, 0.01, "new (RocketMissile._fall)"],
+	["Slimes", "rocket_blast_radius", "Missile blast radius (px)", 4, 100, 1, "new (RocketMissile._hurt_player)"],
+	["Slimes", "rocket_blast_damage", "Missile blast damage", 0, 10, 0.25, "new (RocketMissile.blast_damage)"],
+	["Slimes", "rocket_counter_reach", "Counter reach past the circle (px)", 0, 60, 1, "new (RocketMissile.swing_counters)"],
+	["Slimes", "rocket_return_time", "Countered missile return time (s)", 0.05, 3, 0.05, "new (RocketMissile._return)"],
+	["Slimes", "tank_slime_keep_away", "Tank slime backs away inside (px)", 0, 300, 5, "new (TankSlime._keep_away)"],
+	["Slimes", "tank_slime_approach", "Tank slime creeps closer beyond (px)", 0, 400, 5, "new (TankSlime._approach_distance)"],
+	["Slimes", "tank_fire_cooldown", "Tank fire cooldown (s)", 0.5, 20, 0.25, "new (TankSlime._cooldown)"],
+	["Slimes", "tank_volley_chance", "Tank volley chance (vs cannon)", 0, 1, 0.05, "new (TankSlime._start_attack)"],
+	["Slimes", "tank_charge_time", "Tank cannon charge (s)", 0, 3, 0.05, "new (TankSlime._on_frame_changed)"],
+	["Slimes", "tank_fire_kick", "Tank cannon recoil (px/s)", 0, 300, 5, "new (TankSlime._fire_cannon)"],
+	["Slimes", "tank_missile_min_speed", "Tank missile min speed (px/s)", 10, 1000, 10, "new (TankSlime._fire_cannon)"],
+	["Slimes", "tank_missile_max_speed", "Tank missile max speed (px/s)", 10, 1000, 10, "new (TankSlime._fire_cannon)"],
+	["Slimes", "tank_missile_damage", "Tank missile damage", 0, 10, 0.25, "new (TankSlime._shoot)"],
+	["Slimes", "tank_missile_reflected_damage", "Batted-back tank missile damage to enemies", 0, 30, 0.5, "new (TankMissile.deflect)"],
 
 	["Items", "item_slots", "Item bar boxes", 1, 9, 1, "new (ItemBar)"],
 	["Items", "skeleton_key_price", "Skeleton key price", 0, 1000, 5, "new (Items.price)"],

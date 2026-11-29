@@ -64,6 +64,8 @@ const OBJECT_SCENES := {
 	"bucentaur": "res://src/enemies/Bucentaur.tscn",
 	"taurtaur": "res://src/enemies/Taurtaur.tscn",
 	"server": "res://src/enemies/Server.tscn",
+	"rocket_slime": "res://src/enemies/RocketSlime.tscn",
+	"tank_slime": "res://src/enemies/TankSlime.tscn",
 	"switch": "res://src/objects/Switch.tscn",
 }
 const ENEMY_FEET := Vector2(0, 8) # Enemies stand this far below their origin (Enemy.FEET_OFFSET)
@@ -76,7 +78,7 @@ const CELL_CHARS := {
 	Cell.PASTE: "&", Cell.SLOW: "-", Cell.FAST: "+",
 	Cell.TELEPORT_1: "1", Cell.TELEPORT_2: "2", Cell.TELEPORT_3: "3", Cell.TELEPORT_4: "4",
 }
-const OBJECT_CHARS := {"goblin": "G", "knight": "K", "wizard": "W", "switch": "O", "troll": "T", "orc": "R", "dual_knight": "D", "warlock": "L", "necromancer": "N", "wyrm": "Y", "wyvern": "V", "centaur": "C", "bucentaur": "B", "taurtaur": "U", "server": "Z", "hobgoblin": "H", "pilot": "I"}
+const OBJECT_CHARS := {"goblin": "G", "knight": "K", "wizard": "W", "switch": "O", "troll": "T", "orc": "R", "dual_knight": "D", "warlock": "L", "necromancer": "N", "wyrm": "Y", "wyvern": "V", "centaur": "C", "bucentaur": "B", "taurtaur": "U", "server": "Z", "hobgoblin": "H", "pilot": "I", "rocket_slime": "M", "tank_slime": "A"}
 # Enemies with a detection radius (MeleeEnemy.detection_radius, Wyrm.detection_radius), which
 # also set which way they face at the start. Wizards engage anywhere in the room, so they
 # have none.
@@ -679,6 +681,7 @@ func to_text() -> String:
 		"#   C  centaur    B  bucentaur  U  taurtaur  (centaurs: Centaur.tscn, Bucentaur.tscn, Taurtaur.tscn)",
 		"#   H  hobgoblin  I  pilot     (goblin family: Hobgoblin.tscn, Pilot.tscn)",
 		"#   Z  server (Server.tscn; boosts the enemies round it, see servers: below)",
+		"#   M  rocket slime   A  tank slime  (slimes: RocketSlime.tscn, TankSlime.tscn)",
 		"# Special tiles, on a SpecialTiles layer (src/world/tiles/SpecialTiles.tscn) over plain",
 		"# floor, each the SpecialTiles.Frame of the same name as its atlas column:",
 		"#   E  exposed wires   ^  spikes        %  cracked floor   =  slick",
