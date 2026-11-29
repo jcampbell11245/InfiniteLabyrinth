@@ -83,6 +83,9 @@ var rider: Pilot = null
 # follow-up comes (see landed_hit and _combo_finished).
 var _combo_landed := false
 var _mace_swing_landed := -2 # Player.swing_started_frame of the mace swing that last hit it
+var _last_volley := -1 # Id of the last staff fan that landed on this enemy
+var _volley_follow_up := false # True while a later blast of that fan lands, to skip the flicker
+var _pending_volley := -1 # Id of the fan whose first blast is being resolved (not a follow-up)
 # How strongly each server boost is on it, by ServerBuff.Kind: 0 none, 1 full, between for a
 # floor server's share (see ServerBuff). Kept up to date every frame by a ServerBuff.Watcher.
 var _buffs: Array[float] = [0.0, 0.0, 0.0]
@@ -242,10 +245,34 @@ func _add_timer(on_timeout := Callable()) -> Timer:
 	add_child(timer)
 	return timer
 
-# amount is the health the hit takes.
+# amount is the health the hit takes. Subclasses override this to add their own rules, so
+# volley blasts go through here too, with a flag telling us to skip the flicker after the first.
 func take_damage(from_direction: String, amount: float) -> void:
+	if health <= 0 || is_queued_for_deletion():
+		return
+	if _volley_follow_up:
+		_apply_hit(from_direction, amount, false)
+		return
 	if invincibility_cooldown.time_left != 0:
 		return
+	if _apply_hit(from_direction, amount, true) && _pending_volley >= 0:
+		_last_volley = _pending_volley
+
+# A staff fan's blasts arrive together and are meant to add up on one enemy. The first takes
+# the normal route; later blasts from the same shot bypass the flicker but still run any
+# subclass take_damage rules (a tutorial wizard shrugs them all off, a wyrm chokes its fireball).
+func take_volley_damage(from_direction: String, amount: float, volley_id: int) -> void:
+	if health <= 0 || is_queued_for_deletion():
+		return
+	_volley_follow_up = volley_id >= 0 && volley_id == _last_volley
+	_pending_volley = -1 if _volley_follow_up else volley_id
+	take_damage(from_direction, amount)
+	_volley_follow_up = false
+	_pending_volley = -1
+
+# Applies one hit. `flicker` starts the cooldown that keeps separate attacks from double-hitting;
+# follow-up blasts of the same volley leave the hurtbox alone so they can reach the enemy too.
+func _apply_hit(from_direction: String, amount: float, flicker: bool) -> bool:
 	knockback = Direction.to_vector(from_direction) * knockback_speed * Tuning.hit_knockback
 	var hit_dir := Direction.to_vector(from_direction)
 	if !is_vulnerable() && _blocks_hit():
@@ -254,17 +281,18 @@ func take_damage(from_direction: String, amount: float) -> void:
 		Juice.hitstop(HITSTOP_BLOCK)
 		Juice.shake(Juice.SHAKE_LIGHT)
 		_chip(hit_dir)
-		return
+		return false
 
 	# Interrupts an attack. Faces the direction the hit travels in, not the attacker.
 	if _animation_is("slash") && _hit_interrupts_attack():
 		_end_windup_hold()
 		_play("idle", from_direction)
-	
-	hurtbox.set_deferred("disabled", true) # Called from a collision callback
-	invincibility_cooldown.start(invincibility_time)
-	animator.modulate.a = 0.5
-	
+
+	if flicker:
+		hurtbox.set_deferred("disabled", true) # Called from a collision callback
+		invincibility_cooldown.start(invincibility_time)
+		animator.modulate.a = 0.5
+
 	if is_vulnerable():
 		amount *= Tuning.stagger_damage_multiplier
 		_set_vulnerable(false)
@@ -274,6 +302,7 @@ func take_damage(from_direction: String, amount: float) -> void:
 	if health <= 0:
 		die()
 	_after_hit()
+	return true
 
 # A blocked hit still wears the blocker down: Tuning.chip_damage off its health, with no
 # invincibility or stagger bonus. It can finish an enemy off. Call after the block's
@@ -861,8 +890,13 @@ func _on_hurtbox_area_shape_entered(_area_id: RID, area: Area2D, _area_shape: in
 		spin_hit()
 	elif area.get_name() == "ArrowHitbox":
 		var arrow: Projectile = area.get_parent()
+		if arrow.blast_only:
+			return # The catapult rock's own blast deals the damage, once
 		if _first_hit_by(arrow):
-			take_damage(arrow.direction, arrow.damage)
+			if arrow.volley_id >= 0:
+				take_volley_damage(arrow.direction, arrow.damage, arrow.volley_id)
+			else:
+				take_damage(arrow.direction, arrow.damage)
 	elif area.get_name() == "ProjectileHitbox": # A shot the player deflected
 		var shot: Projectile = area.get_parent()
 		if !shot.hostile_to_player && _first_hit_by(shot):

@@ -258,6 +258,98 @@ func test_upgrades_refuse_when_poor_or_full() -> void:
 	expect_equal(Upgrades.price(Upgrades.Kind.LOOTING), -1, "a full upgrade has no price")
 	expect_equal(Upgrades.buy(Upgrades.Kind.LOOTING), game.Purchase.MAXED, "and can't be bought")
 
+func test_secondaries_tab_is_the_weapon_menu() -> void:
+	await boot_floor()
+	var shop := _shop()
+	if shop == null:
+		return
+	shop.open()
+	shop.show_tab(ShopMenu.SECONDARIES_TAB)
+	expect_equal(shop.stock(), [Secondaries.Kind.BOW, Secondaries.Kind.STAFF,
+		Secondaries.Kind.CATAPULT, Secondaries.Kind.AXE], "the tab lists every secondary, bow first")
+	shop.close()
+
+func test_shop_leaves_the_coin_count_to_the_hud() -> void:
+	await boot_floor()
+	var shop := _shop()
+	if shop == null:
+		return
+	expect(!shop.has_method("_draw_coins"), "no coin total is drawn over the shop's tabs")
+
+func test_shop_tabs_and_next_button_fit_inside_the_panel() -> void:
+	await boot_floor()
+	var shop := _shop()
+	if shop == null:
+		return
+	var layout := shop._tab_layout()
+	expect(float(layout.total) <= ShopMenu.SIZE.x - ShopMenu.MARGIN * 2.0,
+		"the E button stays inside the panel's border")
+
+func test_secondary_menu_sizes_the_bow_icon_like_the_other_weapons() -> void:
+	await boot_floor()
+	var shop := _shop()
+	if shop == null:
+		return
+	var bow := Secondaries.ICONS[Secondaries.Kind.BOW]
+	expect_equal(bow.get_size(), Vector2(20, 20), "the HUD arrow keeps its own size")
+	expect_equal(shop._icon_draw_size(bow, true), Vector2(16, 16),
+		"the bow is drawn as large as the other secondary icons")
+	expect_equal(shop._icon_draw_size(bow, false), bow.get_size(),
+		"other menus still draw the arrow at full size")
+	for kind: int in [Secondaries.Kind.STAFF, Secondaries.Kind.CATAPULT, Secondaries.Kind.AXE]:
+		var icon: Texture2D = Secondaries.ICONS[kind]
+		expect_equal(shop._icon_draw_size(icon, true), icon.get_size(),
+			"the other secondary icons are left alone")
+
+func test_shop_buys_a_secondary_then_switches_back_for_free() -> void:
+	await boot_floor()
+	var game := autoload("Game")
+	var save := autoload("SaveData")
+	game.coins = 100
+	save.coins = 100
+	var owned: Array[int] = [Secondaries.Kind.BOW]
+	save.owned_secondaries = owned
+	save.equipped_secondary = Secondaries.Kind.BOW
+	var shop := _shop()
+	if shop == null:
+		return
+	shop.open()
+	shop.show_tab(ShopMenu.SECONDARIES_TAB)
+	shop.buy_selected() # The bow, which is already owned
+	expect_equal(game.coins, 100, "selecting the bow costs nothing")
+	expect_equal(game.secondary, Secondaries.Kind.BOW, "and keeps it equipped")
+	shop._move(1) # Wizard staff
+	shop.buy_selected()
+	expect_equal(game.coins, 50, "the staff costs 50")
+	expect_equal(game.secondary, Secondaries.Kind.STAFF, "and is equipped at once")
+	shop._move(-1) # Back to the bow
+	shop.buy_selected()
+	expect_equal(game.coins, 50, "switching back is free")
+	expect_equal(game.secondary, Secondaries.Kind.BOW, "and takes effect straight away")
+	shop.close()
+
+func test_shop_refuses_a_secondary_that_costs_more_than_the_purse() -> void:
+	await boot_floor()
+	var game := autoload("Game")
+	var save := autoload("SaveData")
+	game.coins = 49
+	save.coins = 49
+	var owned: Array[int] = [Secondaries.Kind.BOW]
+	save.owned_secondaries = owned
+	save.equipped_secondary = Secondaries.Kind.BOW
+	game.secondary = Secondaries.Kind.BOW # The floor loaded before the save was set above
+	var shop := _shop()
+	if shop == null:
+		return
+	shop.open()
+	shop.show_tab(ShopMenu.SECONDARIES_TAB)
+	shop._move(1)
+	shop.buy_selected()
+	expect_equal(game.coins, 49, "no coins are taken")
+	expect(!Secondaries.owned(Secondaries.Kind.STAFF), "the staff is not owned")
+	expect_equal(game.secondary, Secondaries.Kind.BOW, "the bow is still equipped")
+	shop.close()
+
 func _frames(count: int) -> void:
 	for i in count:
 		await tree.process_frame

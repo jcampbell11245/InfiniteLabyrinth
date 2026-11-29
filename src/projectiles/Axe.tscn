@@ -1,0 +1,44 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/projectiles/AxeProjectile.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/secondary/axe_arm.png" id="2"]
+
+[sub_resource type="CircleShape2D" id="1"]
+radius = 7.0
+
+[sub_resource type="CircleShape2D" id="2"]
+radius = 7.0
+
+[node name="Axe" type="CharacterBody2D"]
+collision_layer = 24
+collision_mask = 0
+motion_mode = 1
+script = ExtResource("1")
+speed = 200.0
+free_in_end_room = true
+impact_color = Color(1, 0.8, 0.35, 1)
+deflectable = true
+
+[node name="SpritePivot" type="Marker2D" parent="."]
+
+[node name="Sprite2D" type="Sprite2D" parent="SpritePivot"]
+texture = ExtResource("2")
+
+[node name="ProjectileHitbox" type="Area2D" parent="."]
+show_behind_parent = true
+collision_layer = 24
+collision_mask = 261
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ProjectileHitbox"]
+shape = SubResource("1")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("2")
+disabled = true
+
+[node name="ExistenceTime" type="Timer" parent="."]
+one_shot = true
+
+[connection signal="area_entered" from="ProjectileHitbox" to="." method="_on_hitbox_hit"]
+[connection signal="body_entered" from="ProjectileHitbox" to="." method="_on_hitbox_hit"]
+[connection signal="timeout" from="ExistenceTime" to="." method="_on_existence_time_timeout"]

@@ -4,6 +4,42 @@
 
 ## Fixed
 
+- A staff shot did less damage to one enemy than an arrow: the first blast started the enemy's
+  flicker, so the other two were swallowed. Blasts from one volley now share an id and add
+  their damage without restarting the flicker, while still running each enemy's own
+  `take_damage` rules; later shots still respect the flicker.
+- A catapult rock that landed straight on an enemy damaged it twice: its arrow hitbox dealt
+  contact damage and its blast dealt the same again. The rock now leaves damage to the blast.
+- Throwing the axe arm downwards broke it on the player's own feet: it spawned overlapping
+  the thrower, and its hitbox treated the player's body like a wall. The axe now recognises
+  the player itself as its owner, so it flies in all four directions.
+- The Secondaries tab showed **Equip** on the weapon already equipped. That row now reads
+  **Equipped**.
+- The bow's icon was larger than the other icons on the Secondaries tab: it reuses the HUD's
+  20 px arrow while the three bought weapons use 16 px art. Only the shop's secondary rows
+  now fit that icon into the same 16 px box, so the HUD and other tabs are unchanged.
+- Tests that pressed ranged_attack fired the weapon equipped in the developer's save, so a
+  save with the staff or catapult selected made arrow tests fail. The test runner now starts
+  every test with the bow before each test sets the weapon it needs.
+- The shop's E button sat just past the panel's right border once the Secondaries tab was
+  added. The tab row now gives back a little padding and gap until its glyphs, tabs and
+  titles fit inside the panel, keeping the same layout on keyboard and pads.
+- The catapult's blast did nothing in play. Player shots are parented to Overworld, but the
+  rock looked for enemies among its parent's children, so it never found any; it also used a
+  28 px radius, too small to reach the next square. It now finds enemies through their group
+  in the player's current room and hits the impact square and all eight neighbours.
+- The Secondaries tab overlapped the coin total drawn in the shop's top right. That total is
+  redundant with the HUD counter, so the shop no longer draws it; row prices and the HUD
+  counter stay.
+- Only the bow spent arrows: the staff, catapult and axe cost none. All four now take one
+  arrow from the same supply when they fire, with a three-blast staff fan costing one arrow.
+- Two secondary icons showed in the HUD, one of them stuck on the bow. The extra node is
+  gone; the single icon beside the arrow counter now follows the equipped weapon.
+- Wizard staff blasts were red because they were recoloured fireball frames. They now use a
+  purple orb sprite.
+- Player projectiles broke on the invisible door blockers that keep enemies under the arch,
+  so shots stopped in hallways. Player shots now pass those blocks; enemy shots still break
+  on them.
 - Knights could turn round and hit the player who rolled through their red attack. A hit
   from behind only dazed the knight before its strike or once it froze in end lag. Hit in
   the follow-through between the two, it took an ordinary hit, and its counter-attack turned

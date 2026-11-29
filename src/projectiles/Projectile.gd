@@ -26,6 +26,10 @@ const PLAYER_OWNED_TINT := Color(0.6, 0.85, 1.6) # Modulate once the player has 
 
 var direction := "": set = _set_direction
 var damage: float
+# A staff fan shares one id so its blasts can add up on an enemy instead of being swallowed by
+# the flicker after the first. The rock hurts only through its blast, not when its hitbox lands.
+var volley_id := -1 # -1 for an ordinary shot
+var blast_only := false
 var hostile_to_player := true # False once the player has deflected it, until it comes back
 var deflections := 0 # Times it has been hit back, by either side
 var _hit := false # Impact effects play once, though area and body signals can both fire
@@ -54,6 +58,14 @@ func _physics_process(delta: float) -> void:
 		_steer(delta)
 		velocity = _heading * speed
 	move_and_slide()
+
+# Aims it along a free vector, for shots that aren't limited to the four art directions
+# (the staff's spread). `direction` still follows the nearest one, for damage knockback.
+func set_heading(vector: Vector2) -> void:
+	_heading = vector.normalized()
+	if _heading == Vector2.ZERO:
+		_heading = Direction.to_vector(direction)
+	_update_direction_from_heading()
 
 # Fires it straight at `target`, homing on it from then on if it `homes`.
 func launch_at(target: Node2D) -> void:
@@ -141,8 +153,16 @@ func _is_deflecting_sword(node: Node2D) -> bool:
 	var player := node.get_parent().get_parent() as Player
 	return player != null && player.is_slashing()
 
+# Door blocks stop enemies and their shots walking under the arch. Player shots pass on
+# through; without this they die against an invisible block in every doorway.
+func _passes_door_blocker(node: Node2D) -> bool:
+	return node.get_name().begins_with("DoorBlocker") \
+		&& (collision_layer & (1 << (Constants.Layer.ARROW - 1))) != 0
+
 func _on_hitbox_hit(area_or_body: Node2D) -> void:
 	if _hit:
+		return
+	if _passes_door_blocker(area_or_body):
 		return
 	# A flying enemy's body is its shadow on the ground, below the sprite: only its hurtbox,
 	# up where it's drawn, can be hit. Otherwise a shot from below breaks on the shadow first.

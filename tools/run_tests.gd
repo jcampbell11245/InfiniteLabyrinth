@@ -15,10 +15,13 @@ extends SceneTree
 # after each test: the developer's own save is left exactly as it was.
 
 const TESTS_DIR := "res://tools/tests/"
+# Secondaries.Kind.BOW, written out because this script loads before the autoloads exist;
+# naming the class here would compile it before SaveData is registered.
+const BOW_SECONDARY := 0
 # The SaveData fields a test may change, put back after each one (_restore_save).
 const SAVE_FIELDS: Array[StringName] = [&"floor_number", &"coins",
-	&"time_level", &"looting_level", &"music_volume", &"sfx_volume", &"debug_time_limit",
-	&"bindings"]
+	&"time_level", &"looting_level", &"owned_secondaries", &"equipped_secondary",
+	&"music_volume", &"sfx_volume", &"debug_time_limit", &"bindings"]
 
 class ErrorCounter extends Logger:
 	var errors: Array[String] = []
@@ -80,6 +83,7 @@ func _run() -> void:
 			if !method_name.begins_with("test_"):
 				continue
 			_reset_tuning() # The first test starts from the same settings as the rest
+			_reset_secondary() # A save with another weapon equipped must not change every test
 			var case: RefCounted = script.new()
 			case.tree = self
 			counter.take() # Errors from before this test aren't its own
@@ -116,6 +120,15 @@ func _reset_tuning() -> void:
 	root.get_node("Tuning").pilot_spawn_chance = 0.0
 	root.get_node("Juice").end_time_effects()
 	paused = false
+
+# Every test starts with the bow: most ranged-attack tests expect arrows, and a developer's
+# save can have any secondary equipped. Tests that need another weapon set it themselves.
+func _reset_secondary() -> void:
+	var save_data := root.get_node("SaveData")
+	var owned: Array[int] = [BOW_SECONDARY]
+	save_data.set("owned_secondaries", owned)
+	save_data.set("equipped_secondary", BOW_SECONDARY)
+	root.get_node("Game").secondary = BOW_SECONDARY
 
 # SaveData back to what was loaded, so one test's progress or volumes can't leak into the
 # next. Writes stay off, in case a test turned them back on.

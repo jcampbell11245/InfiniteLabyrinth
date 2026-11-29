@@ -9,6 +9,7 @@ signal coins_changed(coins: int)
 signal keys_changed(keys: int)
 signal arrows_changed(arrows: int)
 signal arrows_empty # Tried to shoot with no arrows left
+signal secondary_equipped(kind: int) # The secondary in use changed, e.g. in the shop
 signal time_lost(seconds: float, fatal: bool) # Taken off the level timer by damage
 signal time_gained(seconds: float) # Added to the level timer, e.g. by collecting a chest key
 signal fatal_countdown_finished # The timer has shown a killing hit draining it to 0:00
@@ -28,6 +29,7 @@ var keys := 0 # Held now; Tuning.keys_to_finish open the end room
 # set between finishing a floor and the next one starting, so a death or a new run gets none.
 var carried_keys := 0
 var arrows := 0 # Left to shoot; refilled to Tuning.start_arrows each floor
+var secondary := 0 # Equipped Secondary.Kind, mirrored from SaveData while a floor runs
 var item_slot := 0 # Highlighted box on the item bar, 0 to Tuning.item_slots - 1
 var items: Array[Items.Kind] = [] # What's in each box of the item bar
 var choosing_item := false # The shop wants the player to pick a box on the item bar
@@ -52,6 +54,7 @@ func register(world: Overworld) -> void:
 	keys = Tuning.start_keys + carried_keys
 	carried_keys = 0
 	arrows = Tuning.start_arrows
+	secondary = SaveData.equipped_secondary
 	items = carried_items.duplicate()
 	carried_items = []
 	items_changed.emit()
