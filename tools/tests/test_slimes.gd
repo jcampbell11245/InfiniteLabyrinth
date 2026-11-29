@@ -182,6 +182,11 @@ func test_a_swing_begun_before_the_spark_does_not_counter() -> void:
 	var missile: TankMissile = first(tank.room, TankMissile)
 	await physics_frames(2)
 	expect(!is_instance_valid(missile) || missile.hostile_to_player, "an early swing doesn't send it back")
+	for i in 40: # Until it reaches the player
+		if !is_instance_valid(missile):
+			break
+		await tree.physics_frame
+	expect(player.invincibility_cooldown.time_left > 0, "nor block it: the player is hit")
 
 # The barrage's window is its own, tighter than an enemy's.
 func test_the_barrage_parry_window_is_tighter() -> void:

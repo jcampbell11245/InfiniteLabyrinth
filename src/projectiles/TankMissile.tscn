@@ -39,7 +39,7 @@ script = ExtResource("1")
 speed = 140.0
 free_in_end_room = true
 impact_color = Color(1, 0.6, 0.2, 1)
-deflectable = true
+deflectable = false
 homes = false
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1305264595]

@@ -44,9 +44,14 @@ func _counter(player: Player) -> void:
 	Juice.hitstop(COUNTER_HITSTOP)
 	Juice.shake(Juice.SHAKE_MEDIUM)
 
-# Only the timed counter above sends it back, never the sword just touching it.
-func _is_deflecting_sword(_node: Node2D) -> bool:
-	return false
+# Only the timed counter above sends it back. It isn't `deflectable`, and it flies through
+# the player's blade rather than going off on it, so an early swing still out when it
+# arrives neither bats it back nor blocks it.
+func _on_hitbox_hit(area_or_body: Node2D) -> void:
+	if area_or_body.get_name() == "Hitbox" && area_or_body.get_parent() != null \
+			&& area_or_body.get_parent().get_parent() is Player:
+		return
+	super(area_or_body)
 
 func deflect(new_direction: String) -> void:
 	super(new_direction)
