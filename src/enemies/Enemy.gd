@@ -83,7 +83,9 @@ var rider: Pilot = null
 # follow-up comes (see landed_hit and _combo_finished).
 var _combo_landed := false
 var _mace_swing_landed := -2 # Player.swing_started_frame of the mace swing that last hit it
-var _last_volley := -1 # Ids of staff fans whose follow-up blasts may bypass this enemy's flicker
+var _last_volley := -1 # Id of the last staff fan that landed on this enemy
+var _volley_follow_up := false # True while a later blast of that fan lands, to skip the flicker
+var _pending_volley := -1 # Id of the fan whose first blast is being resolved (not a follow-up)
 # How strongly each server boost is on it, by ServerBuff.Kind: 0 none, 1 full, between for a
 # floor server's share (see ServerBuff). Kept up to date every frame by a ServerBuff.Watcher.
 var _buffs: Array[float] = [0.0, 0.0, 0.0]
@@ -243,25 +245,30 @@ func _add_timer(on_timeout := Callable()) -> Timer:
 	add_child(timer)
 	return timer
 
-# amount is the health the hit takes.
+# amount is the health the hit takes. Subclasses override this to add their own rules, so
+# volley blasts go through here too, with a flag telling us to skip the flicker after the first.
 func take_damage(from_direction: String, amount: float) -> void:
-	if health <= 0 || is_queued_for_deletion() || invincibility_cooldown.time_left != 0:
+	if health <= 0 || is_queued_for_deletion():
 		return
-	_apply_hit(from_direction, amount, true)
+	if _volley_follow_up:
+		_apply_hit(from_direction, amount, false)
+		return
+	if invincibility_cooldown.time_left != 0:
+		return
+	if _apply_hit(from_direction, amount, true) && _pending_volley >= 0:
+		_last_volley = _pending_volley
 
-# A staff fan's blasts arrive together and are meant to add up on one enemy. The first lands
-# as usual; later blasts from the same shot add their damage without starting another flicker.
+# A staff fan's blasts arrive together and are meant to add up on one enemy. The first takes
+# the normal route; later blasts from the same shot bypass the flicker but still run any
+# subclass take_damage rules (a tutorial wizard shrugs them all off, a wyrm chokes its fireball).
 func take_volley_damage(from_direction: String, amount: float, volley_id: int) -> void:
 	if health <= 0 || is_queued_for_deletion():
 		return
-	var same_volley := volley_id >= 0 && volley_id == _last_volley
-	if !same_volley:
-		if invincibility_cooldown.time_left != 0:
-			return
-		if volley_id >= 0 && _apply_hit(from_direction, amount, true):
-			_last_volley = volley_id
-		return
-	_apply_hit(from_direction, amount, false)
+	_volley_follow_up = volley_id >= 0 && volley_id == _last_volley
+	_pending_volley = -1 if _volley_follow_up else volley_id
+	take_damage(from_direction, amount)
+	_volley_follow_up = false
+	_pending_volley = -1
 
 # Applies one hit. `flicker` starts the cooldown that keeps separate attacks from double-hitting;
 # follow-up blasts of the same volley leave the hurtbox alone so they can reach the enemy too.

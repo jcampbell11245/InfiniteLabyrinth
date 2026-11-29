@@ -10,6 +10,8 @@ const ROCK := "res://src/projectiles/Rock.tscn"
 const AXE := "res://src/projectiles/Axe.tscn"
 const ARROW := "res://src/projectiles/Arrow.tscn"
 const FIREBALL := "res://src/projectiles/Fireball.tscn"
+const WIZARD := "res://src/enemies/Wizard.tscn"
+const TUTORIAL_WIZARD := "res://src/enemies/TutorialWizard.gd"
 
 func test_bow_is_owned_and_the_other_three_cost_50() -> void:
 	var save := autoload("SaveData")
@@ -123,6 +125,22 @@ func test_staff_fan_adds_up_on_one_enemy() -> void:
 	await _physics(20)
 	expect_near(enemy.health, 20.0 - tuning.staff_damage * tuning.staff_projectile_count, 0.05,
 		"all three blasts of one shot add up on a single enemy")
+	expect(enemy.get("noticed") == true, "and still run the goblin's take_damage override")
+
+# The tutorial wizard shrugs off anything but a returned fireball. Blasts must go through its
+# take_damage override, not just the base enemy's health subtraction.
+func test_staff_blasts_respect_subclass_take_damage_rules() -> void:
+	var room := await _empty_room()
+	var wizard: Enemy = (load(WIZARD) as PackedScene).instantiate() as Enemy
+	wizard.set_script(load(TUTORIAL_WIZARD) as GDScript)
+	room.add_child(wizard)
+	wizard.global_position = room.to_global(RoomDesign.cell_centre(Vector2i(5, 6)))
+	wizard.health = 1.0
+	await _physics(1)
+	for i in 3:
+		wizard.take_volley_damage(Direction.RIGHT, 0.75, 42)
+	expect_near(wizard.health, 1.0, 0.01,
+		"every blast of a staff fan clanks off a tutorial wizard")
 
 func test_catapult_waits_before_lobbing_a_rock() -> void:
 	await _empty_room()
