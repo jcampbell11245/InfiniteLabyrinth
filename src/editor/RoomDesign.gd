@@ -33,6 +33,14 @@ const SPECIAL_FRAMES := {
 	Cell.TELEPORT_3: SpecialTiles.Frame.TELEPORT_3,
 	Cell.TELEPORT_4: SpecialTiles.Frame.TELEPORT_4,
 }
+# Special tiles an enemy can be placed on: the ones that only change how it moves (and
+# paste, which holds it where it stands). Switches still need plain floor.
+const ENEMY_GROUND: Array[Cell] = [Cell.SLICK, Cell.SLOW, Cell.FAST, Cell.PASTE]
+# Enemies that fly (Enemy.flies), so they can also be placed over a pit.
+const FLYING_KINDS: Array[String] = ["wyrm", "wyvern"]
+# Names of the ground an enemy can stand on, in the export's ground: section.
+const GROUND_NAMES := {Cell.SLICK: "slick", Cell.SLOW: "slow", Cell.FAST: "speed", Cell.PASTE: "paste",
+	Cell.PIT: "pit"}
 const TELEPORTS: Array[Cell] = [Cell.TELEPORT_1, Cell.TELEPORT_2, Cell.TELEPORT_3, Cell.TELEPORT_4]
 const TELEPORT_NAMES: Array[String] = ["red dot", "blue triangle", "green square", "yellow diamond"]
 
@@ -157,10 +165,16 @@ static func is_special(kind: Cell) -> bool:
 static func is_walkable(kind: Cell) -> bool:
 	return kind != Cell.PIT && kind != Cell.STALAGMITE && kind != Cell.INNER_WALL
 
-# Sets the ground on `index`. Anything but floor knocks off an object standing there.
+# Whether an object of `kind` can stand on ground of `cell` (see ENEMY_GROUND), or hover
+# over it, for a flying enemy over a pit.
+static func can_stand_on(kind: String, cell: Cell) -> bool:
+	return cell == Cell.FLOOR || (kind != "switch" && cell in ENEMY_GROUND) \
+		|| (cell == Cell.PIT && kind in FLYING_KINDS)
+
+# Sets the ground on `index`. Ground the object standing there can't stand on knocks it off.
 func set_cell(index: Vector2i, kind: Cell) -> void:
 	cells[index.y * SIZE + index.x] = kind
-	if kind != Cell.FLOOR:
+	if objects.has(index) && !can_stand_on(objects[index], kind):
 		_forget(index)
 	if !is_walkable(kind):
 		# Paths can't run through a pit or rock (they can cross special tiles).
@@ -169,10 +183,12 @@ func set_cell(index: Vector2i, kind: Cell) -> void:
 				(roams[enemy].points as Array).erase(index)
 				simplify_path(enemy)
 
-# Puts an object on `index`, clearing the ground under it to floor. Putting the same kind
-# back on itself keeps its detection radius.
+# Puts an object on `index`, clearing the ground under it to floor unless it can stand on
+# it (an enemy put on a slick, slow, speed or paste tile keeps the tile). Putting the same
+# kind back on itself keeps its detection radius.
 func set_object(index: Vector2i, kind: String) -> void:
-	cells[index.y * SIZE + index.x] = Cell.FLOOR
+	if !can_stand_on(kind, get_cell(index)):
+		cells[index.y * SIZE + index.x] = Cell.FLOOR
 	if objects.get(index) != kind:
 		radii.erase(index)
 		roams.erase(index)
@@ -644,7 +660,7 @@ func to_text() -> String:
 	var lines: PackedStringArray = [
 		"# Infinite Labyrinth room design, made with the room creator.",
 		"# Give this file to Claude to add the room to src/world/rooms/.",
-		"version: 7",
+		"version: 8",
 		"floor_size: %d" % SIZE,
 		"completion: %s" % completion(),
 		"enemy_count: %d" % enemy_count(),
@@ -669,7 +685,7 @@ func to_text() -> String:
 		"#   P  pressure plate  &  thermal paste  -  slow tile      +  speed tile",
 		"#   1-4  teleporters (1 red dot, 2 blue triangle, 3 green square, 4 yellow diamond);",
 		"#        each sends to the next square with the same number, in reading order",
-		"# Enemies and switches stand on floor.",
+		"# Switches stand on floor. Enemies stand on floor, or on the tile or pit listed under ground: below.",
 		"grid:",
 	]
 	for y in range(SIZE):
@@ -678,6 +694,13 @@ func to_text() -> String:
 			var index := Vector2i(x, y)
 			row += OBJECT_CHARS[objects[index]] if objects.has(index) else CELL_CHARS[get_cell(index)]
 		lines.append(row)
+	lines.append("# The tile under each enemy not on plain floor, by floor cell as column,row: slick, slow,")
+	lines.append("# speed or paste (painted on the SpecialTiles layer under the enemy), or pit (a pitfall with")
+	lines.append("# no floor tile, under a wyrm or wyvern flying over it).")
+	lines.append("ground:")
+	for index: Vector2i in _sorted(objects.keys()):
+		if GROUND_NAMES.has(get_cell(index)):
+			lines.append("%d,%d %s" % [index.x, index.y, GROUND_NAMES[get_cell(index)]])
 	lines.append("# Detection radius in pixels of each goblin, knight and dragon (MeleeEnemy.detection_radius),")
 	lines.append("# by floor cell as column,row. Any not listed use the default, %d."
 		% MeleeEnemy.DEFAULT_DETECTION_RADIUS)
@@ -735,7 +758,7 @@ func to_text() -> String:
 
 const CLEAR_CONDITIONS: Array[String] = ["none", "enemies", "switches"]
 # Lines of these sections, after their "name:" line, each describe one cell (see to_text).
-const CELL_SECTIONS: Array[String] = ["detection_radius", "facing", "pilot", "roaming", "servers"]
+const CELL_SECTIONS: Array[String] = ["ground", "detection_radius", "facing", "pilot", "roaming", "servers"]
 
 # Fills this design (a new one) from `text`. Returns "" if it read, or what was wrong.
 func read_text(text: String) -> String:
@@ -822,6 +845,10 @@ func _read_cell_line(section: String, words: PackedStringArray) -> void:
 	if !objects.has(index):
 		return
 	match section:
+		"ground":
+			var ground: Variant = GROUND_NAMES.find_key(words[1]) if words.size() > 1 else null
+			if ground != null:
+				set_cell(index, ground as Cell)
 		"detection_radius":
 			if words.size() > 1 && has_radius(objects[index]):
 				set_radius(index, words[1].to_float())

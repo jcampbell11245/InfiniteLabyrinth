@@ -245,7 +245,10 @@ Pick a tool from the panel on the left (Eraser and Select on top, then the **Til
 pitfalls, inner walls, stalagmites and special tiles, or click to place enemies (goblins, trolls, orcs,
 hobgoblins, pilots, knights, dual knights, wizards, warlocks, necromancers, wyrms, wyverns, centaurs, bucentaurs,
 taurtaurs, servers) and switches;
-right-click erases.
+right-click erases (an enemy first, then the tile under it).
+Enemies can stand on slick, slow, speed and paste tiles, and wyrms and wyverns (which fly)
+can also be placed over a pit; anything else under an enemy, and any tile under a switch,
+is cleared to plain floor.
 Hover a tile's button to see what it does (see [Special tiles](#special-tiles)). A goblin, knight, dragon or centaur you place, or click with the **Select** tool, shows its detection
 radius as a circle (default 64 px); drag the circle's edge to resize it. The shaded half is
 the side it watches, since enemies can't see behind themselves. Wizards have no radius: they
