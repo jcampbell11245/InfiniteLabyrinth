@@ -1,0 +1,65 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/projectiles/TankMissile.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/projectiles/tank_missile.png" id="2"]
+
+[sub_resource type="AtlasTexture" id="f0"]
+atlas = ExtResource("2")
+region = Rect2(0, 0, 16, 8)
+
+[sub_resource type="AtlasTexture" id="f1"]
+atlas = ExtResource("2")
+region = Rect2(16, 0, 16, 8)
+
+[sub_resource type="SpriteFrames" id="frames"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("f0")
+}, {
+"duration": 1.0,
+"texture": SubResource("f1")
+}],
+"loop": true,
+"name": &"default",
+"speed": 14.0
+}]
+
+[sub_resource type="RectangleShape2D" id="hit"]
+size = Vector2(9, 9)
+
+[sub_resource type="RectangleShape2D" id="body"]
+size = Vector2(9, 9)
+
+[node name="TankMissile" type="CharacterBody2D" unique_id=156985561]
+collision_layer = 16
+collision_mask = 256
+motion_mode = 1
+script = ExtResource("1")
+speed = 140.0
+free_in_end_room = true
+impact_color = Color(1, 0.6, 0.2, 1)
+deflectable = false
+homes = false
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1305264595]
+z_index = 6
+sprite_frames = SubResource("frames")
+autoplay = "default"
+
+[node name="ProjectileHitbox" type="Area2D" parent="." unique_id=527000596]
+collision_layer = 16
+collision_mask = 261
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ProjectileHitbox" unique_id=1637640408]
+shape = SubResource("hit")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1495616196]
+shape = SubResource("body")
+disabled = true
+
+[node name="ExistenceTime" type="Timer" parent="." unique_id=1606083910]
+
+[connection signal="area_entered" from="ProjectileHitbox" to="." method="_on_hitbox_hit"]
+[connection signal="body_entered" from="ProjectileHitbox" to="." method="_on_hitbox_hit"]
+[connection signal="timeout" from="ExistenceTime" to="." method="_on_existence_time_timeout"]

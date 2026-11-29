@@ -34,3 +34,17 @@ server_alert.wav: synthesized for this project (8-bit pulse-wave two-tone alarm,
 three times): the floor server banner as a floor starts.
 dialogue_blip.wav: synthesized for this project (45 ms 25% pulse wave at 620 Hz with a
 falling tail, 6-bit crush): the blip as a dialogue box types out its text.
+rocket_launch.wav: synthesized for this project (filtered noise hiss over a sine sweeping up
+from 300 to 900 Hz): a rocket slime launching a missile.
+missile_whistle.wav: synthesized for this project (sine falling from 1500 to 500 Hz with a
+little vibrato): a rocket slime's missile falling.
+missile_blast.wav: synthesized for this project (low-passed noise burst over a sine thump
+falling from 120 to 40 Hz): a slime's missile going off.
+tank_charge.wav: synthesized for this project (filtered square wave rising from 180 to 900 Hz):
+a tank slime's cannon charging.
+tank_fire.wav: synthesized for this project (noise crack, then low-passed noise over a sine
+falling from 90 to 35 Hz): a tank slime firing.
+slime_hit.wav: synthesized for this project (heavily low-passed noise over a sine falling from
+420 to 140 Hz): a wet squelch when a slime is hit.
+slime_death.wav: synthesized for this project (low-passed noise over a sine falling from 300
+to 60 Hz): a slime dying.

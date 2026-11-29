@@ -1,0 +1,67 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/enemies/RocketSlime.gd" id="1"]
+[ext_resource type="SpriteFrames" path="res://src/enemies/RocketSlimeFrames.tres" id="2"]
+[ext_resource type="AudioStream" path="res://assets/sfx/slime_hit.wav" id="3"]
+[ext_resource type="AudioStream" path="res://assets/sfx/slime_death.wav" id="4"]
+[ext_resource type="AudioStream" path="res://assets/sfx/rocket_launch.wav" id="5"]
+
+[sub_resource type="RectangleShape2D" id="body"]
+size = Vector2(16, 6)
+
+[sub_resource type="RectangleShape2D" id="hurt"]
+size = Vector2(20, 18)
+
+[node name="RocketSlime" type="CharacterBody2D" unique_id=1473158606]
+collision_layer = 2
+collision_mask = 289
+motion_mode = 1
+script = ExtResource("1")
+speed = 22.0
+knockback_speed = 80.0
+health = 2.0
+attack_frame = 3
+attack_end_frame = 4
+dizzy_offset = Vector2(0, -22)
+coin_reward = 3
+blood_color = Color(0.9, 0.5, 0.15, 1)
+side_wall_margin = 8.0
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=339081663]
+position = Vector2(0, -4)
+sprite_frames = ExtResource("2")
+animation = &"idle_right"
+autoplay = "idle_right"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=153710184]
+position = Vector2(0, 6)
+shape = SubResource("body")
+
+[node name="AttackCooldown" type="Timer" parent="." unique_id=1692467581]
+one_shot = true
+
+[node name="Hurtbox" type="Area2D" parent="." unique_id=690620971]
+collision_layer = 2
+collision_mask = 13
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox" unique_id=625901256]
+position = Vector2(0, -1)
+shape = SubResource("hurt")
+
+[node name="InvincibilityCooldown" type="Timer" parent="." unique_id=579341423]
+one_shot = true
+
+[node name="Hit" type="AudioStreamPlayer" parent="." unique_id=399655412]
+stream = ExtResource("3")
+bus = &"SFX"
+
+[node name="Death" type="AudioStreamPlayer" parent="." unique_id=1681559892]
+stream = ExtResource("4")
+bus = &"SFX"
+
+[node name="Launch" type="AudioStreamPlayer" parent="." unique_id=320106707]
+stream = ExtResource("5")
+bus = &"SFX"
+
+[connection signal="area_shape_entered" from="Hurtbox" to="." method="_on_hurtbox_area_shape_entered"]
+[connection signal="timeout" from="InvincibilityCooldown" to="." method="_on_invincibility_cooldown_timeout"]
