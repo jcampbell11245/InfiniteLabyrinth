@@ -4,6 +4,9 @@
 
 ## Fixed
 
+- The bow's icon was larger than the other icons on the Secondaries tab: it reuses the HUD's
+  20 px arrow while the three bought weapons use 16 px art. Only the shop's secondary rows
+  now fit that icon into the same 16 px box, so the HUD and other tabs are unchanged.
 - Tests that pressed ranged_attack fired the weapon equipped in the developer's save, so a
   save with the staff or catapult selected made arrow tests fail. The test runner now starts
   every test with the bow before each test sets the weapon it needs.

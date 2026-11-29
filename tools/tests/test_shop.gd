@@ -285,6 +285,22 @@ func test_shop_tabs_and_next_button_fit_inside_the_panel() -> void:
 	expect(float(layout.total) <= ShopMenu.SIZE.x - ShopMenu.MARGIN * 2.0,
 		"the E button stays inside the panel's border")
 
+func test_secondary_menu_sizes_the_bow_icon_like_the_other_weapons() -> void:
+	await boot_floor()
+	var shop := _shop()
+	if shop == null:
+		return
+	var bow := Secondaries.ICONS[Secondaries.Kind.BOW]
+	expect_equal(bow.get_size(), Vector2(20, 20), "the HUD arrow keeps its own size")
+	expect_equal(shop._icon_draw_size(bow, true), Vector2(16, 16),
+		"the bow is drawn as large as the other secondary icons")
+	expect_equal(shop._icon_draw_size(bow, false), bow.get_size(),
+		"other menus still draw the arrow at full size")
+	for kind: int in [Secondaries.Kind.STAFF, Secondaries.Kind.CATAPULT, Secondaries.Kind.AXE]:
+		var icon: Texture2D = Secondaries.ICONS[kind]
+		expect_equal(shop._icon_draw_size(icon, true), icon.get_size(),
+			"the other secondary icons are left alone")
+
 func test_shop_buys_a_secondary_then_switches_back_for_free() -> void:
 	await boot_floor()
 	var game := autoload("Game")

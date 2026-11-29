@@ -44,7 +44,8 @@ const TAB_TOP := 6.0
 const LIST_TOP := 24.0
 const ROW_HEIGHT := 16.0
 const ROW_GAP := 2.0
-const ICON_AREA := 14.0 # The square at a row's left the 12-pixel icon is centred in
+const ICON_AREA := 14.0 # The square at a row's left the icon is centred in
+const SECONDARY_ICON_MAX := 16.0 # The bow's HUD arrow is 20 px; cap it to the 16 px weapon icons
 const TEXT_LEFT := 19.0 # From a row's left edge to its name and description
 const PRICE_TOP := 2.0 # From a row's top edge to the price's coin, a pixel clear of the outline
 const DESCRIPTION_TOP := 11.0 # Low enough to clear the coin where a long description runs under it
@@ -442,6 +443,16 @@ func _tab_layout() -> Dictionary:
 	return {previous_width = previous_width, next_width = next_width, text_widths = text_widths,
 		padding = padding, gap = gap, total = total}
 
+# The bow borrows the HUD's 20 px arrow icon, which towered over the three 16 px weapon icons
+# on this tab. Fit only the secondary icons into the same box; the HUD and other tabs keep
+# their full-size art.
+func _icon_draw_size(icon: Texture2D, secondary: bool) -> Vector2:
+	var size := icon.get_size()
+	if !secondary:
+		return size
+	var fit := minf(SECONDARY_ICON_MAX / size.x, SECONDARY_ICON_MAX / size.y)
+	return (size * fit).round()
+
 func _draw_row(o: Vector2, index: int, entry: int) -> void:
 	var row := Rect2(o + Vector2(MARGIN, LIST_TOP + (index - _scroll) * (ROW_HEIGHT + ROW_GAP)),
 		Vector2(SIZE.x - MARGIN * 2, ROW_HEIGHT))
@@ -466,8 +477,9 @@ func _draw_row(o: Vector2, index: int, entry: int) -> void:
 		icon = Upgrades.ICONS[entry]
 	else:
 		icon = Items.ICONS[entry]
-	var icon_at := (icon_area.get_center() - icon.get_size() / 2.0).floor()
-	draw_texture_rect(icon, Rect2(icon_at * UNIT, icon.get_size() * UNIT), false)
+	var icon_size := _icon_draw_size(icon, secondary)
+	var icon_at := (icon_area.get_center() - icon_size / 2.0).floor()
+	draw_texture_rect(icon, Rect2(icon_at * UNIT, icon_size * UNIT), false)
 
 	var title: String
 	var description: String
