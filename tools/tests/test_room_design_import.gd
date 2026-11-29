@@ -30,6 +30,12 @@ func test_export_reads_back_the_same() -> void:
 	design.set_server_buff(Vector2i(1, 11), "speed")
 	design.set_server_whole_room(Vector2i(1, 11), true)
 	design.set_object(Vector2i(12, 12), "switch")
+	design.set_cell(Vector2i(7, 4), RoomDesign.Cell.PASTE) # An enemy standing on a tile
+	design.set_object(Vector2i(7, 4), "wizard")
+	design.set_object(Vector2i(9, 5), "goblin")
+	design.set_cell(Vector2i(9, 5), RoomDesign.Cell.SLICK)
+	design.set_cell(Vector2i(0, 6), RoomDesign.Cell.PIT) # A wyvern over a pit, on a row starting "#"
+	design.set_object(Vector2i(0, 6), "wyvern")
 	design.clear_by = "switches"
 	design.floors = 0
 	design.set_floor(2, true)
@@ -40,6 +46,47 @@ func test_export_reads_back_the_same() -> void:
 	expect_equal(imported.read_text(design.to_text()), "", "the export reads without a problem")
 	expect_equal(imported.snapshot(), design.snapshot(), "the imported design matches the exported one")
 	expect_equal(imported.to_text(), design.to_text(), "and exports the same text again")
+
+# Enemies can stand on slick, slow, speed and paste tiles; other tiles, and any tile under a
+# switch, still knock the object off or get cleared to floor.
+func test_enemies_stand_on_movement_tiles() -> void:
+	var design := RoomDesign.new()
+	var cell := Vector2i(4, 4)
+	for tile: RoomDesign.Cell in RoomDesign.ENEMY_GROUND:
+		design.set_cell(cell, tile)
+		design.set_object(cell, "knight")
+		expect_equal(design.get_cell(cell), tile, "a knight placed on the tile keeps it")
+		design.set_cell(cell, RoomDesign.Cell.SLOW)
+		expect_equal(design.objects.get(cell, ""), "knight", "painting a tile under it keeps the knight")
+		design.erase(cell)
+		expect(!design.objects.has(cell), "erasing takes the knight off first")
+		expect_equal(design.get_cell(cell), RoomDesign.Cell.SLOW, "and leaves the tile")
+	design.set_object(cell, "goblin")
+	design.set_cell(cell, RoomDesign.Cell.SPIKES)
+	expect(!design.objects.has(cell), "spikes still knock an enemy off")
+	design.set_object(cell, "goblin")
+	expect_equal(design.get_cell(cell), RoomDesign.Cell.FLOOR, "and an enemy put on spikes clears them")
+	design.set_cell(cell, RoomDesign.Cell.SLICK)
+	design.set_object(cell, "switch")
+	expect_equal(design.get_cell(cell), RoomDesign.Cell.FLOOR, "a switch still needs plain floor")
+	design.set_cell(cell, RoomDesign.Cell.FAST)
+	expect(!design.objects.has(cell), "and a speed tile knocks it off")
+
+# Wyrms and wyverns fly, so they can hover over a pit; walking enemies can't.
+func test_flying_enemies_hover_over_pits() -> void:
+	var design := RoomDesign.new()
+	var cell := Vector2i(6, 6)
+	for kind: String in RoomDesign.FLYING_KINDS:
+		design.set_cell(cell, RoomDesign.Cell.PIT)
+		design.set_object(cell, kind)
+		expect_equal(design.get_cell(cell), RoomDesign.Cell.PIT, "a %s placed on a pit keeps it" % kind)
+		design.set_cell(cell, RoomDesign.Cell.PIT)
+		expect_equal(design.objects.get(cell, ""), kind, "painting a pit under a %s keeps it" % kind)
+		design.erase(cell)
+	design.set_object(cell, "goblin")
+	expect_equal(design.get_cell(cell), RoomDesign.Cell.FLOOR, "a goblin put on a pit fills it in")
+	design.set_cell(cell, RoomDesign.Cell.PIT)
+	expect(!design.objects.has(cell), "and a pit painted under a goblin knocks it off")
 
 func test_old_export_loads_with_defaults() -> void:
 	# A version 1 file: no floors, brightness, facing, pilot or servers sections.
