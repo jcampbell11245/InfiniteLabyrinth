@@ -91,7 +91,8 @@ See README → Layout for the folder map. The parts you'll touch most:
   `RocketSlime` fires volleys of `RocketMissile`s (not Projectiles: a reticle on the floor
   and a missile coming down on it; a swing after its twinkle sends it back to kill the
   slime). A `TankSlime` extends `RocketSlime`: each attack is, at random, a volley or a
-  `TankMissile` from its cannon, a Projectile with `homes` off.
+  `TankMissile` from its cannon, a Projectile with `homes` off, countered by a swing begun in
+  the parry window from the spark (not by the sword touching it).
   Melee turns and group rushes are shared through `AttackCoordinator`, one per room;
   wizards and dragons bat fireballs back through `FireballReturner`.
 - **Two combat rules every enemy follows** (keep them in mind when changing or adding one):

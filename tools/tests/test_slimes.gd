@@ -9,6 +9,10 @@ func boot_design(design: RoomDesign) -> Room:
 	Overworld.test_design = null # So later tests get real floors
 	return autoload("Game").room_by_id(Overworld.TEST_ROOM_ID)
 
+func physics_frames(count: int) -> void:
+	for i in count:
+		await tree.physics_frame
+
 static func first(room: Room, type: Variant) -> Node:
 	for child in room.get_children():
 		if is_instance_of(child, type) && !child.is_queued_for_deletion():
@@ -108,8 +112,13 @@ func test_the_tank_charges_then_fires_a_straight_missile() -> void:
 	await wait_real(0.45) # Past the frames before the charge
 	expect(tank.is_charging(), "the cannon is charging")
 	expect(first(tank.room, Projectile) == null, "nothing fired yet")
-	await wait_real(autoload("Tuning").tank_charge_time + 0.2)
-	var missile: Projectile = first(tank.room, Projectile)
+	await wait_real(autoload("Tuning").tank_charge_time - 0.1)
+	var missile: TankMissile = null
+	for i in 30: # Catch it the frame it's out: it's fast
+		await tree.physics_frame
+		missile = first(tank.room, TankMissile)
+		if missile != null:
+			break
 	expect(missile != null, "it fired")
 	if missile == null:
 		return
@@ -117,9 +126,68 @@ func test_the_tank_charges_then_fires_a_straight_missile() -> void:
 	var heading := missile._heading
 	expect(heading.x < 0 && heading.y > 0, "aimed at the player, down and to the left")
 	player.global_position = tank.global_position + Vector2(0, -100)
-	for i in 5:
+	for i in 3:
 		await tree.physics_frame
 	expect(missile._heading.is_equal_approx(heading), "it flies straight on when the player moves")
+
+# Like a wyvern's charge: the spark and the missile come together, and it's timed to reach
+# the player as the parry window closes.
+func test_the_cannon_missile_is_out_with_the_spark_and_fast() -> void:
+	var tank: TankSlime = await quiet_slime("tank_slime")
+	var tuning := autoload("Tuning")
+	var player: Player = autoload("Game").player
+	player.global_position = tank.global_position + Vector2(-120, 0)
+	tank._shoot()
+	var missile: TankMissile = first(tank.room, TankMissile)
+	expect(missile != null, "out at once")
+	if missile == null:
+		return
+	expect(missile.parry_from >= 0, "with its parry window open from the spark")
+	expect_near(missile.parry_window, tuning.parry_window, 0.001, "the usual parry window")
+	var distance := missile.global_position.distance_to(player.global_position)
+	expect_near(missile.speed, clampf(distance / tuning.parry_window, tuning.tank_missile_min_speed,
+		tuning.tank_missile_max_speed), 0.5, "fast enough to arrive as the window closes")
+
+# A swing begun in the window from the spark sends it back at the tank, from right across
+# the room; one begun before the spark doesn't.
+func test_a_swing_on_the_spark_sends_the_cannon_missile_back() -> void:
+	var tank: TankSlime = await quiet_slime("tank_slime")
+	var player: Player = autoload("Game").player
+	player.global_position = tank.global_position + Vector2(-150, 0)
+	player.direction = Direction.RIGHT
+	tank._shoot()
+	var missile: TankMissile = first(tank.room, TankMissile)
+	Input.action_press("melee_attack")
+	await physics_frames(2)
+	Input.action_release("melee_attack")
+	for i in 10: # Until the blade is out
+		if !is_instance_valid(missile) || !missile.hostile_to_player:
+			break
+		await tree.physics_frame
+	expect(is_instance_valid(missile) && !missile.hostile_to_player, "countered: it's the player's now")
+	if !is_instance_valid(missile):
+		return
+	var to_tank := missile.global_position.direction_to(tank.global_position)
+	expect(missile._heading.dot(to_tank) > 0.99, "and flying back at the tank")
+
+func test_a_swing_begun_before_the_spark_does_not_counter() -> void:
+	var tank: TankSlime = await quiet_slime("tank_slime")
+	var player: Player = autoload("Game").player
+	player.global_position = tank.global_position + Vector2(-150, 0)
+	player.direction = Direction.RIGHT
+	Input.action_press("melee_attack")
+	await physics_frames(2)
+	Input.action_release("melee_attack")
+	tank._shoot()
+	var missile: TankMissile = first(tank.room, TankMissile)
+	await physics_frames(2)
+	expect(!is_instance_valid(missile) || missile.hostile_to_player, "an early swing doesn't send it back")
+
+# The barrage's window is its own, tighter than an enemy's.
+func test_the_barrage_parry_window_is_tighter() -> void:
+	var tuning := autoload("Tuning")
+	expect(tuning.rocket_parry_window < tuning.parry_window, "tighter than the usual window")
+	expect_near(RocketMissile.parry_window(), tuning.rocket_parry_window, 0.001, "and the one it uses")
 
 func test_the_tank_sometimes_fires_a_rocket_volley_instead() -> void:
 	var tank: TankSlime = await quiet_slime("tank_slime")

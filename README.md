@@ -36,10 +36,11 @@ mount's combos, so only parrying that slash stuns a ridden mount.
 
 Slimes fight from range. A rocket slime fires volleys of three missiles: a red reticle
 chases you, locks and the missile drops on it. Roll out of the circle, or swing as the
-missile glints just before it lands to send it back onto the slime, which kills it
-outright. A tank slime is slow and very tough. Each time it attacks it either fires a rocket
-slime's volley from its back, or its cannon glows, twinkles and fires a heavy missile
-straight at you. Bat it back with the sword and it flies at the tank instead.
+missile sparks just before it lands (the timing is tight) to send it back onto the slime,
+which kills it outright. A tank slime is slow and very tough. Each time it attacks it either
+fires a rocket slime's volley from its back, or its cannon glows, then sparks and a missile
+shoots out at once, fast. Swing as it sparks and the missile turns round and flies back at
+the tank.
 
 **Items** sit in the bar in the bottom-left corner: choose one and use it. Buy them from
 the **merchant** at the top of the start room: walk up to him and press Interact, and he

@@ -8,8 +8,9 @@ extends Node2D
 #   TRACKING:  a red reticle on the floor chases the player at Tuning.rocket_reticle_speed for
 #              Tuning.rocket_track_time seconds.
 #   FALLING:   the reticle locks and blinks, and the missile drops onto it over
-#              Tuning.rocket_fall_time. Tuning.parry_window before it lands the usual twinkle
-#              shows on it. A swing begun after the twinkle, by a player within
+#              Tuning.rocket_fall_time. Tuning.rocket_parry_window (tighter than an enemy's) before
+#              it lands the usual twinkle shows on it, with sparks.
+#              A swing begun after the twinkle, by a player within
 #              Tuning.rocket_counter_reach of the circle, counters it: it goes RETURNING.
 #              Otherwise it goes off, hurting the player if they're inside the circle and not
 #              rolling (a roll's invincibility gets through it, as it does any hit).
@@ -30,6 +31,7 @@ const RETICLE_FILL := Color(0.95, 0.15, 0.1, 0.12)
 const LOCKED_BLINK := 12.0 # Blinks/sec once locked
 const TWINKLE_OFFSET := Vector2(0, 6) # On the missile's nose (the sprite's own units)
 const COUNTER_SPARK := Color(1, 0.95, 0.7)
+const PARRY_SPARK := Color(1, 0.95, 0.7) # Sparks with the twinkle
 const COUNTER_HITSTOP := 0.1
 const BLAST_FIRE := Color(1, 0.6, 0.15)
 const BLAST_SMOKE := Color(0.35, 0.33, 0.33)
@@ -98,9 +100,12 @@ func _fall() -> void:
 	var fall_time := fall_duration()
 	var t := clampf(_elapsed / fall_time, 0, 1)
 	_height = FALL_HEIGHT * (1 - t * t)
-	if _twinkled_at < 0 && fall_time - _elapsed <= Tuning.parry_window:
+	if _twinkled_at < 0 && fall_time - _elapsed <= parry_window():
 		_twinkled_at = Time.get_ticks_msec()
 		Juice.twinkle(_sprite, TWINKLE_OFFSET)
+		# Sparks off its nose too, so the moment to swing can't be missed among the rest.
+		Juice.burst(room, global_position + Vector2(0, -_height) + TWINKLE_OFFSET, PARRY_SPARK,
+			8, 50.0, Vector2.ZERO, 1.2, 0.2)
 	if _twinkled_at >= 0 && swing_counters(Game.player.swing_started_at, Game.player.is_slashing(),
 			Game.player.global_position):
 		counter()
@@ -110,7 +115,12 @@ func _fall() -> void:
 # Seconds from locking on to landing: never less than the parry window, so the twinkle
 # always gets its full window.
 static func fall_duration() -> float:
-	return maxf(Tuning.rocket_fall_time, Tuning.parry_window)
+	return maxf(Tuning.rocket_fall_time, parry_window())
+
+# Seconds from the twinkle to landing: tighter than an enemy's (Tuning.rocket_parry_window),
+# widened by a ram stick like any other.
+static func parry_window() -> float:
+	return ItemEffects.parry_window(Tuning.rocket_parry_window)
 
 # A player swing begun at `swing_started_at` (ticks ms), `slashing` now, standing at global
 # `player_at`, sends the missile back: begun after the twinkle (an earlier swing, still out,

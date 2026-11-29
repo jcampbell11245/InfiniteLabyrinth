@@ -157,19 +157,21 @@ var rocket_volley_interval := 0.4 # Seconds between the missiles of a volley
 var rocket_launch_time := 0.4 # Seconds a missile takes to rise off the screen
 var rocket_track_time := 1.0 # Seconds the reticle chases the player before locking
 var rocket_reticle_speed := 85.0 # Pixels/sec the reticle chases at (the player walks at player_speed)
-var rocket_fall_time := 0.6 # Seconds from the reticle locking to the missile landing (at least parry_window)
+var rocket_fall_time := 0.6 # Seconds from the reticle locking to the missile landing (at least rocket_parry_window)
+var rocket_parry_window := 0.15 # Seconds from a barrage missile's twinkle to it landing: a swing begun in it sends it back. Tighter than parry_window
 var rocket_blast_radius := 22.0 # Pixels: the reticle's radius; the player inside it when it lands is hit
 var rocket_blast_damage := 1.0 # Damage to the player caught in a missile's blast
 var rocket_counter_reach := 10.0 # Pixels beyond the blast radius the player can still swing at a landing missile from
 var rocket_return_time := 0.45 # Seconds a countered missile takes to fly back onto its slime
 # Tank slimes (TankSlime.gd, TankMissile.gd): very slow and tough; each attack is either a rocket
-# slime's volley or a heavy straight missile from the cannon.
+# slime's volley or a cannon shot that sparks and fires at once, parried on the spark.
 var tank_slime_keep_away := 70.0 # Pixels: closer than this it backs away from the player
 var tank_slime_approach := 140.0 # Pixels: further than this it creeps closer
 var tank_fire_cooldown := 3.5 # Seconds from one shot to the next (once its missile is gone)
 var tank_volley_chance := 0.5 # Chance (0-1) each attack is a rocket volley rather than a cannon shot
 var tank_charge_time := 0.8 # Seconds the cannon glows before it fires
-var tank_missile_speed := 140.0 # Pixels/sec
+var tank_missile_min_speed := 250.0 # Pixels/sec: the cannon missile is timed to reach the player as the parry window closes, but never slower than this
+var tank_missile_max_speed := 600.0 # Pixels/sec: nor faster than this, so it can't skip past the player between frames
 var tank_missile_damage := 2.0 # Damage to the player hit by a tank missile
 var tank_missile_reflected_damage := 5.0 # Damage to an enemy hit by a tank missile the player batted back
 
@@ -542,6 +544,7 @@ const FIELDS := [
 	["Slimes", "rocket_track_time", "Reticle chase time (s)", 0, 5, 0.05, "new (RocketMissile._track)"],
 	["Slimes", "rocket_reticle_speed", "Reticle chase speed (px/s)", 0, 400, 5, "new (RocketMissile._track)"],
 	["Slimes", "rocket_fall_time", "Missile fall time after lock (s)", 0.05, 3, 0.05, "new (RocketMissile.fall_duration)"],
+	["Slimes", "rocket_parry_window", "Barrage parry window (s)", 0.02, 1, 0.01, "new (RocketMissile._fall)"],
 	["Slimes", "rocket_blast_radius", "Missile blast radius (px)", 4, 100, 1, "new (RocketMissile._hurt_player)"],
 	["Slimes", "rocket_blast_damage", "Missile blast damage", 0, 10, 0.25, "new (RocketMissile.blast_damage)"],
 	["Slimes", "rocket_counter_reach", "Counter reach past the circle (px)", 0, 60, 1, "new (RocketMissile.swing_counters)"],
@@ -551,7 +554,8 @@ const FIELDS := [
 	["Slimes", "tank_fire_cooldown", "Tank fire cooldown (s)", 0.5, 20, 0.25, "new (TankSlime._cooldown)"],
 	["Slimes", "tank_volley_chance", "Tank volley chance (vs cannon)", 0, 1, 0.05, "new (TankSlime._start_attack)"],
 	["Slimes", "tank_charge_time", "Tank cannon charge (s)", 0, 3, 0.05, "new (TankSlime._on_frame_changed)"],
-	["Slimes", "tank_missile_speed", "Tank missile speed (px/s)", 10, 600, 10, "new (TankSlime._shoot)"],
+	["Slimes", "tank_missile_min_speed", "Tank missile min speed (px/s)", 10, 1000, 10, "new (TankSlime._fire_cannon)"],
+	["Slimes", "tank_missile_max_speed", "Tank missile max speed (px/s)", 10, 1000, 10, "new (TankSlime._fire_cannon)"],
 	["Slimes", "tank_missile_damage", "Tank missile damage", 0, 10, 0.25, "new (TankSlime._shoot)"],
 	["Slimes", "tank_missile_reflected_damage", "Batted-back tank missile damage to enemies", 0, 30, 0.5, "new (TankMissile.deflect)"],
 

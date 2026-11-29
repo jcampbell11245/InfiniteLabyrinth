@@ -5,8 +5,8 @@ extends Slime
 # volleys of Tuning.rocket_volley_size missiles up out of the room, one every
 # Tuning.rocket_volley_interval seconds. Each comes down on a reticle that chases the player
 # and then locks (see RocketMissile): roll out of the circle, or swing at the missile as it
-# lands (the usual twinkle shows when, with the usual parry window) to send it back onto the
-# slime, which kills it outright.
+# lands (it twinkles and sparks when, with a window tighter than an enemy's) to send it
+# back onto the slime, which kills it outright.
 #
 # A missile that hits the player ends the volley (combos end on a landed hit): the ones not
 # yet launched aren't, and the ones still coming fizzle out.
