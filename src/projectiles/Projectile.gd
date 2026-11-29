@@ -18,6 +18,9 @@ const SPAWN_MARGIN := 5.0 # Distance from walls to keep the spawn point, coverin
 @export var free_in_end_room: bool # Vanish once the player reaches the end room
 @export var impact_color := Color(0.85, 0.75, 0.55) # Splinters or sparks sprayed on impact
 @export var deflectable: bool # The player's sword sends it back instead of breaking it
+# Steers after whoever it's launched at (wizard fireballs). Off, launch_at only aims it, and
+# it flies straight from there, however it's hit back (tank missiles).
+@export var homes := true
 
 const PLAYER_OWNED_TINT := Color(0.6, 0.85, 1.6) # Modulate once the player has hit it back
 
@@ -64,9 +67,9 @@ func set_heading(vector: Vector2) -> void:
 		_heading = Direction.to_vector(direction)
 	_update_direction_from_heading()
 
-# Fires it straight at `target`, homing on it from then on.
+# Fires it straight at `target`, homing on it from then on if it `homes`.
 func launch_at(target: Node2D) -> void:
-	homing_target = target
+	homing_target = target if homes else null
 	_heading = global_position.direction_to(target.global_position)
 	if _heading == Vector2.ZERO:
 		_heading = Direction.to_vector(direction)

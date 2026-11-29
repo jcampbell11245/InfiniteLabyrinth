@@ -44,6 +44,14 @@ a wall, and its blast then hurts only enemies. Goblin pilots ride orcs, dragons 
 centaurs: hits take the pilot down first, and its slash is the last hit of each of the
 mount's combos, so only parrying that slash stuns a ridden mount.
 
+Slimes fight from range. A rocket slime fires volleys of three missiles: a red reticle
+chases you, locks and the missile drops on it. Roll out of the circle, or swing as the
+missile sparks just before it lands (the timing is tight) to send it back onto the slime,
+which kills it outright. A tank slime is slow and very tough. Each time it attacks it either
+fires a rocket slime's volley from its back, or its cannon glows, then sparks and a missile
+shoots out at once, fast. Swing as it sparks and the missile turns round and flies back at
+the tank.
+
 **Items** sit in the bar in the bottom-left corner: choose one and use it. Buy them from
 the **merchant** at the top of the start room: walk up to him and press Interact, and he
 offers his wares; press Select (J or Enter, A / Cross) to skip his words typing out, then
@@ -257,7 +265,7 @@ Pick a tool from the panel on the left (Eraser and Select on top, then the **Til
 **Traps** and **Enemies** tabs of icons), then left-click or drag on the floor to paint
 pitfalls, inner walls, stalagmites and special tiles, or click to place enemies (goblins, trolls, orcs,
 hobgoblins, pilots, knights, dual knights, wizards, warlocks, necromancers, wyrms, wyverns, centaurs, bucentaurs,
-taurtaurs, servers) and switches;
+taurtaurs, servers, rocket slimes, tank slimes) and switches;
 right-click erases.
 Hover a tile's button to see what it does (see [Special tiles](#special-tiles)). A goblin, knight, dragon or centaur you place, or click with the **Select** tool, shows its detection
 radius as a circle (default 64 px); drag the circle's edge to resize it. The shaded half is
@@ -342,7 +350,7 @@ player from spikes and shocks.
 | Tile | What it does |
 |---|---|
 | Exposed wires | Rest, spark as a warning, then go live (with an enemy-style twinkle) and shock whoever is on them. Swing the sword into them while live to break them for good. |
-| Pressure plate | Clicks down when stepped on (and pops back up as soon as it's left), then goes live like wires and re-arms. Breaks the same way. |
+| Pressure plate | Clicks down when stepped on (and pops back up as soon as it's left), then goes live like wires and re-arms. It twinkles a parry window before it goes live, as an enemy does before it strikes: swing in that window (the sword reaches the plate you're standing on) to break it before it shocks you. A live plate can be broken like wires too. |
 | Spikes | Lie flat until stepped on, then show their tips for half a second and stab up. Up, they hurt on stepping on and again every second while stood on, and stay up until a second after everyone's off. Rolling right over them in one roll doesn't set them off; a roll that ends on them does. |
 | Cracked floor | Cracks when stood on, gives way into a pit, then mends. Enemies on it fall. |
 | Slick floor | Keeps momentum: speeding up, slowing down and turning all slide. Enemies slide further than the player and keep drifting after they stop. |
@@ -451,8 +459,10 @@ src/enemies/   Enemy is the base for MeleeEnemy (goblin and knight families; Cen
                (wizard), Caster (warlock, necromancer), Wyrm (wyrm and wyvern, flying
                dragons) and Boss; AttackCoordinator takes turns and group rushes
                between a room's enemies; FireballReturner bats fireballs back;
-               Server (standing towers) boosts enemies through ServerBuff
-src/projectiles/  arrows, fireballs and the boss laser, all one Projectile script
+               Server (standing towers) boosts enemies through ServerBuff;
+               Slime (RocketSlime with its RocketMissile volleys, TankSlime) fights
+               from range
+src/projectiles/  arrows, fireballs, the boss laser and tank missiles, on one Projectile script
 src/objects/   chests, switches, room detection and the fade-out void
 src/items/     the consumable items and what using each one does
 src/npcs/      the merchant in the start room, who greets the player in a dialogue box

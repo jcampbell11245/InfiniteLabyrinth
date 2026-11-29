@@ -874,7 +874,7 @@ func _on_hurtbox_area_shape_entered(_area_id: RID, area: Area2D, _area_shape: in
 		var shot: Projectile = area.get_parent()
 		if shot.deflectable:
 			_take_deflectable_hit.call_deferred(shot)
-		else:
+		elif shot.hostile_to_player: # One the player just sent back can still be touching them
 			take_damage(shot.damage, shot.direction, false)
 
 # A deflectable shot touched the hurtbox. Waits for the end of the frame, by when the shot
