@@ -22,6 +22,14 @@ it reaches 0:00. The clock stands still in the start and end rooms. The merchant
 **Upgrades** tab sells lasting upgrades, nine levels each: **Time** (more seconds on the
 clock) and **Looting** (more coins per kill).
 
+The merchant's **Secondaries** tab is also the weapon menu. The bow is owned from the start;
+the **wizard staff** (a spread of three purple blasts), **catapult** (slow to arm, wide
+explosion) and **axe arm** (a boomerang through several enemies) cost 50 coins each and stay
+owned. Choosing one you already own is free, so you can switch back to the bow at any shop.
+The ranged button uses the equipped weapon, and a small icon beside the arrow count shows
+which one it is. Swing the sword at your own thrown axe to parry it: it flashes, clangs and
+flies out again with double damage.
+
 Combat is built on reading enemy attacks: a glint on an enemy's weapon means it's about to
 strike. Swing as it glints to **parry** and stun it; swing too early and you're the one
 staggered. A red glint can't be parried: roll through it and hit the enemy from behind to
@@ -77,6 +85,9 @@ extra attack keys stay active alongside your chosen inputs. In the pause menu, t
 | Room creator (title screen) | F1 | |
 | Debug menu (debug builds) | F2 | |
 | Tutorial (title screen) | F3 | |
+
+The ranged row is labelled BOW in Controls: that one button now uses whichever secondary is
+equipped, so its label stays the same when you switch weapons.
 
 Every action in the table except F1, F2 and F3 can be rebound in Options → Controls. Escape can be
 rebound off Pause and bound back: while capturing Pause's key, a tap of Escape restores it and
@@ -185,8 +196,8 @@ back, then casts; it never bats one back, and only a returned fireball hurts it
 says they missed a chest. One key opens the tutorial's end room (`Tuning.tutorial_keys_to_finish`),
 and its exit goes back to the title screen.
 
-Progress (floor, coins, upgrade levels) is saved in `user://save.cfg` through the
-`SaveData` autoload. Delete it to start over.
+Progress (floor, coins, upgrade levels, and which secondaries you own and have equipped) is
+saved in `user://save.cfg` through the `SaveData` autoload. Delete it to start over.
 
 ## Checks
 
@@ -381,6 +392,7 @@ menu and art changes without playing:
 "$GODOT" --path . -s res://tools/screenshot.gd -- /tmp/shot            # /tmp/shot.png
 "$GODOT" --path . -s res://tools/screenshot.gd -- /tmp/shot hurt       # plus two frames after a hit
 "$GODOT" --path . -s res://tools/screenshot.gd -- /tmp/shot shop       # plus the merchant's shop
+"$GODOT" --path . -s res://tools/screenshot.gd -- /tmp/shot secondary  # plus its secondaries tab
 "$GODOT" --path . -s res://tools/screenshot.gd -- /tmp/shot dialogue   # plus his greeting, typing and done
 ```
 

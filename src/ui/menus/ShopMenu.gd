@@ -11,8 +11,10 @@ extends Control
 #
 # The Upgrades tab (first) sells the lasting upgrades (Upgrades). A row names the level it
 # sells, "Time Lv. 2" and so on (just "Time" for the first), and its price says "Max" once
-# every level is bought. The Items tab sells
-# consumables, which go into the first empty box of the item bar (Game.buy_item).
+# every level is bought. The Items tab sells consumables, which go into the first empty box
+# of the item bar (Game.buy_item). The Secondaries tab sells the lasting weapons (Secondaries):
+# a new one costs coins, while one already owned is selected again for free, so that tab is
+# also the secondary menu for switching back to the bow or another purchase.
 #
 # Buying with every box full offers a swap instead: the shop asks the player to choose a
 # box on the HUD's item bar (left and right, or the previous / next item buttons, move its
@@ -55,16 +57,21 @@ const NAME_SIZE := 4.0
 const DESCRIPTION_SIZE := 3.0
 const TEXT_SIZE := 4.0 # The message and button hints
 
-# Each tab: its title, what it sells (Upgrades or Items) and the stock, in order.
-enum Sells { UPGRADES, ITEMS }
+# Each tab: its title, what it sells (Upgrades, Items or Secondaries) and the stock, in order.
+enum Sells { UPGRADES, ITEMS, SECONDARIES }
 const TABS: Array[Dictionary] = [
 	{title = "Upgrades", sells = Sells.UPGRADES, stock = [Upgrades.Kind.TIME, Upgrades.Kind.LOOTING]},
 	{title = "Items", sells = Sells.ITEMS, stock = [Items.Kind.SKELETON_KEY, Items.Kind.METAL_DETECTOR,
 		Items.Kind.LUCKY_CAT, Items.Kind.RAM_STICK, Items.Kind.PREOWNED_MACE, Items.Kind.BROKEN_WATCH]},
+	{title = "Secondaries", sells = Sells.SECONDARIES, stock = [Secondaries.Kind.BOW,
+		Secondaries.Kind.STAFF, Secondaries.Kind.CATAPULT, Secondaries.Kind.AXE]},
 ]
 const UPGRADES_TAB := 0
 const ITEMS_TAB := 1
+const SECONDARIES_TAB := 2
 const MAX_COLOR := Color8(248, 184, 0) # "Max" on a full upgrade: the minimap's key-room yellow
+const EQUIPPED_COLOR := MAX_COLOR # The active secondary, marked like a full upgrade
+const OWNED_COLOR := Color8(120, 200, 140) # A secondary already bought, so selecting is free
 
 const FONT := preload("res://assets/fonts/8-BIT WONDER.TTF")
 const COIN := preload("res://assets/sprites/hud/coin.png")
@@ -122,6 +129,7 @@ func _ready() -> void:
 	_refused_sound.volume_db = REFUSED_VOLUME_DB
 	add_child(_refused_sound)
 	Game.coins_changed.connect(func(_coins: int) -> void: queue_redraw())
+	Game.secondary_equipped.connect(func(_kind: int) -> void: queue_redraw())
 
 func open() -> void:
 	visible = true
@@ -161,6 +169,9 @@ func stock() -> Array:
 
 func _sells_upgrades() -> bool:
 	return TABS[_tab].sells == Sells.UPGRADES
+
+func _sells_secondaries() -> bool:
+	return TABS[_tab].sells == Sells.SECONDARIES
 
 # Switches to tab `index` with its first row selected.
 func show_tab(index: int) -> void:
@@ -273,8 +284,21 @@ func _change_tab(step: int) -> void:
 	_scroll = 0
 	queue_redraw()
 
-# Buys the selected row's upgrade or item, or says why it can't.
+# Buys the selected row's upgrade, item or secondary, or says why it can't.
 func buy_selected() -> void:
+	if _sells_secondaries():
+		var kind: int = stock()[_row]
+		var was_owned := Secondaries.owned(kind)
+		match Secondaries.buy(kind):
+			Game.Purchase.BOUGHT:
+				# An owned secondary was only reselected, so no coins left the purse.
+				if was_owned:
+					_selected()
+				else:
+					_bought()
+			Game.Purchase.TOO_POOR:
+				_refuse("Not enough coins")
+		return
 	if _sells_upgrades():
 		match Upgrades.buy(stock()[_row]):
 			Game.Purchase.BOUGHT:
@@ -302,15 +326,19 @@ func _every_box_holds(kind: Items.Kind) -> bool:
 			return false
 	return true
 
-# A purchase went through: the row flashes and the coins clink, with no message (and any
-# left from choosing a box to swap is cleared).
-func _bought() -> void:
+# The row was acted on: it flashes, the confirm button must be released again, and no
+# message is left over from choosing a box to swap.
+func _selected() -> void:
 	_confirm_released = false
 	_next_buy_at = Time.get_ticks_msec() + roundi(Tuning.shop_buy_cooldown * 1000.0)
 	_message = ""
 	queue_redraw()
-	Juice.coin_stolen_sound() # Coins leaving the purse
 	_flash_tween = _restart(_flash_tween, _set_flash, FLASH_TIME)
+
+# A purchase went through: the row flashes and the coins clink (a free reselect doesn't).
+func _bought() -> void:
+	_selected()
+	Juice.coin_stolen_sound() # Coins leaving the purse
 
 # Says why, with the refused click and a red shake; `fades` false keeps the message up.
 func _refuse(why: String, fades := true) -> void:
@@ -410,31 +438,69 @@ func _draw_row(o: Vector2, index: int, entry: int) -> void:
 
 	var icon_area := Rect2(row.position + Vector2(2, (ROW_HEIGHT - ICON_AREA) / 2.0).floor(),
 		Vector2(ICON_AREA, ICON_AREA))
+	var secondary := _sells_secondaries()
 	var upgrade := _sells_upgrades()
-	var icon: Texture2D = Upgrades.ICONS[entry] if upgrade else Items.ICONS[entry]
+	var icon: Texture2D
+	if secondary:
+		icon = Secondaries.ICONS[entry]
+	elif upgrade:
+		icon = Upgrades.ICONS[entry]
+	else:
+		icon = Items.ICONS[entry]
 	var icon_at := (icon_area.get_center() - icon.get_size() / 2.0).floor()
 	draw_texture_rect(icon, Rect2(icon_at * UNIT, icon.get_size() * UNIT), false)
 
-	var title: String = _upgrade_title(entry) if upgrade else String(Items.INFO[entry].name)
-	var description: String = Upgrades.description(entry) if upgrade else Items.description(entry)
+	var title: String
+	var description: String
+	if secondary:
+		title = String(Secondaries.NAMES[entry])
+		description = Secondaries.description(entry)
+	elif upgrade:
+		title = _upgrade_title(entry)
+		description = Upgrades.description(entry)
+	else:
+		title = String(Items.INFO[entry].name)
+		description = Items.description(entry)
 	var text_left := row.position.x + TEXT_LEFT
 	_text(title, Vector2(text_left, row.position.y + 3), NAME_SIZE, TEXT_COLOR)
 	_text(description, Vector2(text_left, row.position.y + DESCRIPTION_TOP), DESCRIPTION_SIZE, DIM_TEXT)
 
 	var right := row.end.x - 3
-	var price := Upgrades.price(entry) if upgrade else Items.price(entry)
-	if price < 0:
-		var width := _text_width("Max", NAME_SIZE)
-		_text("Max", Vector2(right - width, row.position.y + PRICE_TOP + 2), NAME_SIZE, MAX_COLOR)
+	if secondary:
+		_draw_secondary_state(entry, row, right)
 	else:
-		var price_text := str(price)
-		var width := _text_width(price_text, NAME_SIZE)
-		_text(price_text, Vector2(right - width, row.position.y + PRICE_TOP + 2), NAME_SIZE,
-			TEXT_COLOR if Game.coins >= price else TOO_DEAR)
-		_coin(Vector2(right - width - COIN_FRAME.size.x - 1, row.position.y + PRICE_TOP))
+		var price := Upgrades.price(entry) if upgrade else Items.price(entry)
+		if price < 0:
+			var width := _text_width("Max", NAME_SIZE)
+			_text("Max", Vector2(right - width, row.position.y + PRICE_TOP + 2), NAME_SIZE, MAX_COLOR)
+		else:
+			var price_text := str(price)
+			var width := _text_width(price_text, NAME_SIZE)
+			_text(price_text, Vector2(right - width, row.position.y + PRICE_TOP + 2), NAME_SIZE,
+				TEXT_COLOR if Game.coins >= price else TOO_DEAR)
+			_coin(Vector2(right - width - COIN_FRAME.size.x - 1, row.position.y + PRICE_TOP))
 
 	if selected && _flash > 0.0:
 		HudFrame.fill(self, row, Color(1, 1, 1, 0.6 * _flash), UNIT)
+
+# An owned secondary is free to choose again; the one in use is marked like a maxed upgrade.
+func _draw_secondary_state(kind: int, row: Rect2, right: float) -> void:
+	var top := row.position.y + PRICE_TOP + 2
+	if Secondaries.equipped() == kind:
+		_draw_row_tag("Equipped", right, top, EQUIPPED_COLOR)
+		return
+	if Secondaries.owned(kind):
+		_draw_row_tag("Equip", right, top, OWNED_COLOR)
+		return
+	var price_text := str(Secondaries.price(kind))
+	var width := _text_width(price_text, NAME_SIZE)
+	_text(price_text, Vector2(right - width, top), NAME_SIZE,
+		TEXT_COLOR if Game.coins >= Secondaries.price(kind) else TOO_DEAR)
+	_coin(Vector2(right - width - COIN_FRAME.size.x - 1, row.position.y + PRICE_TOP))
+
+func _draw_row_tag(tag: String, right: float, top: float, color: Color) -> void:
+	var width := _text_width(tag, NAME_SIZE)
+	_text(tag, Vector2(right - width, top), NAME_SIZE, color)
 
 # The upgrade's name with the level the row sells: nothing for the first, then "Lv. 2" and
 # on. A full upgrade keeps its last level.
@@ -459,8 +525,11 @@ func _arrow(at: Vector2, direction: int) -> void:
 
 # Confirm to buy and back to leave, as buttons for the device in use, centred at the bottom.
 func _draw_hints(o: Vector2) -> void:
-	var hints := [[InputGlyphs.Glyph.CONFIRM, "Replace"], [InputGlyphs.Glyph.BACK, "Cancel"]] \
-		if is_replacing() else [[InputGlyphs.Glyph.CONFIRM, "Buy"], [InputGlyphs.Glyph.BACK, "Close"]]
+	var confirm := "Replace" if is_replacing() else "Buy"
+	if _sells_secondaries() && !is_replacing() && Secondaries.owned(stock()[_row]):
+		confirm = "Equip"
+	var hints := [[InputGlyphs.Glyph.CONFIRM, confirm],
+		[InputGlyphs.Glyph.BACK, "Cancel" if is_replacing() else "Close"]]
 	var gap := 10.0
 	var total := -gap
 	for hint: Array in hints:

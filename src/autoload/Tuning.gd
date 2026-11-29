@@ -39,6 +39,25 @@ var stagger_vulnerable_time := 3.0 # Seconds the vulnerability lasts
 var deflect_damage_multiplier := 1.5
 var deflect_speed_multiplier := 1.15
 var deflect_max_speed := 450.0 # Pixels/sec
+# Alternative secondaries (see Secondaries). The staff and axe cost no arrows; the bow still
+# does. The catapult waits arm_time after the press, then its rock explodes on contact.
+var staff_damage := 0.75 # Damage per blast; three make up a shotgun
+var staff_projectile_count := 3 # Blasts per shot
+var staff_spread_degrees := 16.0 # Degrees between neighbouring blasts
+var staff_speed := 260.0 # Pixels/sec
+var staff_cooldown := 0.7 # Seconds between staff shots
+var catapult_damage := 3.0 # Damage to every enemy in the blast
+var catapult_radius := 28.0 # Pixels from the rock's impact
+var catapult_speed := 110.0 # Pixels/sec; slow enough to see the arc-less lob coming
+var catapult_arm_time := 0.8 # Seconds from pressing to letting the rock go
+var catapult_cooldown := 2.0 # Seconds before another rock can be armed
+var axe_damage := 1.5 # Damage per enemy touched, per flight
+var axe_speed := 200.0 # Pixels/sec
+var axe_cooldown := 0.8 # Seconds between throws
+var axe_outbound_time := 0.7 # Seconds before the axe starts coming back
+var axe_range := 95.0 # Pixels from the throw before it starts coming back, whichever comes first
+var axe_recatch_distance := 11.0 # Pixels from the player at which the returning axe vanishes
+var axe_parry_damage_multiplier := 2.0 # Times the base damage after the player parries the axe
 var knight_block_stun := 1.0 # Seconds a knight stands after blocking an arrow
 var chip_damage := 0.1 # Health a blocked hit still takes off the enemy that blocked it
 # Spin attack: hold the sword button after a swing, let go once charged (see Player).
@@ -252,6 +271,7 @@ var ram_stick_parry_multiplier := 2.0 # Parry windows under a ram stick, times n
 var preowned_mace_price := 50 # Coins the merchant asks for a preowned mace
 var broken_watch_price := 50 # Coins the merchant asks for a broken watch
 var broken_watch_time := 10.0 # Seconds a broken watch stops the level timer (and hits take no time)
+var secondary_price := 50 # Coins the merchant asks for each new secondary weapon
 var shop_buy_cooldown := 0.5 # Seconds after a purchase before the shop takes another, against double buys
 var merchant_reach := 30.0 # Pixels from the merchant's feet to the player's within which they can talk
 var dialogue_chars_per_second := 40.0 # How fast a dialogue box types its text out, letters per real second
@@ -331,6 +351,23 @@ const FIELDS := [
 	["Combat", "deflect_damage_multiplier", "Deflect damage multiplier", 0, 5, 0.05, "Constants.gd DEFLECT_DAMAGE_MULTIPLIER"],
 	["Combat", "deflect_speed_multiplier", "Deflect speed multiplier", 0, 3, 0.05, "Constants.gd DEFLECT_SPEED_MULTIPLIER"],
 	["Combat", "deflect_max_speed", "Deflect max speed", 50, 1000, 10, "Constants.gd DEFLECT_MAX_SPEED"],
+	["Combat", "staff_damage", "Staff damage per blast", 0, 10, 0.05, "new (Player._fire_staff)"],
+	["Combat", "staff_projectile_count", "Staff blasts per shot", 1, 9, 1, "new (Player._fire_staff)"],
+	["Combat", "staff_spread_degrees", "Staff spread between blasts (degrees)", 0, 45, 1, "new (Player._fire_staff)"],
+	["Combat", "staff_speed", "Staff blast speed", 20, 1000, 10, "new (Player._fire_staff)"],
+	["Combat", "staff_cooldown", "Staff cooldown (s)", 0.05, 5, 0.05, "new (Player._fire_staff)"],
+	["Combat", "catapult_damage", "Catapult blast damage", 0, 20, 0.25, "new (RockProjectile)"],
+	["Combat", "catapult_radius", "Catapult blast radius (px)", 5, 150, 1, "new (RockProjectile)"],
+	["Combat", "catapult_speed", "Rock speed", 10, 500, 5, "new (Player._fire_catapult)"],
+	["Combat", "catapult_arm_time", "Catapult arm time (s)", 0, 5, 0.05, "new (Player._update_secondary)"],
+	["Combat", "catapult_cooldown", "Catapult cooldown (s)", 0.1, 10, 0.1, "new (Player._fire_catapult)"],
+	["Combat", "axe_damage", "Axe damage per flight", 0, 20, 0.25, "new (Player._fire_axe)"],
+	["Combat", "axe_speed", "Axe speed", 20, 1000, 10, "new (Player._fire_axe)"],
+	["Combat", "axe_cooldown", "Axe cooldown (s)", 0.05, 5, 0.05, "new (Player._fire_axe)"],
+	["Combat", "axe_outbound_time", "Axe time before returning (s)", 0.05, 5, 0.05, "new (AxeProjectile)"],
+	["Combat", "axe_range", "Axe range before returning (px)", 10, 400, 5, "new (AxeProjectile)"],
+	["Combat", "axe_recatch_distance", "Axe recatch distance (px)", 2, 50, 1, "new (AxeProjectile)"],
+	["Combat", "axe_parry_damage_multiplier", "Parried axe damage multiplier", 1, 10, 0.1, "new (AxeProjectile)"],
 	["Combat", "knight_block_stun", "Knight block stun (s)", 0, 5, 0.05, "MeleeEnemy.gd BLOCK_STUN_TIME"],
 	["Combat", "chip_damage", "Chip damage on a block", 0, 5, 0.05, "new (Enemy._chip)"],
 	["Combat", "spin_charge_time", "Spin charge time (s)", 0.05, 3, 0.05, "new (Player spin)"],
@@ -464,6 +501,7 @@ const FIELDS := [
 	["Loot", "arrow_drop_max", "Arrow drop max", 1, 10, 1, "Constants.gd ARROW_DROP_MAX"],
 	["Loot", "coin_multiplier", "Coin multiplier", 0, 20, 0.1, "new (Enemy._coin_multiplier)"],
 	["Loot", "upgrade_cost_multiplier", "Upgrade cost multiplier", 0, 5, 0.05, "new (Upgrades.COSTS)"],
+	["Loot", "secondary_price", "Secondary weapon price", 0, 500, 10, "new (Secondaries)"],
 	["Loot", "pickup_collect_distance", "Pickup collect distance", 1, 400, 1, "Pickup.gd COLLECT_DISTANCE"],
 	["Loot", "pickup_home_accel", "Pickup homing accel", 50, 5000, 50, "Pickup.gd HOME_ACCEL"],
 

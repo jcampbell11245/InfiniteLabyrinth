@@ -1,0 +1,45 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/projectiles/Projectile.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/projectiles/big_fireball.png" id="2"]
+
+[sub_resource type="AtlasTexture" id="1"]
+atlas = ExtResource("2")
+region = Rect2(0, 0, 7, 7)
+
+[sub_resource type="CircleShape2D" id="2"]
+radius = 3.5
+
+[node name="MagicBlast" type="CharacterBody2D"]
+collision_layer = 8
+collision_mask = 0
+motion_mode = 1
+script = ExtResource("1")
+speed = 260.0
+free_in_end_room = true
+impact_color = Color(0.75, 0.3, 1, 1)
+
+[node name="SpritePivot" type="Marker2D" parent="."]
+
+[node name="Sprite2D" type="Sprite2D" parent="SpritePivot"]
+texture = SubResource("1")
+modulate = Color(1.5, 0.6, 2.0, 1)
+
+[node name="ArrowHitbox" type="Area2D" parent="."]
+show_behind_parent = true
+collision_layer = 8
+collision_mask = 259
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ArrowHitbox"]
+shape = SubResource("2")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("2")
+disabled = true
+
+[node name="ExistenceTime" type="Timer" parent="."]
+one_shot = true
+
+[connection signal="area_entered" from="ArrowHitbox" to="." method="_on_hitbox_hit"]
+[connection signal="body_entered" from="ArrowHitbox" to="." method="_on_hitbox_hit"]
+[connection signal="timeout" from="ExistenceTime" to="." method="_on_existence_time_timeout"]

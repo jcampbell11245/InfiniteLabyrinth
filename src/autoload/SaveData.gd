@@ -7,11 +7,17 @@ const PATH := "user://save.cfg"
 const MUSIC_BUS := &"Music"
 const SFX_BUS := &"SFX"
 const MIN_AUDIBLE_VOLUME := 0.001
+const DEFAULT_SECONDARY := 0 # Secondaries.Kind.BOW; kept here to avoid a class cycle
+const MAX_SECONDARY := 3 # Secondaries.Kind.AXE; ditto
 
 var floor_number := 1
 var coins := 0
 var time_level := 0 # Extra seconds on the level timer
 var looting_level := 0 # Extra coins per kill
+# Secondary kinds bought so far and the one in use. The bow is owned from the start; the
+# other kinds are ints here so this autoload doesn't have to depend on Secondaries.
+var owned_secondaries: Array[int] = [DEFAULT_SECONDARY]
+var equipped_secondary := DEFAULT_SECONDARY
 var music_volume := 1.0 # Linear volume from 0 (muted) to 1 (full)
 var sfx_volume := 1.0 # Linear volume from 0 (muted) to 1 (full)
 # Persistent input choices, owned by the Bindings autoload: action -> {key, button}
@@ -37,6 +43,20 @@ func load_from_disk() -> void:
 	coins = file.get_value("progress", "coins", coins)
 	time_level = file.get_value("upgrades", "time", time_level)
 	looting_level = file.get_value("upgrades", "looting", looting_level)
+	# Old saves have no secondaries section, so they keep the bow-only default.
+	var saved_owned: Variant = file.get_value("secondaries", "owned", [])
+	if saved_owned is Array:
+		var valid: Array[int] = []
+		for value in saved_owned:
+			if value is int && value >= DEFAULT_SECONDARY && value <= MAX_SECONDARY && !valid.has(value):
+				valid.append(value)
+		if !valid.has(DEFAULT_SECONDARY):
+			valid.append(DEFAULT_SECONDARY)
+		owned_secondaries = valid
+	equipped_secondary = int(file.get_value("secondaries", "equipped", equipped_secondary))
+	if equipped_secondary < DEFAULT_SECONDARY || equipped_secondary > MAX_SECONDARY \
+			|| !owned_secondaries.has(equipped_secondary):
+		equipped_secondary = DEFAULT_SECONDARY
 	music_volume = clampf(float(file.get_value("audio", "music_volume", music_volume)), 0.0, 1.0)
 	sfx_volume = clampf(float(file.get_value("audio", "sfx_volume", sfx_volume)), 0.0, 1.0)
 	var saved_bindings: Variant = file.get_value("controls", "bindings", {})
@@ -75,6 +95,8 @@ func save() -> void:
 	file.set_value("progress", "coins", coins)
 	file.set_value("upgrades", "time", time_level)
 	file.set_value("upgrades", "looting", looting_level)
+	file.set_value("secondaries", "owned", owned_secondaries)
+	file.set_value("secondaries", "equipped", equipped_secondary)
 	file.set_value("audio", "music_volume", music_volume)
 	file.set_value("audio", "sfx_volume", sfx_volume)
 	file.set_value("controls", "bindings", bindings)
@@ -89,4 +111,6 @@ func reset() -> void:
 	coins = 0
 	time_level = 0
 	looting_level = 0
+	owned_secondaries = [DEFAULT_SECONDARY]
+	equipped_secondary = DEFAULT_SECONDARY
 	save()

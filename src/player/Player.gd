@@ -33,6 +33,16 @@ const HURTBOX_Y := -2.0 # Hurtbox centre; the sprite spans about -19.5..15
 const HURTBOX_SIDE_OFFSET := 1.5 # Facing right the sprite sits this far left of centre
 
 const Arrow := preload("res://src/projectiles/Arrow.tscn")
+# The other three secondaries (Secondaries). The same ranged button fires whichever one is
+# equipped; only the bow spends arrows and needs a charge.
+const MagicBlast := preload("res://src/projectiles/MagicBlast.tscn")
+const Rock := preload("res://src/projectiles/Rock.tscn")
+const Axe := preload("res://src/projectiles/Axe.tscn")
+const MAGIC_SOUND := preload("res://assets/sfx/magic1.wav")
+const CATAPULT_SOUND := preload("res://assets/sfx/rumble1.wav")
+const STAFF_FLASH := Color(0.75, 0.3, 1.0)
+const CATAPULT_FLASH := Color(0.75, 0.65, 0.45)
+const AXE_FLASH := Color(1.0, 0.85, 0.4)
 
 # Charged shots. Holding the shoot button draws the bow (arm held up, a rising creak);
 # after Tuning.arrow_charge_time a ping and flash say it's charged, and letting go then
@@ -141,6 +151,7 @@ var _charged_sound: AudioStreamPlayer
 var _charging := false
 var _charge_time := 0.0 # Seconds the bow has been drawn
 var _charged := false # Drawn for at least Tuning.arrow_charge_time
+var _arm_left := 0.0 # Seconds until the catapult lets go, after the button was pressed
 
 # Parrying
 var swing_started_at := 0 # Ticks (ms) when the current or last sword swing began
@@ -199,6 +210,7 @@ var _dying := false
 func _ready() -> void:
 	z_index = 2
 	Tuning.changed.connect(_on_tuning_changed)
+	Game.secondary_equipped.connect(_on_secondary_equipped)
 	Juice.add_flash(animator)
 	_roll_sound = _add_sound(ROLL_DB)
 	_land_sound = _add_sound(PIT_LAND_DB)
@@ -359,12 +371,14 @@ func _handle_input(input: FrameInput) -> void:
 		Game.cycle_item(input.item_step)
 	if input.use_item:
 		Game.use_item()
-	# A jammed bow won't draw; it clicks instead, and no arrow is spent.
-	if input.ranged && curses.has(Curses.Effect.JAM):
+	# A jammed bow won't draw; it clicks instead, and no arrow is spent. The other
+	# secondaries have no strings to jam and don't use arrows.
+	if input.ranged && _secondary_kind() == Secondaries.Kind.BOW && curses.has(Curses.Effect.JAM):
 		input.ranged = false
 		curses.jam_feedback()
 	# Out of arrows, the shot never happens; the HUD counter shakes instead.
-	if input.ranged && Game.arrows <= 0 && !Tuning.infinite_arrows:
+	if input.ranged && _secondary_kind() == Secondaries.Kind.BOW \
+			&& Game.arrows <= 0 && !Tuning.infinite_arrows:
 		input.ranged = false
 		if _action() != Action.DAMAGE && shoot_cooldown.time_left == 0:
 			Game.arrows_empty.emit()
@@ -392,7 +406,8 @@ func _handle_input(input: FrameInput) -> void:
 		Juice.burst(get_parent(), global_position + FEET, DUST, 8, 45.0,
 			-Direction.to_vector(direction), 2.0, 0.35)
 	elif rolling.time_left == 0:
-		var rooted := _action() in [Action.SLASH, Action.SHOOT, Action.DAMAGE] && !_charging
+		var rooted := (_action() in [Action.SLASH, Action.SHOOT, Action.DAMAGE] && !_charging) \
+			|| _arm_left > 0.0
 		if !rooted && respawn_cooldown.time_left == 0:
 			velocity += input.move
 	velocity = velocity.normalized() * speed * curses.speed_multiplier()
@@ -416,7 +431,11 @@ func _handle_input(input: FrameInput) -> void:
 		Juice.play($Slash)
 
 	_update_spin_charge(input)
-	_update_charge(input)
+	_update_secondary(input)
+
+# The equipped secondary, with a bad saved value treated as the bow.
+func _secondary_kind() -> int:
+	return Game.secondary if Secondaries.is_valid(Game.secondary) else Secondaries.Kind.BOW
 
 # The special tile underfoot (SpecialTiles) changes this frame's walk or roll: speed and
 # slow tiles scale it, along with how fast the player's animations (and so swings) play,
@@ -435,12 +454,16 @@ func _apply_ground() -> void:
 		velocity = _slide.move_toward(velocity, Tuning.slick_grip * get_physics_process_delta_time())
 	_slide = velocity
 
+# A shot can start only while the player can act, isn't flinching and isn't invincible
+# (a roll-through hit mustn't be free damage).
+func _can_fire_now() -> bool:
+	return _action() != Action.DAMAGE && shoot_cooldown.time_left == 0 && !is_invincible()
+
 # Draws the bow on a press, charges it while held and looses the arrow on release.
 # Losing the button any other way (dazed, falling, a room transition) lowers it unfired.
 func _update_charge(input: FrameInput) -> void:
 	if !_charging:
-		if input.ranged && _action() != Action.DAMAGE && shoot_cooldown.time_left == 0 \
-				&& !is_invincible():
+		if input.ranged && _can_fire_now():
 			_charging = true
 			_charge_time = 0.0
 			_charged = false
@@ -462,8 +485,96 @@ func _update_charge(input: FrameInput) -> void:
 		Juice.flash(animator, 0.15, CHARGED_FLASH)
 		Juice.burst(get_parent(), global_position, CHARGED_FLASH, 8, 50.0, Vector2.ZERO, 1.5, 0.25)
 
-# Stops drawing the bow without shooting.
+# The non-bow secondaries fire on the press (or, for the catapult, once its arm runs out).
+# The bow keeps its own charge-and-release path.
+func _update_secondary(input: FrameInput) -> void:
+	var kind := _secondary_kind()
+	if kind == Secondaries.Kind.BOW:
+		_update_charge(input)
+		return
+	if _arm_left > 0.0:
+		_arm_left -= get_physics_process_delta_time()
+		if _arm_left <= 0.0:
+			_arm_left = 0.0
+			_charge_sound.stop()
+			_fire_catapult()
+			input.fired = true
+		return
+	if !input.ranged || input.melee || !_can_fire_now():
+		return
+	match kind:
+		Secondaries.Kind.STAFF:
+			_fire_staff()
+			input.fired = true
+		Secondaries.Kind.CATAPULT:
+			_arm_left = Tuning.catapult_arm_time
+			if _arm_left <= 0.0:
+				_fire_catapult()
+				input.fired = true
+			else:
+				shoot_cooldown.start(Tuning.catapult_cooldown / _ground_factor)
+				Juice.play(_charge_sound, 0.0, 0.5) # Slow creak while the arm winds up
+		Secondaries.Kind.AXE:
+			_fire_axe()
+			input.fired = true
+
+# A staff shot: a short fan of purple blasts, all able to hit different enemies.
+func _fire_staff() -> void:
+	var aim := Direction.to_vector(direction)
+	var count := maxi(Tuning.staff_projectile_count, 1)
+	for i in count:
+		var shot: Projectile = MagicBlast.instantiate()
+		get_parent().add_child(shot)
+		shot.position = position + aim * 5.0
+		shot.damage = Tuning.staff_damage * curses.damage_dealt_multiplier()
+		shot.speed = Tuning.staff_speed
+		var offset := deg_to_rad((float(i) - (float(count) - 1.0) / 2.0) * Tuning.staff_spread_degrees)
+		shot.set_heading(aim.rotated(offset))
+	shoot_cooldown.start(Tuning.staff_cooldown / _ground_factor)
+	Juice.one_shot(MAGIC_SOUND, 0.08, 1.2)
+	Juice.burst(get_parent(), position + aim * 7.0, STAFF_FLASH, 8, 55.0, aim, 1.5, 0.25)
+	knockback = -aim * Tuning.shoot_recoil * 0.5
+
+# The catapult's rock: the slow part happens in _update_secondary, then the rock itself
+# takes Tuning.catapult_speed to reach its target and bursts there (RockProjectile).
+func _fire_catapult() -> void:
+	var aim := Direction.to_vector(direction)
+	var rock: RockProjectile = Rock.instantiate()
+	get_parent().add_child(rock)
+	rock.position = position + aim * 5.0
+	rock.direction = direction
+	rock.damage = Tuning.catapult_damage * curses.damage_dealt_multiplier()
+	rock.speed = Tuning.catapult_speed
+	rock.blast_radius = Tuning.catapult_radius
+	shoot_cooldown.start(Tuning.catapult_cooldown / _ground_factor)
+	Juice.one_shot(CATAPULT_SOUND, 0.05, 0.7)
+	Juice.burst(get_parent(), position + aim * 7.0, CATAPULT_FLASH, 6, 40.0, aim, 1.0, 0.15)
+	knockback = -aim * Tuning.shoot_recoil
+
+# Throws the axe. Its own script starts the return flight and handles a sword parry.
+func _fire_axe() -> void:
+	var aim := Direction.to_vector(direction)
+	var axe: AxeProjectile = Axe.instantiate()
+	get_parent().add_child(axe)
+	axe.position = position + aim * 5.0
+	axe.damage = Tuning.axe_damage * curses.damage_dealt_multiplier()
+	axe.speed = Tuning.axe_speed
+	axe.launch(direction)
+	shoot_cooldown.start(Tuning.axe_cooldown / _ground_factor)
+	Juice.play($Shoot, 0.1, 0.7)
+	Juice.burst(get_parent(), position + aim * 7.0, AXE_FLASH, 6, 50.0, aim, 1.5, 0.2)
+	knockback = -aim * Tuning.shoot_recoil * 0.4
+
+# Switching weapons in the shop lowers a drawn bow or a winding catapult at once.
+func _on_secondary_equipped(_kind: int) -> void:
+	_cancel_charge()
+
+# Stops drawing the bow or winding the catapult without firing.
 func _cancel_charge() -> void:
+	var was_arming := _arm_left > 0.0
+	_arm_left = 0.0
+	if was_arming:
+		_charge_sound.stop()
 	if !_charging:
 		return
 	_charging = false
@@ -495,8 +606,8 @@ func _fire_arrow(charged: bool) -> void:
 func _update_animation(input: FrameInput) -> void:
 	if is_spinning():
 		return # The spin holds its own pose
-	if _charging:
-		_show_drawn_bow(input)
+	if _charging || _arm_left > 0.0:
+		_show_drawn_bow(input) # Both the bow and the catapult hold an aim while winding up
 		return
 	# Letting go of a direction stops a walk, but never cuts short a swing, shot or flinch.
 	if input.released != "" && _action() not in ACTION_END_FRAME:

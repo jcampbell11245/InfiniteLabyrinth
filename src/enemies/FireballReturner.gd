@@ -31,7 +31,9 @@ func try_return() -> bool:
 	var batted := false
 	for node in _enemy.room.get_children():
 		var shot := node as Projectile
-		if shot == null || !shot.deflectable || shot.hostile_to_player || shot._hit:
+		# Only shots a caster sent at the player can be batted back. The axe is deflectable
+		# by the player's sword but has no caster, so a wizard must not catch its own throw.
+		if shot == null || !shot.deflectable || shot.hostile_to_player || shot._hit || shot.shooter == null:
 			continue
 		if _judged.get(shot, -1) == shot.deflections || !_is_incoming(shot):
 			continue

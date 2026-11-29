@@ -52,6 +52,14 @@ func _physics_process(delta: float) -> void:
 		velocity = _heading * speed
 	move_and_slide()
 
+# Aims it along a free vector, for shots that aren't limited to the four art directions
+# (the staff's spread). `direction` still follows the nearest one, for damage knockback.
+func set_heading(vector: Vector2) -> void:
+	_heading = vector.normalized()
+	if _heading == Vector2.ZERO:
+		_heading = Direction.to_vector(direction)
+	_update_direction_from_heading()
+
 # Fires it straight at `target`, homing on it from then on.
 func launch_at(target: Node2D) -> void:
 	homing_target = target

@@ -8,7 +8,8 @@ extends SceneTree
 # Boots `scene` (default: a fresh floor, res://src/world/Overworld.tscn), waits `frames`
 # frames (default 90) and saves <output prefix>.png. Add "hurt" anywhere after the prefix
 # to also take a hit then and save <prefix>_hurt_1.png and <prefix>_hurt_2.png a moment
-# later, "shop" to open the merchant's shop and save <prefix>_shop.png, or "dialogue" to
+# later, "shop" to open the merchant's shop and save <prefix>_shop.png, "shop secondary"
+# to open it on the weapon tab, or "dialogue" to
 # talk to him and save <prefix>_dialogue_typing.png part way through his greeting and
 # <prefix>_dialogue.png once it's all shown.
 # Write the images outside the repo (a temp folder) so they don't get committed.
@@ -19,12 +20,13 @@ var _scene := "res://src/world/Overworld.tscn"
 var _frames := 90
 var _hurt := false
 var _shop := false
+var _secondary := false
 var _dialogue := false
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.is_empty():
-		printerr("Usage: godot --path . -s res://tools/screenshot.gd -- <output prefix> [scene] [frames] [hurt] [shop] [dialogue]")
+		printerr("Usage: godot --path . -s res://tools/screenshot.gd -- <output prefix> [scene] [frames] [hurt] [shop|secondary] [dialogue]")
 		quit(2)
 		return
 	_prefix = args[0]
@@ -32,6 +34,9 @@ func _initialize() -> void:
 		if arg == "hurt":
 			_hurt = true
 		elif arg == "shop":
+			_shop = true
+		elif arg == "secondary":
+			_secondary = true
 			_shop = true
 		elif arg == "dialogue":
 			_dialogue = true
@@ -71,7 +76,11 @@ func _process(_delta: float) -> bool:
 
 # The merchant stands in the start room (id 60); his shop is the ShopMenu under him.
 func _open_shop() -> void:
-	_merchant().find_children("*", "ShopMenu", true, false)[0].open()
+	# Kept untyped: a ShopMenu annotation here would compile it before the autoloads exist.
+	var shop = _merchant().find_children("*", "ShopMenu", true, false)[0]
+	shop.open()
+	if _secondary:
+		shop.show_tab(2) # ShopMenu.SECONDARIES_TAB
 
 func _merchant() -> Node:
 	for child in root.get_node("Game").room_by_id(60).get_children():

@@ -47,6 +47,9 @@ line in `assets/sfx/SOURCE.txt`.
 | `assets/sprites/hud/item_ram_stick.png` | Ram stick shop item and item-bar icon: a green memory module with gold contacts, drawn by script | ![ram stick](docs/pending_assets/item_ram_stick.png) |
 | `assets/sprites/hud/item_preowned_mace.png` | Preowned mace shop item and item-bar icon: a rusty spiked mace, drawn by script | ![preowned mace](docs/pending_assets/item_preowned_mace.png) |
 | `assets/sprites/hud/item_broken_watch.png` | Broken watch shop item and item-bar icon: a gold pocket watch with a cracked face, drawn by script | ![broken watch](docs/pending_assets/item_broken_watch.png) |
+| `assets/sprites/secondary/wizard_staff.png` | Wizard staff's shop icon and HUD indicator ([Secondaries.gd](src/items/Secondaries.gd)): a purple-tipped staff, drawn by script | ![wizard staff](docs/pending_assets/secondary_wizard_staff.png) |
+| `assets/sprites/secondary/rock_catapult.png` | Catapult's shop icon, HUD indicator and rock sprite ([Rock.tscn](src/projectiles/Rock.tscn)): a tiny wooden catapult, drawn by script | ![rock catapult](docs/pending_assets/secondary_rock_catapult.png) |
+| `assets/sprites/secondary/axe_arm.png` | Axe arm's shop icon, HUD indicator and boomerang sprite ([Axe.tscn](src/projectiles/Axe.tscn)): a small double-headed axe, drawn by script | ![axe arm](docs/pending_assets/secondary_axe_arm.png) |
 
 ## Sound effects
 
