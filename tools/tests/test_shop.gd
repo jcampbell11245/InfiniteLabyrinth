@@ -276,6 +276,15 @@ func test_shop_leaves_the_coin_count_to_the_hud() -> void:
 		return
 	expect(!shop.has_method("_draw_coins"), "no coin total is drawn over the shop's tabs")
 
+func test_shop_tabs_and_next_button_fit_inside_the_panel() -> void:
+	await boot_floor()
+	var shop := _shop()
+	if shop == null:
+		return
+	var layout := shop._tab_layout()
+	expect(float(layout.total) <= ShopMenu.SIZE.x - ShopMenu.MARGIN * 2.0,
+		"the E button stays inside the panel's border")
+
 func test_shop_buys_a_secondary_then_switches_back_for_free() -> void:
 	await boot_floor()
 	var game := autoload("Game")

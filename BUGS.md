@@ -4,6 +4,12 @@
 
 ## Fixed
 
+- Tests that pressed ranged_attack fired the weapon equipped in the developer's save, so a
+  save with the staff or catapult selected made arrow tests fail. The test runner now starts
+  every test with the bow before each test sets the weapon it needs.
+- The shop's E button sat just past the panel's right border once the Secondaries tab was
+  added. The tab row now gives back a little padding and gap until its glyphs, tabs and
+  titles fit inside the panel, keeping the same layout on keyboard and pads.
 - The catapult's blast did nothing in play. Player shots are parented to Overworld, but the
   rock looked for enemies among its parent's children, so it never found any; it also used a
   28 px radius, too small to reach the next square. It now finds enemies through their group

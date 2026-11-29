@@ -36,8 +36,10 @@ const UNIT := 5.0 # Screen pixels per art pixel, matching HudLayer's scale
 const SIZE := Vector2(180, 160) # The panel, in art pixels
 const MARGIN := 6.0
 const TAB_HEIGHT := 11.0
-const TAB_PADDING := 5.0 # Each side of a tab's title
-const TAB_GAP := 3.0
+const TAB_PADDING := 5.0 # Preferred space each side of a tab's title; reduced to fit if needed
+const TAB_GAP := 3.0 # Preferred space between the tabs and their Q / E buttons
+const MIN_TAB_PADDING := 2.0
+const MIN_TAB_GAP := 1.0
 const TAB_TOP := 6.0
 const LIST_TOP := 24.0
 const ROW_HEIGHT := 16.0
@@ -396,15 +398,16 @@ func _draw() -> void:
 # that switch them. While choosing a box to replace, those buttons move the item bar's
 # highlight instead, so they're left out (their space kept, so the tabs don't jump).
 func _draw_tabs(o: Vector2) -> void:
-	var x := o.x + MARGIN
+	var layout := _tab_layout()
+	var x := o.x + MARGIN + floorf((SIZE.x - MARGIN * 2 - float(layout.total)) / 2.0)
 	var glyph_top := o.y + TAB_TOP + floorf((TAB_HEIGHT - InputGlyphs.SIZE) / 2.0)
 	if !is_replacing():
 		InputGlyphs.draw(self, InputGlyphs.Glyph.PREVIOUS, Vector2(x, glyph_top), UNIT)
-	x += InputGlyphs.width(InputGlyphs.Glyph.PREVIOUS) + TAB_GAP
+	x += float(layout.previous_width) + float(layout.gap)
 	for i in TABS.size():
-		var width := _text_width(String(TABS[i].title), TITLE_SIZE) + TAB_PADDING * 2
+		var width := float(layout.text_widths[i]) + float(layout.padding) * 2.0
 		var tab := Rect2(Vector2(x, o.y + TAB_TOP), Vector2(width, TAB_HEIGHT))
-		x += width + TAB_GAP
+		x += width + float(layout.gap)
 		var selected := i == _tab
 		HudFrame.fill(self, tab, ItemBar.SELECTED_FILL if selected else ItemBar.SLOT_FILL, UNIT)
 		HudFrame.outline(self, tab, ItemBar.SELECTED_EDGE if selected else ItemBar.Minimap.UNLIT, UNIT)
@@ -412,6 +415,32 @@ func _draw_tabs(o: Vector2) -> void:
 			TEXT_COLOR if selected else DIM_TEXT, HORIZONTAL_ALIGNMENT_CENTER, tab.size.x)
 	if !is_replacing():
 		InputGlyphs.draw(self, InputGlyphs.Glyph.NEXT, Vector2(x, glyph_top), UNIT)
+
+# The third tab made the row wider than the panel: the E keycap sat over its right border.
+# Keep the same fonts, colours and glyphs, but give back a little padding and gap until the
+# whole row fits. Wide pad shoulder names need more given back than the keyboard's Q and E.
+func _tab_layout() -> Dictionary:
+	var text_widths: Array[float] = []
+	var text_sum := 0.0
+	for tab: Dictionary in TABS:
+		var width := _text_width(String(tab.title), TITLE_SIZE)
+		text_widths.append(width)
+		text_sum += width
+	var previous_width := InputGlyphs.width(InputGlyphs.Glyph.PREVIOUS)
+	var next_width := InputGlyphs.width(InputGlyphs.Glyph.NEXT)
+	var padding := TAB_PADDING
+	var gap := TAB_GAP
+	var total := previous_width + next_width + text_sum \
+		+ TABS.size() * padding * 2.0 + (TABS.size() + 1) * gap
+	var available := SIZE.x - MARGIN * 2.0
+	while total > available && padding > MIN_TAB_PADDING:
+		padding -= 1.0
+		total -= TABS.size() * 2.0
+	while total > available && gap > MIN_TAB_GAP:
+		gap -= 1.0
+		total -= TABS.size() + 1
+	return {previous_width = previous_width, next_width = next_width, text_widths = text_widths,
+		padding = padding, gap = gap, total = total}
 
 func _draw_row(o: Vector2, index: int, entry: int) -> void:
 	var row := Rect2(o + Vector2(MARGIN, LIST_TOP + (index - _scroll) * (ROW_HEIGHT + ROW_GAP)),
