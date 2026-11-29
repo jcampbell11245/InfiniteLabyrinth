@@ -79,7 +79,7 @@ func _on_hitbox_hit(area_or_body: Node2D) -> void:
 	_contacts.append(area_or_body)
 
 # Enemies take the axe from their own hurtbox callback, so here it only needs to pick the
-# sword out of this frame's contacts. Anything else that isn't the player is a wall.
+# sword out of this frame's contacts. Anything else that isn't the player or theirs is a wall.
 func _resolve_contacts() -> void:
 	var touched := _contacts.duplicate()
 	_contacts.clear()
@@ -101,8 +101,9 @@ func _enemy_owner(node: Node2D) -> Enemy:
 	return enemy if enemy != null else node.get_parent() as Enemy
 
 func _belongs_to_player(node: Node2D) -> bool:
+	# Throwing down spawns the axe over the player's feet, so its own body can be a contact.
 	var parent := node.get_parent()
-	return node.get_name() == "Hitbox" || node.get_name() == "SpinHitbox" \
+	return node is Player || node.get_name() == "Hitbox" || node.get_name() == "SpinHitbox" \
 		|| node.get_name() == "Hurtbox" || parent is Player \
 		|| (parent != null && parent.get_parent() is Player)
 

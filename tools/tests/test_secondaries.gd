@@ -207,6 +207,37 @@ func test_fired_rock_damages_a_direct_hit_enemy_once() -> void:
 	expect_near(enemy.health, 20.0 - tuning.catapult_damage, 0.05,
 		"a rock landing on an enemy hurts it once, by the blast alone")
 
+# Throwing down spawns the axe over the player's feet. Its own body must not count as the
+# wall that stops it, so all four directions have to leave an axe in flight.
+func test_axe_throws_in_all_four_directions() -> void:
+	var room := await _empty_room()
+	var hero := player()
+	var game := autoload("Game")
+	var tuning := autoload("Tuning")
+	tuning.axe_outbound_time = 2.0
+	tuning.axe_range = 400.0
+	game.secondary = Secondaries.Kind.AXE
+	for throw_dir: String in [Direction.UP, Direction.RIGHT, Direction.DOWN, Direction.LEFT]:
+		hero.shoot_cooldown.stop()
+		stand_on(room, Vector2i(4, 6))
+		hero.direction = throw_dir
+		game.arrows = 5
+		await _physics(3)
+		Input.action_press("ranged_attack")
+		await _physics(5)
+		Input.action_release("ranged_attack")
+		var shots := _shots(AXE)
+		expect_equal(shots.size(), 1, "%s throw leaves one axe flying" % throw_dir)
+		if shots.is_empty():
+			continue
+		var axe := shots[0] as AxeProjectile
+		if !is_instance_valid(axe):
+			continue
+		expect_equal(axe.direction, throw_dir, "the axe leaves in the %s direction" % throw_dir)
+		expect(!axe._hit, "the thrower isn't treated as a wall on a %s throw" % throw_dir)
+		axe.queue_free()
+		await _physics(1)
+
 func test_axe_goes_through_enemies_and_a_parry_sends_it_back_harder() -> void:
 	var room := await _room_with_enemies([Vector2i(4, 6), Vector2i(7, 6)])
 	var tuning := autoload("Tuning")

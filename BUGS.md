@@ -10,6 +10,9 @@
   `take_damage` rules; later shots still respect the flicker.
 - A catapult rock that landed straight on an enemy damaged it twice: its arrow hitbox dealt
   contact damage and its blast dealt the same again. The rock now leaves damage to the blast.
+- Throwing the axe arm downwards broke it on the player's own feet: it spawned overlapping
+  the thrower, and its hitbox treated the player's body like a wall. The axe now recognises
+  the player itself as its owner, so it flies in all four directions.
 - The Secondaries tab showed **Equip** on the weapon already equipped. That row now reads
   **Equipped**.
 - The bow's icon was larger than the other icons on the Secondaries tab: it reuses the HUD's
