@@ -216,7 +216,7 @@ var shock_daze := 0.3 # Seconds the player can't act after a shock
 var wire_idle_time := 2.5 # Seconds exposed wires rest between shocks
 var wire_spark_time := 1.0 # Seconds they spark (the warning) before going live
 var wire_live_time := 0.8 # Seconds they stay live
-var plate_delay := 0.35 # Seconds from a pressure plate clicking down to it going live
+var plate_twinkle_delay := 0.17 # Seconds from a pressure plate clicking down to its twinkle (about 10 frames); it goes live parry_window after that
 var plate_live_time := 0.8 # Seconds a plate stays live
 var plate_rearm_time := 1.5 # Seconds after going off before a plate can be set off again
 var crack_time := 1.0 # Seconds cracked floor takes to give way once stood on
@@ -476,7 +476,7 @@ const FIELDS := [
 	["Tiles", "wire_idle_time", "Wires rest (s)", 0.1, 20, 0.1, "new (SpecialTiles)"],
 	["Tiles", "wire_spark_time", "Wires spark warning (s)", 0, 5, 0.05, "new (SpecialTiles)"],
 	["Tiles", "wire_live_time", "Wires live (s)", 0.05, 5, 0.05, "new (SpecialTiles)"],
-	["Tiles", "plate_delay", "Plate click to live (s)", 0, 3, 0.05, "new (SpecialTiles)"],
+	["Tiles", "plate_twinkle_delay", "Plate click to twinkle (s)", 0, 3, 0.01, "new (SpecialTiles)"],
 	["Tiles", "plate_live_time", "Plate live (s)", 0.05, 5, 0.05, "new (SpecialTiles)"],
 	["Tiles", "plate_rearm_time", "Plate re-arm (s)", 0, 10, 0.1, "new (SpecialTiles)"],
 	["Tiles", "crack_time", "Cracked floor gives way after (s)", 0, 5, 0.05, "new (SpecialTiles)"],

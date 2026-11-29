@@ -487,8 +487,8 @@ func _update_plate(cell: Vector2i, tile: Dictionary, delta: float) -> void:
 			tile.erase("rearm_at")
 		return
 	tile.left -= delta
-	# Like an enemy's strike, it twinkles a parry window before it goes live (or as it clicks,
-	# if the delay is shorter); from then a swing counters it (_counterable).
+	# Like an enemy's strike, it twinkles a parry window before it goes live, a moment after
+	# it clicks (Tuning.plate_twinkle_delay); from then a swing counters it (_counterable).
 	if tile.phase == Phase.WARNING && !tile.get("twinkled", false) \
 			&& tile.left <= Tuning.parry_window:
 		tile.twinkled = true
@@ -739,7 +739,7 @@ func _step_on(body: CharacterBody2D, record: Dictionary, cell: Vector2i, feet: V
 				_hurt(body, Tuning.spike_damage)
 		Frame.WIRES, Frame.PLATE:
 			if tile.frame == Frame.PLATE && tile.phase == Phase.RESTING && !tile.has("rearm_at"):
-				_set_phase(cell, Phase.WARNING, Tuning.plate_delay) # Click
+				_set_phase(cell, Phase.WARNING, Tuning.plate_twinkle_delay + Tuning.parry_window) # Click
 				Juice.burst(self, _centre(cell), DUST, 4, 20.0, Vector2.ZERO, 1.0, 0.2)
 			if tile.phase == Phase.LIVE && !rolling && record.shocked.get(cell, -1) != tile.cycle:
 				record.shocked[cell] = tile.cycle

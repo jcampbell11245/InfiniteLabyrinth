@@ -176,7 +176,7 @@ func test_paste_never_wears_off() -> void:
 	expect(SpecialTiles.is_stuck_in(room, player()), "still holding the player")
 
 func test_pressure_plate_rises_when_left() -> void:
-	autoload("Tuning").plate_delay = 5.0 # Stays clicked down, not live, while we look
+	autoload("Tuning").plate_twinkle_delay = 5.0 # Stays clicked down, not live, while we look
 	var design := RoomDesign.new()
 	design.set_cell(Vector2i(4, 6), RoomDesign.Cell.PLATE)
 	var room: Room = await boot_design(design)
@@ -191,7 +191,7 @@ func test_pressure_plate_rises_when_left() -> void:
 # A plate twinkles a parry window before it goes live, as an enemy does before it strikes.
 func test_plate_twinkles_a_parry_window_before_going_live() -> void:
 	var tuning := autoload("Tuning")
-	tuning.plate_delay = tuning.parry_window + 0.4
+	tuning.plate_twinkle_delay = 0.4
 	var design := RoomDesign.new()
 	design.set_cell(Vector2i(4, 6), RoomDesign.Cell.PLATE)
 	var room: Room = await boot_design(design)
@@ -206,7 +206,7 @@ func test_plate_twinkles_a_parry_window_before_going_live() -> void:
 # Standing on a plate, a swing in that window breaks it before it can shock: no damage.
 func test_countering_the_plate_underfoot_breaks_it_without_damage() -> void:
 	var tuning := autoload("Tuning")
-	tuning.plate_delay = tuning.parry_window + 0.3
+	tuning.plate_twinkle_delay = 0.3
 	var design := RoomDesign.new()
 	design.set_cell(Vector2i(4, 6), RoomDesign.Cell.PLATE)
 	var room: Room = await boot_design(design)
