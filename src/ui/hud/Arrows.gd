@@ -1,6 +1,7 @@
 extends HBoxContainer
 
-# Shows Game.arrows, popping the icon and number whenever it changes. Trying to shoot
+# Shows Game.arrows, popping the icon and number whenever it changes. The icon also shows
+# the equipped secondary, since every weapon spends from this same supply. Trying to shoot
 # with none left flashes the counter red and shakes it.
 
 const POP := 1.4
@@ -20,7 +21,9 @@ func _ready() -> void:
 	_counter_position = $Counter.position
 	Game.arrows_changed.connect(_show)
 	Game.arrows_empty.connect(_flash_empty)
+	Game.secondary_equipped.connect(_show_secondary)
 	_show(Game.arrows)
+	_show_secondary(Secondaries.equipped())
 
 func _show(arrows: int) -> void:
 	$Counter/ArrowText.set_text(str(arrows))
@@ -28,6 +31,12 @@ func _show(arrows: int) -> void:
 		_pop($Icon, _icon_scale)
 		_pop($Counter, _counter_scale)
 	_shown = arrows
+
+# One icon serves both jobs: it names the equipped weapon and sits beside the shared count.
+func _show_secondary(kind: int) -> void:
+	var shown := kind if Secondaries.is_valid(kind) else Secondaries.Kind.BOW
+	$Icon.texture = Secondaries.ICONS[shown]
+	_pop($Icon, _icon_scale)
 
 func _pop(node: Node2D, base: Vector2) -> void:
 	node.scale = base * POP

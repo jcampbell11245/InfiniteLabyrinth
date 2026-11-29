@@ -7,7 +7,6 @@
 [ext_resource type="Script" uid="uid://ekl0jpe52y74" path="res://src/ui/hud/Keys.gd" id="6"]
 [ext_resource type="Script" path="res://src/ui/hud/Arrows.gd" id="arrows_script"]
 [ext_resource type="Texture2D" path="res://assets/sprites/hud/arrow_count.png" id="arrows_icon"]
-[ext_resource type="Script" path="res://src/ui/hud/SecondaryIcon.gd" id="secondary_icon_script"]
 [ext_resource type="Texture2D" uid="uid://da7k6f763hgna" path="res://assets/sprites/hud/game_over.png" id="8"]
 [ext_resource type="Script" uid="uid://lby1gnmktu23" path="res://src/ui/menus/GameOver.gd" id="9"]
 [ext_resource type="Script" path="res://src/ui/hud/LevelTimer.gd" id="level_timer"]
@@ -331,11 +330,6 @@ offset_right = 80.0
 offset_bottom = 40.0
 theme_override_fonts/normal_font = SubResource("7")
 text = "0"
-
-[node name="SecondaryIcon" type="Sprite2D" parent="HudLayer/Hud" unique_id=271828182]
-position = Vector2(52, -0.8)
-scale = Vector2(0.45, 0.45)
-script = ExtResource("secondary_icon_script")
 
 [node name="ItemBar" type="Node2D" parent="HudLayer/Hud"]
 position = Vector2(184, 196)

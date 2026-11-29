@@ -305,6 +305,7 @@ func test_shop_refuses_a_secondary_that_costs_more_than_the_purse() -> void:
 	var owned: Array[int] = [Secondaries.Kind.BOW]
 	save.owned_secondaries = owned
 	save.equipped_secondary = Secondaries.Kind.BOW
+	game.secondary = Secondaries.Kind.BOW # The floor loaded before the save was set above
 	var shop := _shop()
 	if shop == null:
 		return

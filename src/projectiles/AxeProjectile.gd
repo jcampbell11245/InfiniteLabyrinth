@@ -69,6 +69,8 @@ func _begin_return() -> void:
 func _on_hitbox_hit(area_or_body: Node2D) -> void:
 	if _hit:
 		return
+	if _passes_door_blocker(area_or_body):
+		return
 	var enemy := _enemy_owner(area_or_body)
 	if enemy != null && enemy.flies():
 		return

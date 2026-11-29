@@ -50,6 +50,7 @@ line in `assets/sfx/SOURCE.txt`.
 | `assets/sprites/secondary/wizard_staff.png` | Wizard staff's shop icon and HUD indicator ([Secondaries.gd](src/items/Secondaries.gd)): a purple-tipped staff, drawn by script | ![wizard staff](docs/pending_assets/secondary_wizard_staff.png) |
 | `assets/sprites/secondary/rock_catapult.png` | Catapult's shop icon, HUD indicator and rock sprite ([Rock.tscn](src/projectiles/Rock.tscn)): a tiny wooden catapult, drawn by script | ![rock catapult](docs/pending_assets/secondary_rock_catapult.png) |
 | `assets/sprites/secondary/axe_arm.png` | Axe arm's shop icon, HUD indicator and boomerang sprite ([Axe.tscn](src/projectiles/Axe.tscn)): a small double-headed axe, drawn by script | ![axe arm](docs/pending_assets/secondary_axe_arm.png) |
+| `assets/sprites/secondary/magic_blast.png` | Wizard staff's purple projectile ([MagicBlast.tscn](src/projectiles/MagicBlast.tscn)): a violet orb with a bright centre, drawn by script | ![magic blast](docs/pending_assets/magic_blast.png) |
 
 ## Sound effects
 

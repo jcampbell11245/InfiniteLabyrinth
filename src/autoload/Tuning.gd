@@ -39,8 +39,9 @@ var stagger_vulnerable_time := 3.0 # Seconds the vulnerability lasts
 var deflect_damage_multiplier := 1.5
 var deflect_speed_multiplier := 1.15
 var deflect_max_speed := 450.0 # Pixels/sec
-# Alternative secondaries (see Secondaries). The staff and axe cost no arrows; the bow still
-# does. The catapult waits arm_time after the press, then its rock explodes on contact.
+# Alternative secondaries (see Secondaries). All four share the arrow supply and spend one
+# per shot; the bow alone needs a charge. The catapult waits arm_time after the press, then
+# its rock explodes on contact.
 var staff_damage := 0.75 # Damage per blast; three make up a shotgun
 var staff_projectile_count := 3 # Blasts per shot
 var staff_spread_degrees := 16.0 # Degrees between neighbouring blasts

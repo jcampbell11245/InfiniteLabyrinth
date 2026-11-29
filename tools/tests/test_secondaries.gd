@@ -8,6 +8,8 @@ extends "res://tools/tests/test_case.gd"
 const MAGIC_BLAST := "res://src/projectiles/MagicBlast.tscn"
 const ROCK := "res://src/projectiles/Rock.tscn"
 const AXE := "res://src/projectiles/Axe.tscn"
+const ARROW := "res://src/projectiles/Arrow.tscn"
+const FIREBALL := "res://src/projectiles/Fireball.tscn"
 
 func test_bow_is_owned_and_the_other_three_cost_50() -> void:
 	var save := autoload("SaveData")
@@ -69,18 +71,20 @@ func test_the_equipped_secondary_carries_to_the_next_floor() -> void:
 func test_hud_icon_follows_the_equipped_secondary() -> void:
 	await boot_floor()
 	var game := autoload("Game")
-	var icon := game.camera.get_node("HudLayer/Hud/SecondaryIcon") as Sprite2D
+	expect(!game.camera.has_node("HudLayer/Hud/SecondaryIcon"),
+		"there is only the one icon beside the arrow count")
+	var icon := game.camera.get_node("HudLayer/Hud/Arrows/Icon") as Sprite2D
 	game.secondary = Secondaries.Kind.BOW
 	game.secondary_equipped.emit(Secondaries.Kind.BOW)
 	expect_equal(icon.texture, Secondaries.ICONS[Secondaries.Kind.BOW], "the bow's arrow icon is shown")
 	game.secondary_equipped.emit(Secondaries.Kind.STAFF)
 	expect_equal(icon.texture, Secondaries.ICONS[Secondaries.Kind.STAFF], "equipping the staff changes it")
 
-func test_staff_fires_three_blasts_without_spending_arrows() -> void:
+func test_staff_fires_three_blasts_and_spends_one_arrow() -> void:
 	await _empty_room()
 	var game := autoload("Game")
 	game.secondary = Secondaries.Kind.STAFF
-	game.arrows = 0
+	game.arrows = 5
 	player().direction = Direction.RIGHT
 	await _physics(2)
 	Input.action_press("ranged_attack")
@@ -88,7 +92,7 @@ func test_staff_fires_three_blasts_without_spending_arrows() -> void:
 	Input.action_release("ranged_attack")
 	var shots := _shots(MAGIC_BLAST)
 	expect_equal(shots.size(), 3, "a staff shot is a fan of three blasts")
-	expect_equal(game.arrows, 0, "no arrows are spent")
+	expect_equal(game.arrows, 4, "one arrow pays for the whole fan")
 	if shots.size() == 3:
 		var first: Projectile = shots[0]
 		var middle: Projectile = shots[1]
@@ -101,7 +105,7 @@ func test_catapult_waits_before_lobbing_a_rock() -> void:
 	await _empty_room()
 	var game := autoload("Game")
 	game.secondary = Secondaries.Kind.CATAPULT
-	game.arrows = 0
+	game.arrows = 5
 	autoload("Tuning").catapult_arm_time = 0.1
 	Input.action_press("ranged_attack")
 	await _physics(1)
@@ -109,7 +113,7 @@ func test_catapult_waits_before_lobbing_a_rock() -> void:
 	await _physics(12)
 	Input.action_release("ranged_attack")
 	expect_equal(_shots(ROCK).size(), 1, "then one rock flies out")
-	expect_equal(game.arrows, 0, "catapult shots don't spend arrows")
+	expect_equal(game.arrows, 4, "the rock costs one shared arrow")
 
 func test_rock_blast_hits_every_enemy_near_the_impact() -> void:
 	var room := await _room_with_enemies([Vector2i(5, 6), Vector2i(7, 6)])
@@ -133,12 +137,10 @@ func test_rock_blast_hits_every_enemy_near_the_impact() -> void:
 
 func test_axe_goes_through_enemies_and_a_parry_sends_it_back_harder() -> void:
 	var room := await _room_with_enemies([Vector2i(4, 6), Vector2i(7, 6)])
-	var game := autoload("Game")
 	var tuning := autoload("Tuning")
 	tuning.axe_damage = 2.0
 	tuning.axe_range = 200.0
 	tuning.axe_outbound_time = 2.0
-	game.arrows = 0
 	player().global_position = room.to_global(RoomDesign.cell_centre(Vector2i(1, 6))) - Player.FEET
 	player().direction = Direction.RIGHT
 	var enemies := _enemies(room)
@@ -169,7 +171,6 @@ func test_axe_goes_through_enemies_and_a_parry_sends_it_back_harder() -> void:
 	for enemy in enemies:
 		expect(!axe.has_meta("hit_%d" % enemy.get_instance_id()),
 			"the second flight can hit enemies the first one passed through")
-	expect_equal(game.arrows, 0, "the axe spends no arrows")
 
 func test_returning_axe_is_caught_by_the_player() -> void:
 	var room := await _empty_room()
@@ -209,6 +210,48 @@ func test_casters_do_not_bat_the_axe_back() -> void:
 	var returner := FireballReturner.new(enemies[0], 50.0, 50.0, Color.WHITE)
 	expect(!returner.try_return(), "a caster does not swing at the thrown axe")
 	expect(!axe.hostile_to_player && axe.deflections == 0, "so it stays the player's")
+
+func test_all_four_secondaries_spend_one_shared_arrow() -> void:
+	await _empty_room()
+	var game := autoload("Game")
+	var hero := player()
+	autoload("Tuning").catapult_arm_time = 0.01
+	for kind: int in [Secondaries.Kind.BOW, Secondaries.Kind.STAFF,
+			Secondaries.Kind.CATAPULT, Secondaries.Kind.AXE]:
+		game.secondary = kind
+		game.arrows = 5
+		hero.shoot_cooldown.stop()
+		Input.action_press("ranged_attack")
+		await _physics(3)
+		Input.action_release("ranged_attack")
+		if kind == Secondaries.Kind.BOW:
+			await _physics(2) # The bow spends when the drawn string is let go
+		expect_equal(game.arrows, 4, "%s takes one arrow from the shared count" % Secondaries.NAMES[kind])
+		hero.shoot_cooldown.stop()
+		await _physics(1)
+	Input.action_release("ranged_attack")
+
+# Door blocks are invisible StaticBody2Ds that keep enemies under the arch. Player shots
+# used to die against them in hallways; enemy shots should still be stopped.
+func test_player_shots_pass_door_blockers() -> void:
+	var room := await _empty_room()
+	var blocker := StaticBody2D.new()
+	blocker.name = "DoorBlockerTEST"
+	blocker.collision_layer = 1 << (Constants.Layer.TOP_TILES - 1)
+	blocker.collision_mask = 0
+	room.add_child(blocker)
+	for path: String in [ARROW, MAGIC_BLAST, ROCK, AXE]:
+		var shot: Projectile = (load(path) as PackedScene).instantiate()
+		room.add_child(shot)
+		shot._on_hitbox_hit(blocker)
+		await _physics(1)
+		expect(!shot.is_queued_for_deletion(),
+			"%s flies on through the doorway" % shot.get_name())
+	var fireball: Projectile = (load(FIREBALL) as PackedScene).instantiate()
+	room.add_child(fireball)
+	fireball._on_hitbox_hit(blocker)
+	await _physics(1) # Deflectable shots settle their contacts at the end of the frame
+	expect(fireball._hit, "an enemy shot still breaks on the block")
 
 func _empty_room() -> Room:
 	Overworld.test_design = RoomDesign.new()

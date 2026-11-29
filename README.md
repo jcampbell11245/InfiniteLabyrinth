@@ -26,9 +26,10 @@ The merchant's **Secondaries** tab is also the weapon menu. The bow is owned fro
 the **wizard staff** (a spread of three purple blasts), **catapult** (slow to arm, wide
 explosion) and **axe arm** (a boomerang through several enemies) cost 50 coins each and stay
 owned. Choosing one you already own is free, so you can switch back to the bow at any shop.
-The ranged button uses the equipped weapon, and a small icon beside the arrow count shows
-which one it is. Swing the sword at your own thrown axe to parry it: it flashes, clangs and
-flies out again with double damage.
+All four use the same arrow supply: every shot spends one arrow, whichever weapon is
+equipped. The icon beside the counter changes to show the equipped weapon. Swing the sword
+at your own thrown axe to parry it: it flashes, clangs and flies out again with double
+damage.
 
 Combat is built on reading enemy attacks: a glint on an enemy's weapon means it's about to
 strike. Swing as it glints to **parry** and stun it; swing too early and you're the one

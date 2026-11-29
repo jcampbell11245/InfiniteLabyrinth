@@ -34,7 +34,7 @@ const HURTBOX_SIDE_OFFSET := 1.5 # Facing right the sprite sits this far left of
 
 const Arrow := preload("res://src/projectiles/Arrow.tscn")
 # The other three secondaries (Secondaries). The same ranged button fires whichever one is
-# equipped; only the bow spends arrows and needs a charge.
+# equipped. They all spend from the shared arrow supply; only the bow needs a charge.
 const MagicBlast := preload("res://src/projectiles/MagicBlast.tscn")
 const Rock := preload("res://src/projectiles/Rock.tscn")
 const Axe := preload("res://src/projectiles/Axe.tscn")
@@ -372,13 +372,13 @@ func _handle_input(input: FrameInput) -> void:
 	if input.use_item:
 		Game.use_item()
 	# A jammed bow won't draw; it clicks instead, and no arrow is spent. The other
-	# secondaries have no strings to jam and don't use arrows.
+	# secondaries have no strings to jam.
 	if input.ranged && _secondary_kind() == Secondaries.Kind.BOW && curses.has(Curses.Effect.JAM):
 		input.ranged = false
 		curses.jam_feedback()
-	# Out of arrows, the shot never happens; the HUD counter shakes instead.
-	if input.ranged && _secondary_kind() == Secondaries.Kind.BOW \
-			&& Game.arrows <= 0 && !Tuning.infinite_arrows:
+	# All four secondaries draw from one arrow supply, so an empty counter stops each of
+	# them; the HUD shakes instead of firing.
+	if input.ranged && Game.arrows <= 0 && !Tuning.infinite_arrows:
 		input.ranged = false
 		if _action() != Action.DAMAGE && shoot_cooldown.time_left == 0:
 			Game.arrows_empty.emit()
@@ -530,6 +530,7 @@ func _fire_staff() -> void:
 		shot.speed = Tuning.staff_speed
 		var offset := deg_to_rad((float(i) - (float(count) - 1.0) / 2.0) * Tuning.staff_spread_degrees)
 		shot.set_heading(aim.rotated(offset))
+	_spend_arrow()
 	shoot_cooldown.start(Tuning.staff_cooldown / _ground_factor)
 	Juice.one_shot(MAGIC_SOUND, 0.08, 1.2)
 	Juice.burst(get_parent(), position + aim * 7.0, STAFF_FLASH, 8, 55.0, aim, 1.5, 0.25)
@@ -546,6 +547,7 @@ func _fire_catapult() -> void:
 	rock.damage = Tuning.catapult_damage * curses.damage_dealt_multiplier()
 	rock.speed = Tuning.catapult_speed
 	rock.blast_radius = Tuning.catapult_radius
+	_spend_arrow()
 	shoot_cooldown.start(Tuning.catapult_cooldown / _ground_factor)
 	Juice.one_shot(CATAPULT_SOUND, 0.05, 0.7)
 	Juice.burst(get_parent(), position + aim * 7.0, CATAPULT_FLASH, 6, 40.0, aim, 1.0, 0.15)
@@ -560,10 +562,17 @@ func _fire_axe() -> void:
 	axe.damage = Tuning.axe_damage * curses.damage_dealt_multiplier()
 	axe.speed = Tuning.axe_speed
 	axe.launch(direction)
+	_spend_arrow()
 	shoot_cooldown.start(Tuning.axe_cooldown / _ground_factor)
 	Juice.play($Shoot, 0.1, 0.7)
 	Juice.burst(get_parent(), position + aim * 7.0, AXE_FLASH, 6, 50.0, aim, 1.5, 0.2)
 	knockback = -aim * Tuning.shoot_recoil * 0.4
+
+# Every secondary takes one arrow from the shared supply when it actually fires, so the
+# counter falls at the same rate whichever weapon the ranged button uses.
+func _spend_arrow() -> void:
+	if !Tuning.infinite_arrows:
+		Game.add_arrows(-1)
 
 # Switching weapons in the shop lowers a drawn bow or a winding catapult at once.
 func _on_secondary_equipped(_kind: int) -> void:
@@ -593,8 +602,7 @@ func _fire_arrow(charged: bool) -> void:
 	arrow.speed = Tuning.arrow_speed
 	if charged:
 		arrow.modulate = CHARGED_ARROW_TINT
-	if !Tuning.infinite_arrows:
-		Game.add_arrows(-1)
+	_spend_arrow()
 	shoot_cooldown.start(Tuning.shoot_cooldown / _ground_factor)
 	Juice.play($Shoot, 0.08, 0.85 if charged else 1.0)
 	var aim := Direction.to_vector(direction)

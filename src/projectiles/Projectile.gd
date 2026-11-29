@@ -146,8 +146,16 @@ func _is_deflecting_sword(node: Node2D) -> bool:
 	var player := node.get_parent().get_parent() as Player
 	return player != null && player.is_slashing()
 
+# Door blocks stop enemies and their shots walking under the arch. Player shots pass on
+# through; without this they die against an invisible block in every doorway.
+func _passes_door_blocker(node: Node2D) -> bool:
+	return node.get_name().begins_with("DoorBlocker") \
+		&& (collision_layer & (1 << (Constants.Layer.ARROW - 1))) != 0
+
 func _on_hitbox_hit(area_or_body: Node2D) -> void:
 	if _hit:
+		return
+	if _passes_door_blocker(area_or_body):
 		return
 	# A flying enemy's body is its shadow on the ground, below the sprite: only its hurtbox,
 	# up where it's drawn, can be hit. Otherwise a shot from below breaks on the shadow first.
