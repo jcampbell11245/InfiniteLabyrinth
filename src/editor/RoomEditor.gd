@@ -4,8 +4,8 @@ extends Node2D
 # pick a tool on the left (Eraser and Select on top, then tiles, traps and enemies in their
 # own tabs, as scrolling grids of icons), left-click or drag on the floor to paint it,
 # right-click to erase. Play builds the room on its own to test it (F1 there comes back here); Export
-# writes it to a text file (and the clipboard) that can be turned into a room scene, and
-# Open folder shows where the files went. Import (or dropping a file on the window) opens an
+# asks for the room's name and writes it to a text file of that name (and the clipboard)
+# that can be turned into a room scene, and Open folder shows where the files went. Import (or dropping a file on the window) opens an
 # exported file again, replacing the design as one undo step. Ctrl+Z undoes; Ctrl+Y or Ctrl+Shift+Z redo.
 #
 # A goblin or knight that's just been placed, or clicked with the Select tool, shows its
@@ -44,6 +44,11 @@ const EXPORT_DIR_FALLBACK := "user://room_designs"
 # Godot's own file dialog, where there's no system one: share of the screen, and text scale.
 const IMPORT_DIALOG_RATIO := 0.6
 const IMPORT_DIALOG_SCALE := 2.0
+# Export's name prompt: text scale, width of the name box (in its own scaled pixels), and
+# the tint of the line saying which file it will write.
+const EXPORT_DIALOG_SCALE := 2.0
+const EXPORT_NAME_WIDTH := 320.0
+const EXPORT_FILE_COLOR := Color(1, 1, 1, 0.6)
 
 const ZOOM := 2.5
 const PANEL_WIDTH := 500.0 # Screen pixels; the room is centred in the space right of it
@@ -210,6 +215,10 @@ var _status: Label
 var _open_folder: Button
 var _export_dir := "" # Absolute folder the last export went to
 var _import_dialog: FileDialog # Made the first time Import is pressed
+var _export_dialog: ConfirmationDialog # Asks for the room's name; made the first time Export is pressed
+var _export_name: LineEdit
+var _export_file_label: Label
+var _room_name := "" # Offered in the name prompt: the last name exported, or the file imported
 
 func _ready() -> void:
 	Overworld.test_design = null
@@ -261,6 +270,8 @@ func _exit_tree() -> void:
 # --- Input ---
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _export_dialog != null && _export_dialog.visible:
+		return # Typing a name, not painting or using shortcuts
 	if event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
 		if button.pressed:
@@ -701,11 +712,68 @@ func _play() -> void:
 	Overworld.test_design = design
 	get_tree().change_scene_to_file(PLAY_SCENE)
 
-func _export() -> void:
+# Export asks for the room's name first; the file is named after it (see export_file_name).
+func _open_export_dialog() -> void:
+	if _export_dialog == null:
+		_build_export_dialog()
+	_export_name.text = _room_name
+	_on_export_name_changed(_room_name)
+	_export_dialog.popup_centered()
+	_export_name.grab_focus()
+	_export_name.select_all()
+
+func _build_export_dialog() -> void:
+	_export_dialog = ConfirmationDialog.new()
+	_export_dialog.title = "Export room"
+	_export_dialog.ok_button_text = "Export"
+	_export_dialog.content_scale_factor = EXPORT_DIALOG_SCALE
+	var column := VBoxContainer.new()
+	var prompt := Label.new()
+	prompt.text = "Room name (the file's name):"
+	column.add_child(prompt)
+	_export_name = LineEdit.new()
+	_export_name.placeholder_text = "Leave empty for a dated name"
+	_export_name.custom_minimum_size.x = EXPORT_NAME_WIDTH
+	_export_name.text_changed.connect(_on_export_name_changed)
+	_export_dialog.register_text_enter(_export_name) # Enter exports, as the button does
+	column.add_child(_export_name)
+	_export_file_label = Label.new()
+	_export_file_label.modulate = EXPORT_FILE_COLOR
+	column.add_child(_export_file_label)
+	_export_dialog.add_child(column)
+	_export_dialog.confirmed.connect(func() -> void: _export(_export_name.text))
+	add_child(_export_dialog)
+
+# Shows the file the name will be saved as, and warns before one already there is replaced.
+func _on_export_name_changed(room_name: String) -> void:
+	var file_name := export_file_name(room_name, _export_stamp())
+	var replacing := _export_dirs().size() > 0 \
+		&& FileAccess.file_exists(_export_dirs()[0].path_join(file_name))
+	_export_file_label.text = ("Replaces %s" if replacing else "Saves as %s") % file_name
+	_export_dialog.ok_button_text = "Replace" if replacing else "Export"
+
+# The file name for a room called `room_name`: the name with characters a file name can't
+# hold made safe, plus .txt. An empty name falls back to room_<stamp>.txt, as exports were
+# named before they had names.
+static func export_file_name(room_name: String, stamp: String) -> String:
+	var base := room_name.strip_edges()
+	if base.to_lower().ends_with(".txt"):
+		base = base.left(-4)
+	# Windows won't keep a trailing dot or space on a file name.
+	base = base.validate_filename().rstrip(". ")
+	if base == "":
+		base = "room_%s" % stamp
+	return base + ".txt"
+
+static func _export_stamp() -> String:
+	return Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
+
+func _export(room_name: String) -> void:
 	var text := design.to_text()
 	DisplayServer.clipboard_set(text)
-	var stamp := Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
-	var file_name := "room_%s.txt" % stamp
+	var file_name := export_file_name(room_name, _export_stamp())
+	# Offered again next time, so re-exporting replaces the same file; a dated name isn't.
+	_room_name = file_name.get_basename() if room_name.strip_edges() != "" else ""
 	var error := OK
 	for dir in _export_dirs():
 		error = _write(dir.path_join(file_name), text)
@@ -788,6 +856,7 @@ func _import(path: String) -> void:
 	design.record(before)
 	_selected = NO_CELL
 	_redraw_design()
+	_room_name = path.get_file().get_basename()
 	_status.text = "Imported %s (Ctrl+Z to undo)" % path.get_file()
 
 # Clears what the Clear menu's item `what` names (a ClearWhat).
@@ -1063,7 +1132,7 @@ func _build_ui() -> void:
 	play_row.add_child(clear_menu)
 	var import := _add_button(file_row, "Import", _open_import_dialog)
 	import.tooltip_text = "Open an exported room file (or drop one on the window)"
-	var export := _add_button(file_row, "Export", _export)
+	var export := _add_button(file_row, "Export", _open_export_dialog)
 	_open_folder = _add_button(file_row, "Open folder", _open_export_folder)
 	_open_folder.disabled = true # Until something has been exported
 	for control: Control in [play, clear_menu, import, export, _open_folder]:

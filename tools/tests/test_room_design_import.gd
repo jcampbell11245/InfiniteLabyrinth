@@ -121,3 +121,13 @@ func test_the_exported_files_in_the_project_load() -> void:
 		if file_name.ends_with(".txt"):
 			var text := FileAccess.get_file_as_string(dir.path_join(file_name))
 			expect_equal(RoomDesign.new().read_text(text), "", "%s imports" % file_name)
+
+# Export asks for the room's name and names the file after it (RoomEditor.export_file_name).
+func test_exports_are_named_after_the_room() -> void:
+	var editor: GDScript = load("res://src/editor/RoomEditor.gd")
+	var stamp := "2026-11-29_14-00-00"
+	expect_equal(editor.export_file_name("Goblin ambush", stamp), "Goblin ambush.txt", "the name as typed")
+	expect_equal(editor.export_file_name("  pits.txt ", stamp), "pits.txt", "trimmed, without a doubled .txt")
+	expect_equal(editor.export_file_name("a/b:c?", stamp), "a_b_c_.txt", "characters a file can't hold made safe")
+	expect_equal(editor.export_file_name("ends with a dot.", stamp), "ends with a dot.txt", "no trailing dot")
+	expect_equal(editor.export_file_name("   ", stamp), "room_%s.txt" % stamp, "no name: dated, as before")

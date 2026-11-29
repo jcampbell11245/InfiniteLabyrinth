@@ -333,9 +333,11 @@ debug menu's Cave brightness): lower is darker, and about 120% is fully lit. The
 always draws the room fully lit; play the room to see it. In room scenes this is the
 room's `brightness` (1 = 100%). Ctrl+Z undoes and Ctrl+Y redoes, or use the Undo and Redo buttons. Clear opens a menu to
 wipe everything, just the enemies, or just the tiles (pitfalls, inner walls and stalagmites). Choose what clears the room: None (the default; the doors never lock), beating its enemies, or hitting its switches. **Play** (F5) builds the room on its own to try it out, with every door shut; F1 (or
-dying) goes back to the editor with the design intact. **Export** writes the design as a
-plain-text grid to a `room_designs` folder and copies it to the clipboard, ready to be turned
-into a scene in `src/world/rooms/`. Run from source, the folder is in the project; in an
+dying) goes back to the editor with the design intact. **Export** asks for the room's name
+and writes the design as a plain-text grid to `<name>.txt` in a `room_designs` folder (left
+empty, the name is the date and time), and copies it to the clipboard, ready to be turned
+into a scene in `src/world/rooms/`. The prompt offers the last name exported or imported, and
+says when the name would replace a file already there. Run from source, the folder is in the project; in an
 exported build it sits beside the game's executable (or in the user data folder if that one
 can't be written to). **Open folder** opens it. **Import** opens an exported file again
 (or drop one onto the window) so a room can be changed after it's been exported; it
