@@ -807,10 +807,6 @@ size = Vector2(26, 40)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_sngkf"]
 size = Vector2(34, 38)
 
-[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_r28y8"]
-radius = 21.0
-height = 42.0
-
 [node name="Bucentaur" type="CharacterBody2D" unique_id=244886492]
 collision_layer = 2
 collision_mask = 291
@@ -907,17 +903,6 @@ collision_mask = 13
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox" unique_id=657752283]
 position = Vector2(0, 4)
 shape = SubResource("RectangleShape2D_sngkf")
-
-[node name="DetectionZonePivot" type="Marker2D" parent="." unique_id=424312729]
-
-[node name="DetectionZone" type="Area2D" parent="DetectionZonePivot" unique_id=626873791]
-collision_layer = 0
-collision_mask = 5
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="DetectionZonePivot/DetectionZone" unique_id=1583156928]
-position = Vector2(24, 1)
-rotation = 1.5707964
-shape = SubResource("CapsuleShape2D_r28y8")
 
 [node name="InvincibilityCooldown" type="Timer" parent="." unique_id=1184099846]
 one_shot = true

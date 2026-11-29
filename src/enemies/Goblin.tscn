@@ -591,10 +591,6 @@ size = Vector2(22, 36)
 [sub_resource type="RectangleShape2D" id="76"]
 size = Vector2(24, 36)
 
-[sub_resource type="CapsuleShape2D" id="77"]
-radius = 49.5339
-height = 151.276
-
 [node name="Goblin" type="CharacterBody2D" unique_id=1858924414]
 scale = Vector2(0.75, 0.75)
 collision_layer = 2
@@ -654,17 +650,6 @@ one_shot = true
 [node name="Attack" type="AudioStreamPlayer" parent="." unique_id=1406853551]
 stream = ExtResource("15")
 bus = &"SFX"
-
-[node name="DetectionZonePivot" type="Marker2D" parent="." unique_id=1059724198]
-
-[node name="DetectionZone" type="Area2D" parent="DetectionZonePivot" unique_id=578459532]
-collision_layer = 128
-collision_mask = 5
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="DetectionZonePivot/DetectionZone" unique_id=1944581577]
-position = Vector2(52.086, 1)
-rotation = 1.5708
-shape = SubResource("77")
 
 [connection signal="frame_changed" from="AnimatedSprite2D" to="." method="_on_animated_sprite_2d_frame_changed"]
 [connection signal="area_shape_entered" from="Hurtbox" to="." method="_on_hurtbox_area_shape_entered"]

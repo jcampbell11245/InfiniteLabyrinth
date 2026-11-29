@@ -1,7 +1,7 @@
 class_name MeleeEnemy
 extends Enemy
 
-# Goblin and Knight. Once the player enters its detection zone, or hits it from anywhere
+# Goblin and Knight. Once the player comes within its detection_radius, or hits it from anywhere
 # (an arrow from across the room), it fights until the player leaves the room. A knight
 # (only_hit_during_attack) blocks any hit that lands outside its slash and is stunned for
 # Tuning.knight_block_stun afterwards. Knights sit out guarding and chip damage, which are
@@ -148,7 +148,7 @@ const RUSH_FLASH := Color(1, 0.45, 0.3) # Joining a group rush
 const GUARD_SPARK := Color(1, 0.9, 0.5)
 
 # Hit by the player, or saw them, while they're in this room: it fights even outside its
-# detection zone, until the player leaves the room.
+# detection_radius, until the player leaves the room.
 var noticed := false
 
 var _moving := false # Walked this physics frame; picks walk over idle
@@ -180,7 +180,6 @@ var _roam_wait := 0.0 # Seconds left standing still before walking on
 var _roam_stuck := 0.0 # Seconds without getting closer to _roam_target
 
 @onready var hitbox: CollisionShape2D = $HitboxPivot/Hitbox/CollisionShape2D
-@onready var detection_zone: Area2D = $DetectionZonePivot/DetectionZone
 
 func _ready() -> void:
 	super()
@@ -228,7 +227,7 @@ func _physics_process(delta: float) -> void:
 
 	var engaged := is_detected()
 	if engaged:
-		noticed = true # Keeps fighting while circling outside the detection zone
+		noticed = true # Keeps fighting while circling outside detection_radius
 	if noticed && !_was_noticed:
 		_alert_pack()
 	_was_noticed = noticed
@@ -276,7 +275,6 @@ func _update_facing() -> void:
 
 func _point_pivots() -> void:
 	$HitboxPivot.rotation_degrees = Direction.to_rotation_degrees(direction)
-	$DetectionZonePivot.rotation_degrees = Direction.to_rotation_degrees(direction)
 	_fit_slash_to_facing()
 
 func animate() -> void:
@@ -295,15 +293,15 @@ func attack() -> void:
 	if animator.visible:
 		attack_cooldown.start(attack_cooldown_length / ground_factor()) # Quicker on a speed tile
 
-# True when the player is in this room, not down a pitfall, and either inside the detection
-# zone or has been noticed. The room check stops enemies next door chasing or slashing
-# through the shared wall.
+# True when the player is in this room, not down a pitfall, and either within
+# detection_radius or has been noticed. The room check stops enemies next door chasing or
+# slashing through the shared wall. detection_radius is the only range check, so the circle
+# drawn in the room creator is exactly how far the enemy sees.
 func is_detected() -> bool:
-	return room.player_active && is_player_in_room() \
-		&& (noticed || _sees_player_nearby() || detection_zone.get_overlapping_bodies().has(player))
+	return room.player_active && is_player_in_room() && (noticed || _sees_player_nearby())
 
-# Within detection_radius, in front or to the side. Only the detection zone covers
-# behind, so the player can still sneak up for a hit.
+# Within detection_radius, in front or to the side. Nothing covers behind, so the player
+# can still sneak up for a hit.
 func _sees_player_nearby() -> bool:
 	var offset := _to_player()
 	return offset.length() <= detection_radius && Direction.to_vector(direction).dot(offset) >= 0

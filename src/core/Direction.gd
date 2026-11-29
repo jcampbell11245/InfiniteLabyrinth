@@ -17,7 +17,7 @@ static func to_vector(direction: String) -> Vector2:
 		DOWN: return Vector2.DOWN
 	return Vector2.ZERO
 
-# Rotation for a pivot whose child points right by default (hitboxes, detection zones).
+# Rotation for a pivot whose child points right by default (hitboxes).
 static func to_rotation_degrees(direction: String) -> float:
 	match direction:
 		LEFT: return 180.0

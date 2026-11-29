@@ -1256,10 +1256,6 @@ size = Vector2(34, 56)
 [sub_resource type="RectangleShape2D" id="hurt"]
 size = Vector2(28, 54)
 
-[sub_resource type="CapsuleShape2D" id="detect"]
-radius = 27.4044
-height = 54.8088
-
 [node name="Knight" type="CharacterBody2D" unique_id=1680489507]
 scale = Vector2(0.75, 0.75)
 collision_layer = 2
@@ -1321,16 +1317,6 @@ collision_mask = 13
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox" unique_id=560590247]
 shape = SubResource("hurt")
-
-[node name="DetectionZonePivot" type="Marker2D" parent="." unique_id=2123908693]
-
-[node name="DetectionZone" type="Area2D" parent="DetectionZonePivot" unique_id=1540395594]
-collision_mask = 5
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="DetectionZonePivot/DetectionZone" unique_id=1320497336]
-position = Vector2(32.2951, 0.890896)
-rotation = 1.5708
-shape = SubResource("detect")
 
 [node name="InvincibilityCooldown" type="Timer" parent="." unique_id=779705061]
 one_shot = true

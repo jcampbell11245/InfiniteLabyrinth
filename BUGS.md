@@ -4,6 +4,11 @@
 
 ## Fixed
 
+- A goblin, knight or centaur given a small detection radius in the room creator still saw
+  the player from much further away: each also had a fixed detection area in its scene, and
+  either one was enough. The goblin's reached about 128 px ahead, and orcs scale it to about
+  190 px. Those areas are gone, so the radius drawn in the room creator is now the only
+  thing that decides how far they see (still never behind them).
 - A staff shot did less damage to one enemy than an arrow: the first blast started the enemy's
   flicker, so the other two were swallowed. Blasts from one volley now share an id and add
   their damage without restarting the flicker, while still running each enemy's own
