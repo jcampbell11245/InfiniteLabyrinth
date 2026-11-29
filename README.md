@@ -23,8 +23,9 @@ it reaches 0:00. The clock stands still in the start and end rooms. The merchant
 clock) and **Looting** (more coins per kill).
 
 The merchant's **Secondaries** tab is also the weapon menu. The bow is owned from the start;
-the **wizard staff** (a spread of three purple blasts), **catapult** (slow to arm, wide
-explosion) and **axe arm** (a boomerang through several enemies) cost 50 coins each and stay
+the **wizard staff** (a spread of three purple blasts), **catapult** (slow to arm, a blast over
+the impact square and its neighbours) and **axe arm** (a boomerang through several enemies)
+cost 50 coins each and stay
 owned. Choosing one you already own is free, so you can switch back to the bow at any shop.
 All four use the same arrow supply: every shot spends one arrow, whichever weapon is
 equipped. The icon beside the counter changes to show the equipped weapon. Swing the sword

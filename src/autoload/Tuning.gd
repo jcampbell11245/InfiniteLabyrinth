@@ -41,14 +41,14 @@ var deflect_speed_multiplier := 1.15
 var deflect_max_speed := 450.0 # Pixels/sec
 # Alternative secondaries (see Secondaries). All four share the arrow supply and spend one
 # per shot; the bow alone needs a charge. The catapult waits arm_time after the press, then
-# its rock explodes on contact.
+# its rock bursts over the impact square and its neighbours.
 var staff_damage := 0.75 # Damage per blast; three make up a shotgun
 var staff_projectile_count := 3 # Blasts per shot
 var staff_spread_degrees := 16.0 # Degrees between neighbouring blasts
 var staff_speed := 260.0 # Pixels/sec
 var staff_cooldown := 0.7 # Seconds between staff shots
 var catapult_damage := 3.0 # Damage to every enemy in the blast
-var catapult_radius := 28.0 # Pixels from the rock's impact
+var catapult_blast_cells := 1 # Squares out from the rock's impact, corners included
 var catapult_speed := 110.0 # Pixels/sec; slow enough to see the arc-less lob coming
 var catapult_arm_time := 0.8 # Seconds from pressing to letting the rock go
 var catapult_cooldown := 2.0 # Seconds before another rock can be armed
@@ -358,7 +358,7 @@ const FIELDS := [
 	["Combat", "staff_speed", "Staff blast speed", 20, 1000, 10, "new (Player._fire_staff)"],
 	["Combat", "staff_cooldown", "Staff cooldown (s)", 0.05, 5, 0.05, "new (Player._fire_staff)"],
 	["Combat", "catapult_damage", "Catapult blast damage", 0, 20, 0.25, "new (RockProjectile)"],
-	["Combat", "catapult_radius", "Catapult blast radius (px)", 5, 150, 1, "new (RockProjectile)"],
+	["Combat", "catapult_blast_cells", "Catapult blast radius (squares)", 0, 4, 1, "new (RockProjectile)"],
 	["Combat", "catapult_speed", "Rock speed", 10, 500, 5, "new (Player._fire_catapult)"],
 	["Combat", "catapult_arm_time", "Catapult arm time (s)", 0, 5, 0.05, "new (Player._update_secondary)"],
 	["Combat", "catapult_cooldown", "Catapult cooldown (s)", 0.1, 10, 0.1, "new (Player._fire_catapult)"],

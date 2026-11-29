@@ -19,7 +19,7 @@ const NAMES := {
 const DESCRIPTIONS := {
 	Kind.BOW: "Charged arrows",
 	Kind.STAFF: "Three purple blasts",
-	Kind.CATAPULT: "Slow arm, wide blast",
+	Kind.CATAPULT: "Slow arm, 3x3 blast",
 	Kind.AXE: "Boomerang, parry for more",
 }
 

@@ -269,6 +269,13 @@ func test_secondaries_tab_is_the_weapon_menu() -> void:
 		Secondaries.Kind.CATAPULT, Secondaries.Kind.AXE], "the tab lists every secondary, bow first")
 	shop.close()
 
+func test_shop_leaves_the_coin_count_to_the_hud() -> void:
+	await boot_floor()
+	var shop := _shop()
+	if shop == null:
+		return
+	expect(!shop.has_method("_draw_coins"), "no coin total is drawn over the shop's tabs")
+
 func test_shop_buys_a_secondary_then_switches_back_for_free() -> void:
 	await boot_floor()
 	var game := autoload("Game")

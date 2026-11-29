@@ -4,6 +4,22 @@
 
 ## Fixed
 
+- The catapult's blast did nothing in play. Player shots are parented to Overworld, but the
+  rock looked for enemies among its parent's children, so it never found any; it also used a
+  28 px radius, too small to reach the next square. It now finds enemies through their group
+  in the player's current room and hits the impact square and all eight neighbours.
+- The Secondaries tab overlapped the coin total drawn in the shop's top right. That total is
+  redundant with the HUD counter, so the shop no longer draws it; row prices and the HUD
+  counter stay.
+- Only the bow spent arrows: the staff, catapult and axe cost none. All four now take one
+  arrow from the same supply when they fire, with a three-blast staff fan costing one arrow.
+- Two secondary icons showed in the HUD, one of them stuck on the bow. The extra node is
+  gone; the single icon beside the arrow counter now follows the equipped weapon.
+- Wizard staff blasts were red because they were recoloured fireball frames. They now use a
+  purple orb sprite.
+- Player projectiles broke on the invisible door blockers that keep enemies under the arch,
+  so shots stopped in hallways. Player shots now pass those blocks; enemy shots still break
+  on them.
 - Knights could turn round and hit the player who rolled through their red attack. A hit
   from behind only dazed the knight before its strike or once it froze in end lag. Hit in
   the follow-through between the two, it took an ordinary hit, and its counter-attack turned

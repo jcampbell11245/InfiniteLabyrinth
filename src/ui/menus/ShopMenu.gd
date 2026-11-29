@@ -381,7 +381,6 @@ func _draw() -> void:
 	var o := _origin()
 	HudFrame.backing(self, Rect2(o, SIZE), UNIT, PANEL_FILL)
 	_draw_tabs(o)
-	_draw_coins(o)
 	HudFrame.fill(self, Rect2(o + Vector2(MARGIN, LIST_TOP - 4), Vector2(SIZE.x - MARGIN * 2, 1)),
 		ItemBar.Minimap.UNLIT, UNIT)
 	var items := stock()
@@ -413,15 +412,6 @@ func _draw_tabs(o: Vector2) -> void:
 			TEXT_COLOR if selected else DIM_TEXT, HORIZONTAL_ALIGNMENT_CENTER, tab.size.x)
 	if !is_replacing():
 		InputGlyphs.draw(self, InputGlyphs.Glyph.NEXT, Vector2(x, glyph_top), UNIT)
-
-# The player's coins, top right, so the prices have something to compare against.
-func _draw_coins(o: Vector2) -> void:
-	var right := o.x + SIZE.x - MARGIN
-	var top := o.y + TAB_TOP + 2
-	var text := str(Game.coins)
-	var width := _text_width(text, NAME_SIZE)
-	_text(text, Vector2(right - width, top), NAME_SIZE, TEXT_COLOR)
-	_coin(Vector2(right - width - COIN_FRAME.size.x - 2, top - 1))
 
 func _draw_row(o: Vector2, index: int, entry: int) -> void:
 	var row := Rect2(o + Vector2(MARGIN, LIST_TOP + (index - _scroll) * (ROW_HEIGHT + ROW_GAP)),

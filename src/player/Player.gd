@@ -546,7 +546,7 @@ func _fire_catapult() -> void:
 	rock.direction = direction
 	rock.damage = Tuning.catapult_damage * curses.damage_dealt_multiplier()
 	rock.speed = Tuning.catapult_speed
-	rock.blast_radius = Tuning.catapult_radius
+	rock.blast_cells = Tuning.catapult_blast_cells
 	_spend_arrow()
 	shoot_cooldown.start(Tuning.catapult_cooldown / _ground_factor)
 	Juice.one_shot(CATAPULT_SOUND, 0.05, 0.7)

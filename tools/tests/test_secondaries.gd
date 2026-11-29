@@ -115,25 +115,33 @@ func test_catapult_waits_before_lobbing_a_rock() -> void:
 	expect_equal(_shots(ROCK).size(), 1, "then one rock flies out")
 	expect_equal(game.arrows, 4, "the rock costs one shared arrow")
 
-func test_rock_blast_hits_every_enemy_near_the_impact() -> void:
-	var room := await _room_with_enemies([Vector2i(5, 6), Vector2i(7, 6)])
+func test_rock_blast_hits_the_impact_square_and_its_neighbours() -> void:
+	var impact := Vector2i(5, 6)
+	var near: Array[Vector2i] = [Vector2i(5, 6), Vector2i(6, 6), Vector2i(4, 7), Vector2i(6, 7)]
+	var far := Vector2i(8, 6)
+	var cells: Array[Vector2i] = near.duplicate()
+	cells.append(far)
+	var room := await _room_with_enemies(cells)
 	var enemies := _enemies(room)
-	if enemies.size() != 2:
+	if enemies.size() != near.size() + 1:
 		return
 	for enemy in enemies:
 		enemy.health = 10.0
 		enemy.speed = 0.0
+	# Fired player shots live under Overworld, not the room: the blast must still find enemies.
 	var rock := (load(ROCK) as PackedScene).instantiate() as RockProjectile
-	room.add_child(rock)
-	rock.position = (enemies[0].position + enemies[1].position) / 2.0
+	autoload("Game").overworld.add_child(rock)
+	rock.global_position = room.to_global(RoomDesign.cell_centre(impact))
 	rock.damage = 3.0
-	rock.blast_radius = 40.0
+	rock.blast_cells = 1
 	rock.explode()
-	for enemy in enemies:
-		expect_near(enemy.health, 7.0, 0.01, "an enemy in the blast takes the rock's damage")
+	for i in near.size():
+		expect_near(enemies[i].health, 7.0, 0.01,
+			"the enemy on square %s is caught in the blast" % str(near[i]))
+	expect_near(enemies[-1].health, 10.0, 0.01, "an enemy two squares away is not")
 	rock.explode() # A second call from a wall and a timer in one frame must not double it
-	for enemy in enemies:
-		expect_near(enemy.health, 7.0, 0.01, "one rock only explodes once")
+	for i in near.size():
+		expect_near(enemies[i].health, 7.0, 0.01, "one rock only explodes once")
 
 func test_axe_goes_through_enemies_and_a_parry_sends_it_back_harder() -> void:
 	var room := await _room_with_enemies([Vector2i(4, 6), Vector2i(7, 6)])

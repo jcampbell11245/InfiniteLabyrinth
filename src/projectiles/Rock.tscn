@@ -17,7 +17,7 @@ script = ExtResource("1")
 speed = 110.0
 free_in_end_room = true
 impact_color = Color(0.6, 0.5, 0.38, 1)
-blast_radius = 28.0
+blast_cells = 1
 
 [node name="SpritePivot" type="Marker2D" parent="."]
 
