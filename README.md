@@ -337,7 +337,7 @@ player from spikes and shocks.
 | Tile | What it does |
 |---|---|
 | Exposed wires | Rest, spark as a warning, then go live (with an enemy-style twinkle) and shock whoever is on them. Swing the sword into them while live to break them for good. |
-| Pressure plate | Clicks down when stepped on (and pops back up as soon as it's left), then goes live like wires and re-arms. Breaks the same way. |
+| Pressure plate | Clicks down when stepped on (and pops back up as soon as it's left), then goes live like wires and re-arms. It twinkles a parry window before it goes live, as an enemy does before it strikes: swing in that window (the sword reaches the plate you're standing on) to break it before it shocks you. A live plate can be broken like wires too. |
 | Spikes | Lie flat until stepped on, then show their tips for half a second and stab up. Up, they hurt on stepping on and again every second while stood on, and stay up until a second after everyone's off. Rolling right over them in one roll doesn't set them off; a roll that ends on them does. |
 | Cracked floor | Cracks when stood on, gives way into a pit, then mends. Enemies on it fall. |
 | Slick floor | Keeps momentum: speeding up, slowing down and turning all slide. Enemies slide further than the player and keep drifting after they stop. |

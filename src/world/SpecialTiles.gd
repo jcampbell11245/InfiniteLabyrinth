@@ -16,8 +16,11 @@ extends TileMap
 #             The sparking and live frames are animated (ANIMATIONS), as are a live
 #             plate and the slow and fast tiles.
 #   Plate     is stepped on, clicks down, then goes live like wires, then re-arms.
-#             Swinging the sword into live wires or a live plate breaks it for good. Both
-#             twinkle as they go live, as an enemy does when its parry window opens.
+#             Swinging the sword into live wires or a live plate breaks it for good. Wires
+#             twinkle as they go live. A plate twinkles Tuning.parry_window before it goes
+#             live, as an enemy does before it strikes, and a swing in that window breaks
+#             it before it can shock anyone: that's how the player counters a plate they
+#             have stepped on (the swing reaches their own cell, SWORD_REACH).
 #   Spikes    lie flat until stepped on, then show their tips (the warning) for
 #             Tuning.spike_warning_time and stab up. Up, they hurt whoever is on them, on
 #             stepping on and again every Tuning.spike_interval, and stay up while anyone
@@ -90,7 +93,8 @@ const TELEPORT_PAIRS := 4
 enum Phase { RESTING, WARNING, LIVE, BROKEN }
 
 # Sword clashes: points ahead of the player's feet, in pixels, whose cells the swing reaches.
-const SWORD_REACH: Array[float] = [6.0, 18.0]
+# 0 is the cell under their feet, so they can counter the plate they're standing on.
+const SWORD_REACH: Array[float] = [0.0, 6.0, 18.0]
 const HOLE_INSET := 3.0 # Pixels the hole's fall area stops short of each side of its cell
 const SHOCK_COLOR := Color(0.62, 0.91, 1.0)
 const SPARK_COLOR := Color(1.0, 0.95, 0.6)
@@ -483,6 +487,12 @@ func _update_plate(cell: Vector2i, tile: Dictionary, delta: float) -> void:
 			tile.erase("rearm_at")
 		return
 	tile.left -= delta
+	# Like an enemy's strike, it twinkles a parry window before it goes live, a moment after
+	# it clicks (Tuning.plate_twinkle_delay); from then a swing counters it (_counterable).
+	if tile.phase == Phase.WARNING && !tile.get("twinkled", false) \
+			&& tile.left <= Tuning.parry_window:
+		tile.twinkled = true
+		_twinkle(cell)
 	if tile.left > 0:
 		return
 	match tile.phase:
@@ -524,10 +534,24 @@ func _go_live(cell: Vector2i) -> void:
 	tile.cycle += 1
 	var live := Tuning.wire_live_time if tile.frame == Frame.WIRES else Tuning.plate_live_time
 	_set_phase(cell, Phase.LIVE, live)
-	# The clash window opens now, so it gets the twinkle an enemy shows as its parry window opens.
-	Juice.twinkle(self, map_to_local(cell) + TWINKLE_OFFSET)
+	# Wires' clash window opens now, so they get the twinkle an enemy shows as its parry window
+	# opens. A plate has already twinkled ahead of this (_update_plate).
+	if !tile.get("twinkled", false):
+		_twinkle(cell)
+	tile.erase("twinkled")
 	Juice.burst(self, _centre(cell), SHOCK_COLOR, 8, 60.0, Vector2.ZERO, 1.5, 0.25)
 	Juice.play(_sounds.shock, 0.08, SHOCK_PITCH)
+
+func _twinkle(cell: Vector2i) -> void:
+	Juice.twinkle(self, map_to_local(cell) + TWINKLE_OFFSET)
+
+# A swing now breaks the tile on `cell`: live wires or a live plate, or a plate that has
+# twinkled and is about to go live.
+func _counterable(tile: Dictionary) -> bool:
+	if !(tile.frame in [Frame.WIRES, Frame.PLATE]):
+		return false
+	return tile.phase == Phase.LIVE \
+		|| (tile.phase == Phase.WARNING && tile.get("twinkled", false))
 
 func _open_hole(cell: Vector2i) -> void:
 	_set_phase(cell, Phase.LIVE, Tuning.crack_respawn_time)
@@ -715,7 +739,7 @@ func _step_on(body: CharacterBody2D, record: Dictionary, cell: Vector2i, feet: V
 				_hurt(body, Tuning.spike_damage)
 		Frame.WIRES, Frame.PLATE:
 			if tile.frame == Frame.PLATE && tile.phase == Phase.RESTING && !tile.has("rearm_at"):
-				_set_phase(cell, Phase.WARNING, Tuning.plate_delay) # Click
+				_set_phase(cell, Phase.WARNING, Tuning.plate_twinkle_delay + Tuning.parry_window) # Click
 				Juice.burst(self, _centre(cell), DUST, 4, 20.0, Vector2.ZERO, 1.0, 0.2)
 			if tile.phase == Phase.LIVE && !rolling && record.shocked.get(cell, -1) != tile.cycle:
 				record.shocked[cell] = tile.cycle
@@ -772,6 +796,8 @@ func _shock(body: Node2D) -> void:
 		player.daze(Tuning.shock_daze)
 
 # Swinging into live wires or a live plate breaks it: a clank, sparks, and it's dead for good.
+# So does swinging at a plate in the parry window before it goes live, which is how a player
+# standing on one counters it without being shocked.
 func _check_clash(player: Player) -> void:
 	if !player.is_slashing() || player.swing_started_frame == _clashed_swing:
 		return
@@ -782,7 +808,7 @@ func _check_clash(player: Player) -> void:
 		if !_tiles.has(cell):
 			continue
 		var tile: Dictionary = _tiles[cell]
-		if tile.frame in [Frame.WIRES, Frame.PLATE] && tile.phase == Phase.LIVE:
+		if _counterable(tile):
 			_clashed_swing = player.swing_started_frame
 			_set_phase(cell, Phase.BROKEN)
 			var at := _centre(cell)
