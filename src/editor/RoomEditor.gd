@@ -5,7 +5,8 @@ extends Node2D
 # own tabs, as scrolling grids of icons), left-click or drag on the floor to paint it,
 # right-click to erase. Play builds the room on its own to test it (F1 there comes back here); Export
 # writes it to a text file (and the clipboard) that can be turned into a room scene, and
-# Open folder shows where the files went. Ctrl+Z undoes; Ctrl+Y or Ctrl+Shift+Z redo.
+# Open folder shows where the files went. Import (or dropping a file on the window) opens an
+# exported file again, replacing the design as one undo step. Ctrl+Z undoes; Ctrl+Y or Ctrl+Shift+Z redo.
 #
 # A goblin or knight that's just been placed, or clicked with the Select tool, shows its
 # detection radius as a circle; dragging the circle's edge (with any tool) resizes it. The
@@ -40,6 +41,9 @@ const PLAY_SCENE := "res://src/world/Overworld.tscn"
 # folder if neither can be written to (a read-only install folder, or inside a macOS app).
 const EXPORT_FOLDER := "room_designs"
 const EXPORT_DIR_FALLBACK := "user://room_designs"
+# Godot's own file dialog, where there's no system one: share of the screen, and text scale.
+const IMPORT_DIALOG_RATIO := 0.6
+const IMPORT_DIALOG_SCALE := 2.0
 
 const ZOOM := 2.5
 const PANEL_WIDTH := 500.0 # Screen pixels; the room is centred in the space right of it
@@ -205,6 +209,7 @@ var _brightness_before := {} # Snapshot from when a slider drag started, for its
 var _status: Label
 var _open_folder: Button
 var _export_dir := "" # Absolute folder the last export went to
+var _import_dialog: FileDialog # Made the first time Import is pressed
 
 func _ready() -> void:
 	Overworld.test_design = null
@@ -242,8 +247,11 @@ func _ready() -> void:
 	_refresh_info()
 	_refresh_history()
 	_select_tool(tool)
+	get_window().files_dropped.connect(_on_files_dropped)
 
 func _exit_tree() -> void:
+	if get_window().files_dropped.is_connected(_on_files_dropped):
+		get_window().files_dropped.disconnect(_on_files_dropped)
 	# The cached sprites are never in the tree, so nothing else frees them.
 	for sprite: AnimatedSprite2D in _sprite_cache.values():
 		sprite.free()
@@ -733,6 +741,55 @@ func _open_export_folder() -> void:
 	if _export_dir != "":
 		OS.shell_open(_export_dir)
 
+# Asks for an exported room file to open, starting in the folder exports go to.
+func _open_import_dialog() -> void:
+	if _import_dialog == null:
+		_import_dialog = FileDialog.new()
+		_import_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+		_import_dialog.access = FileDialog.ACCESS_FILESYSTEM
+		_import_dialog.filters = PackedStringArray(["*.txt ; Room designs"])
+		_import_dialog.title = "Import a room"
+		# The system's own file picker where there is one; Godot's (sized to the screen) otherwise.
+		_import_dialog.use_native_dialog = true
+		_import_dialog.content_scale_factor = IMPORT_DIALOG_SCALE
+		_import_dialog.file_selected.connect(_import)
+		add_child(_import_dialog)
+	var start := _export_dir
+	if start == "":
+		for dir in _export_dirs():
+			if DirAccess.dir_exists_absolute(dir):
+				start = dir
+				break
+	if start != "":
+		_import_dialog.current_dir = start
+	_import_dialog.popup_centered_ratio(IMPORT_DIALOG_RATIO)
+
+# Files dropped on the window: the first room file is imported.
+func _on_files_dropped(files: PackedStringArray) -> void:
+	for path in files:
+		if path.get_extension().to_lower() == "txt":
+			_import(path)
+			return
+	_status.text = "Drop an exported room file (.txt) to import it"
+
+# Replaces the design with the room file at `path`, as one undo step.
+func _import(path: String) -> void:
+	var text := FileAccess.get_file_as_string(path)
+	if text == "" && FileAccess.get_open_error() != OK:
+		_status.text = "Couldn't open %s (%s)" % [path.get_file(), error_string(FileAccess.get_open_error())]
+		return
+	var imported := RoomDesign.new()
+	var problem := imported.read_text(text)
+	if problem != "":
+		_status.text = "Couldn't import %s: %s" % [path.get_file(), problem]
+		return
+	var before := design.snapshot()
+	design.restore(imported.snapshot())
+	design.record(before)
+	_selected = NO_CELL
+	_redraw_design()
+	_status.text = "Imported %s (Ctrl+Z to undo)" % path.get_file()
+
 # Clears what the Clear menu's item `what` names (a ClearWhat).
 func _clear(what: int) -> void:
 	var before := design.snapshot()
@@ -1002,12 +1059,14 @@ func _build_ui() -> void:
 	var file_row := HBoxContainer.new()
 	column.add_child(file_row)
 	var play := _add_button(play_row, "Play  (F5)", _play)
-	var export := _add_button(play_row, "Export", _export)
+	var clear_menu := _clear_menu()
+	play_row.add_child(clear_menu)
+	var import := _add_button(file_row, "Import", _open_import_dialog)
+	import.tooltip_text = "Open an exported room file (or drop one on the window)"
+	var export := _add_button(file_row, "Export", _export)
 	_open_folder = _add_button(file_row, "Open folder", _open_export_folder)
 	_open_folder.disabled = true # Until something has been exported
-	var clear_menu := _clear_menu()
-	file_row.add_child(clear_menu)
-	for control: Control in [play, export, _open_folder, clear_menu]:
+	for control: Control in [play, clear_menu, import, export, _open_folder]:
 		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_add_button(column, "Back  (Esc)", get_tree().change_scene_to_file.bind(TITLE_SCENE))
 
