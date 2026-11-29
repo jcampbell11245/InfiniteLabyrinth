@@ -12,7 +12,8 @@ extends MeleeEnemy
 #
 # A swing timed on the glint parries it as it would any attack, but instead of being
 # stunned it's flung the way the sword travels, at Tuning.hobgoblin_fling_speed, and goes
-# off when it hits another enemy, a wall or a rock, or after Tuning.hobgoblin_fling_time. A
+# off when it hits another enemy, a wall or a rock, or after Tuning.hobgoblin_fling_time. It
+# flies over pits rather than stopping at them, so it can be sent across one. A
 # flung hobgoblin's blast never hurts the player, so parrying one into a crowd is the way to
 # use it. A spin that catches it flings it too. A swing begun before the glint that meets it
 # is blocked and staggers the player, as for any attack, and a late one does nothing.
@@ -116,6 +117,10 @@ func _on_fuse_out() -> void:
 	if !_flung && !_exploded:
 		explode(true)
 
+# Flung, it's in the air: floor tiles (cracked floor, spikes, slick) leave it alone too.
+func flies() -> bool:
+	return _flung
+
 # Never takes a melee turn or joins a group rush: it comes on its own clock.
 func can_take_turn() -> bool:
 	return false
@@ -154,6 +159,9 @@ func _fling(dir: Vector2) -> void:
 	knockback = Vector2.ZERO
 	invincibility_cooldown.stop()
 	hurtbox.set_deferred("disabled", true) # Nothing more to hit; it's a bomb now
+	# Airborne: it sails over pits (their bodies stop enemies' feet) instead of going off on
+	# their edge, so it can be parried across one into the enemies beyond.
+	set_collision_mask_value(Constants.Layer.PITFALL, false)
 	_play("idle")
 	Juice.flash(animator, Tuning.hobgoblin_fling_time, FLING_FLASH)
 
@@ -233,5 +241,6 @@ func _on_reset() -> void:
 	super()
 	_fuse.stop()
 	_flung = false
+	set_collision_mask_value(Constants.Layer.PITFALL, true)
 	animator.rotation = 0.0
 	hurtbox.disabled = false

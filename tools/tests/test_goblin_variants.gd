@@ -141,6 +141,31 @@ func test_a_parried_hobgoblin_is_flung_the_way_the_sword_travels() -> void:
 	expect(hobgoblin._flung, "flung")
 	expect_equal(hobgoblin._fling_dir, Vector2.LEFT, "the way the sword travelled")
 
+# A pit between a flung hobgoblin and a goblin doesn't stop it: it flies over and goes off on
+# the goblin, rather than on the pit's near edge, too far away for its blast to reach.
+func test_a_flung_hobgoblin_flies_over_pits() -> void:
+	autoload("Tuning").pilot_spawn_chance = 0.0
+	var design := RoomDesign.new()
+	design.set_object(Vector2i(8, 3), "hobgoblin")
+	design.set_object(Vector2i(3, 3), "goblin")
+	for x in range(5, 8):
+		design.set_cell(Vector2i(x, 3), RoomDesign.Cell.PIT)
+	var room: Room = await boot_design(design)
+	var hobgoblin: Hobgoblin = first(room, Hobgoblin)
+	var goblin: Enemy = null
+	for child in room.get_children():
+		if child is MeleeEnemy && !(child is Hobgoblin):
+			goblin = child
+	var goblin_health := goblin.health
+	hobgoblin._fling(Vector2.LEFT)
+	for i in 120:
+		if !is_instance_valid(hobgoblin) || hobgoblin._exploded:
+			break
+		await tree.physics_frame
+	expect(!is_instance_valid(hobgoblin) || hobgoblin._exploded, "it went off")
+	expect(!is_instance_valid(goblin) || goblin.is_queued_for_deletion() || goblin.health < goblin_health,
+		"its blast caught the goblin beyond the pit")
+
 func test_one_blast_sets_off_the_hobgoblins_in_it() -> void:
 	var design := RoomDesign.new()
 	design.set_object(Vector2i(6, 6), "hobgoblin")

@@ -40,7 +40,7 @@ a **spin attack**, which also breaks up group rushes.
 
 Hobgoblins sprint at you the moment they notice you, glint as they reach you and blow up.
 Parry the glint and one is flung the way you swung, going off when it hits another enemy or
-a wall, and its blast then hurts only enemies. Goblin pilots ride orcs, dragons and
+a wall (it flies over pits), and its blast then hurts only enemies. Goblin pilots ride orcs, dragons and
 centaurs: hits take the pilot down first, and its slash is the last hit of each of the
 mount's combos, so only parrying that slash stuns a ridden mount.
 
