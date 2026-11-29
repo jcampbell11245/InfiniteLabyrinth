@@ -24,7 +24,6 @@ knockback_speed = 25.0
 health = 10.0
 attack_frame = 3
 attack_end_frame = 4
-attack_cooldown_length = 3.5
 dizzy_offset = Vector2(0, -32)
 coin_reward = 8
 blood_color = Color(0.9, 0.5, 0.15, 1)

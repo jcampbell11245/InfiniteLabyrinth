@@ -170,6 +170,7 @@ var tank_slime_approach := 140.0 # Pixels: further than this it creeps closer
 var tank_fire_cooldown := 3.5 # Seconds from one shot to the next (once its missile is gone)
 var tank_volley_chance := 0.5 # Chance (0-1) each attack is a rocket volley rather than a cannon shot
 var tank_charge_time := 0.8 # Seconds the cannon glows before it fires
+var tank_fire_kick := 40.0 # Pixels/sec the cannon shot shoves the tank back
 var tank_missile_min_speed := 250.0 # Pixels/sec: the cannon missile is timed to reach the player as the parry window closes, but never slower than this
 var tank_missile_max_speed := 600.0 # Pixels/sec: nor faster than this, so it can't skip past the player between frames
 var tank_missile_damage := 2.0 # Damage to the player hit by a tank missile
@@ -554,6 +555,7 @@ const FIELDS := [
 	["Slimes", "tank_fire_cooldown", "Tank fire cooldown (s)", 0.5, 20, 0.25, "new (TankSlime._cooldown)"],
 	["Slimes", "tank_volley_chance", "Tank volley chance (vs cannon)", 0, 1, 0.05, "new (TankSlime._start_attack)"],
 	["Slimes", "tank_charge_time", "Tank cannon charge (s)", 0, 3, 0.05, "new (TankSlime._on_frame_changed)"],
+	["Slimes", "tank_fire_kick", "Tank cannon recoil (px/s)", 0, 300, 5, "new (TankSlime._fire_cannon)"],
 	["Slimes", "tank_missile_min_speed", "Tank missile min speed (px/s)", 10, 1000, 10, "new (TankSlime._fire_cannon)"],
 	["Slimes", "tank_missile_max_speed", "Tank missile max speed (px/s)", 10, 1000, 10, "new (TankSlime._fire_cannon)"],
 	["Slimes", "tank_missile_damage", "Tank missile damage", 0, 10, 0.25, "new (TankSlime._shoot)"],

@@ -16,7 +16,6 @@ const CANNON_SCENE := preload("res://src/projectiles/TankMissile.tscn")
 const CHARGE_FRAME := 2 # Shoot animation frame it holds on while the cannon charges
 const MUZZLE := Vector2(22, -10) # Facing right: the cannon's mouth, from the tank's origin
 const RACK := Vector2(-12, -18) # Facing right: the missile rack on its back, from its origin
-const FIRE_KICK := 40.0 # Pixels/sec the shot shoves the tank back
 
 var _missile: TankMissile # Its cannon missile still out; it won't attack again till it's gone
 var _volley_next := false # Whether the attack under way is a volley (else the cannon)
@@ -100,7 +99,7 @@ func _fire_cannon() -> void:
 	Juice.shake(Juice.SHAKE_LIGHT)
 	Juice.burst(room, global_position + muzzle, Color(1, 0.85, 0.4), 8, 70.0,
 		Direction.to_vector(direction), 1.5, 0.25)
-	knockback = -Direction.to_vector(direction) * FIRE_KICK
+	knockback = -Direction.to_vector(direction) * Tuning.tank_fire_kick
 
 func _on_reset() -> void:
 	super()
