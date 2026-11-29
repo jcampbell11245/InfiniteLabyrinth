@@ -1,9 +1,9 @@
 extends "res://tools/tests/test_case.gd"
 
 # Alternative secondaries (Secondaries): lasting weapons bought in the shop and switched
-# there for free. The bow is the default; the staff, catapult and axe use the same ranged
-# button but spend no arrows. These tests check ownership, switching, the shop row and each
-# weapon's rule (spread, area blast, boomerang and parry), without needing a playtest.
+# there for free. The bow is the default; all four use the same ranged button and one shared
+# arrow supply. These tests check ownership, switching, the shop row and each weapon's rule
+# (spread, area blast, boomerang and parry), without needing a playtest.
 
 const MAGIC_BLAST := "res://src/projectiles/MagicBlast.tscn"
 const ROCK := "res://src/projectiles/Rock.tscn"
@@ -101,6 +101,29 @@ func test_staff_fires_three_blasts_and_spends_one_arrow() -> void:
 			"the blasts spread from up to down")
 		expect_near(first.speed, autoload("Tuning").staff_speed, 0.01, "they fly at the tuned speed")
 
+func test_staff_fan_adds_up_on_one_enemy() -> void:
+	var tuning := autoload("Tuning")
+	tuning.staff_spread_degrees = 1.0 # Keep the fan on one goblin to test the damage adding up
+	var room := await _room_with_enemies([Vector2i(6, 6)])
+	var enemies := _enemies(room)
+	if enemies.size() != 1:
+		return
+	var enemy := enemies[0]
+	enemy.health = 20.0
+	enemy.speed = 0.0
+	stand_on(room, Vector2i(4, 6))
+	player().direction = Direction.RIGHT
+	var game := autoload("Game")
+	game.secondary = Secondaries.Kind.STAFF
+	game.arrows = 5
+	await _physics(2)
+	Input.action_press("ranged_attack")
+	await _physics(4)
+	Input.action_release("ranged_attack")
+	await _physics(20)
+	expect_near(enemy.health, 20.0 - tuning.staff_damage * tuning.staff_projectile_count, 0.05,
+		"all three blasts of one shot add up on a single enemy")
+
 func test_catapult_waits_before_lobbing_a_rock() -> void:
 	await _empty_room()
 	var game := autoload("Game")
@@ -142,6 +165,29 @@ func test_rock_blast_hits_the_impact_square_and_its_neighbours() -> void:
 	rock.explode() # A second call from a wall and a timer in one frame must not double it
 	for i in near.size():
 		expect_near(enemies[i].health, 7.0, 0.01, "one rock only explodes once")
+
+func test_fired_rock_damages_a_direct_hit_enemy_once() -> void:
+	var tuning := autoload("Tuning")
+	tuning.catapult_arm_time = 0.01
+	var room := await _room_with_enemies([Vector2i(6, 6)])
+	var enemies := _enemies(room)
+	if enemies.size() != 1:
+		return
+	var enemy := enemies[0]
+	enemy.health = 20.0
+	enemy.speed = 0.0
+	stand_on(room, Vector2i(4, 6))
+	player().direction = Direction.RIGHT
+	var game := autoload("Game")
+	game.secondary = Secondaries.Kind.CATAPULT
+	game.arrows = 5
+	await _physics(2)
+	Input.action_press("ranged_attack")
+	await _physics(2)
+	Input.action_release("ranged_attack")
+	await _physics(60)
+	expect_near(enemy.health, 20.0 - tuning.catapult_damage, 0.05,
+		"a rock landing on an enemy hurts it once, by the blast alone")
 
 func test_axe_goes_through_enemies_and_a_parry_sends_it_back_harder() -> void:
 	var room := await _room_with_enemies([Vector2i(4, 6), Vector2i(7, 6)])
@@ -280,6 +326,10 @@ func _room_with_enemies(positions: Array[Vector2i]) -> Room:
 
 func player() -> Player:
 	return autoload("Game").player
+
+# Stands the player with their feet in the middle of floor cell `index`.
+func stand_on(room: Room, index: Vector2i) -> void:
+	player().global_position = room.to_global(RoomDesign.cell_centre(index)) - Player.FEET
 
 func _enemies(room: Room) -> Array[Enemy]:
 	var found: Array[Enemy] = []

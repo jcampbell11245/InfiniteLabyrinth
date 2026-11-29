@@ -557,8 +557,10 @@ func _arrow(at: Vector2, direction: int) -> void:
 # Confirm to buy and back to leave, as buttons for the device in use, centred at the bottom.
 func _draw_hints(o: Vector2) -> void:
 	var confirm := "Replace" if is_replacing() else "Buy"
-	if _sells_secondaries() && !is_replacing() && Secondaries.owned(stock()[_row]):
-		confirm = "Equip"
+	if _sells_secondaries() && !is_replacing():
+		var kind: int = stock()[_row]
+		if Secondaries.owned(kind):
+			confirm = "Equipped" if Secondaries.equipped() == kind else "Equip"
 	var hints := [[InputGlyphs.Glyph.CONFIRM, confirm],
 		[InputGlyphs.Glyph.BACK, "Cancel" if is_replacing() else "Close"]]
 	var gap := 10.0

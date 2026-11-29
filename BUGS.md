@@ -4,6 +4,13 @@
 
 ## Fixed
 
+- A staff shot did less damage to one enemy than an arrow: the first blast started the enemy's
+  flicker, so the other two were swallowed. Blasts from one volley now share an id and add
+  their damage without restarting the flicker; later shots still respect it.
+- A catapult rock that landed straight on an enemy damaged it twice: its arrow hitbox dealt
+  contact damage and its blast dealt the same again. The rock now leaves damage to the blast.
+- The Secondaries tab showed **Equip** on the weapon already equipped. That row now reads
+  **Equipped**.
 - The bow's icon was larger than the other icons on the Secondaries tab: it reuses the HUD's
   20 px arrow while the three bought weapons use 16 px art. Only the shop's secondary rows
   now fit that icon into the same 16 px box, so the HUD and other tabs are unchanged.

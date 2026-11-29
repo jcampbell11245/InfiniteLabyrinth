@@ -152,6 +152,7 @@ var _charging := false
 var _charge_time := 0.0 # Seconds the bow has been drawn
 var _charged := false # Drawn for at least Tuning.arrow_charge_time
 var _arm_left := 0.0 # Seconds until the catapult lets go, after the button was pressed
+var _staff_volley := 0 # Id shared by the blasts of one staff shot, so they can stack on an enemy
 
 # Parrying
 var swing_started_at := 0 # Ticks (ms) when the current or last sword swing began
@@ -518,16 +519,18 @@ func _update_secondary(input: FrameInput) -> void:
 			_fire_axe()
 			input.fired = true
 
-# A staff shot: a short fan of purple blasts, all able to hit different enemies.
+# A staff shot: a short fan of purple blasts, able to hit different enemies or add up on one.
 func _fire_staff() -> void:
 	var aim := Direction.to_vector(direction)
 	var count := maxi(Tuning.staff_projectile_count, 1)
+	_staff_volley += 1
 	for i in count:
 		var shot: Projectile = MagicBlast.instantiate()
 		get_parent().add_child(shot)
 		shot.position = position + aim * 5.0
 		shot.damage = Tuning.staff_damage * curses.damage_dealt_multiplier()
 		shot.speed = Tuning.staff_speed
+		shot.volley_id = _staff_volley
 		var offset := deg_to_rad((float(i) - (float(count) - 1.0) / 2.0) * Tuning.staff_spread_degrees)
 		shot.set_heading(aim.rotated(offset))
 	_spend_arrow()
@@ -547,6 +550,7 @@ func _fire_catapult() -> void:
 	rock.damage = Tuning.catapult_damage * curses.damage_dealt_multiplier()
 	rock.speed = Tuning.catapult_speed
 	rock.blast_cells = Tuning.catapult_blast_cells
+	rock.blast_only = true # The blast hurts; the rock's hitbox is only there to set it off
 	_spend_arrow()
 	shoot_cooldown.start(Tuning.catapult_cooldown / _ground_factor)
 	Juice.one_shot(CATAPULT_SOUND, 0.05, 0.7)

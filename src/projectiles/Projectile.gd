@@ -23,6 +23,10 @@ const PLAYER_OWNED_TINT := Color(0.6, 0.85, 1.6) # Modulate once the player has 
 
 var direction := "": set = _set_direction
 var damage: float
+# A staff fan shares one id so its blasts can add up on an enemy instead of being swallowed by
+# the flicker after the first. The rock hurts only through its blast, not when its hitbox lands.
+var volley_id := -1 # -1 for an ordinary shot
+var blast_only := false
 var hostile_to_player := true # False once the player has deflected it, until it comes back
 var deflections := 0 # Times it has been hit back, by either side
 var _hit := false # Impact effects play once, though area and body signals can both fire
