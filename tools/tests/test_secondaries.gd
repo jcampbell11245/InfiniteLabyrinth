@@ -166,9 +166,14 @@ func test_rock_blast_hits_the_impact_square_and_its_neighbours() -> void:
 	var enemies := _enemies(room)
 	if enemies.size() != near.size() + 1:
 		return
-	for enemy in enemies:
+	# The goblins wander during the boot frames, further on a slower machine, so each is put
+	# back with its feet on its own square before the blast is measured.
+	for i in enemies.size():
+		var enemy := enemies[i]
 		enemy.health = 10.0
 		enemy.speed = 0.0
+		enemy.global_position += room.to_global(RoomDesign.cell_centre(cells[i])) \
+			- enemy.feet_position()
 	# Fired player shots live under Overworld, not the room: the blast must still find enemies.
 	var rock := (load(ROCK) as PackedScene).instantiate() as RockProjectile
 	autoload("Game").overworld.add_child(rock)
