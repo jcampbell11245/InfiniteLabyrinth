@@ -152,6 +152,8 @@ const TOOLS := [
 	["Bucentaur", "object", "bucentaur"],
 	["Taurtaur", "object", "taurtaur"],
 	["Server", "object", "server"],
+	["Rocket Slime", "object", "rocket_slime"],
+	["Tank Slime", "object", "tank_slime"],
 ]
 # The server rows' buttons: what it boosts (ServerBuff.SETTINGS), and their tooltips.
 const SERVER_BUFF_LABELS := {

@@ -47,6 +47,11 @@ line in `assets/sfx/SOURCE.txt`.
 | `assets/sprites/hud/item_ram_stick.png` | Ram stick shop item and item-bar icon: a green memory module with gold contacts, drawn by script | ![ram stick](docs/pending_assets/item_ram_stick.png) |
 | `assets/sprites/hud/item_preowned_mace.png` | Preowned mace shop item and item-bar icon: a rusty spiked mace, drawn by script | ![preowned mace](docs/pending_assets/item_preowned_mace.png) |
 | `assets/sprites/hud/item_broken_watch.png` | Broken watch shop item and item-bar icon: a gold pocket watch with a cracked face, drawn by script | ![broken watch](docs/pending_assets/item_broken_watch.png) |
+| `assets/sprites/slime/rocket_slime.png` | Rocket slime ([RocketSlime.tscn](src/enemies/RocketSlime.tscn), frames in [RocketSlimeFrames.tres](src/enemies/RocketSlimeFrames.tres)): an orange slime with a grey and red missile launcher strapped to its back, drawn by script. Idle (2), walk (4) and shoot (5: squash down, launch with a flash, settle) facing right; the bottom row is the same flipped for left. Up and down reuse them | ![rocket slime](docs/pending_assets/enemy_rocket_slime.gif) |
+| `assets/sprites/slime/tank_slime.png` | Tank slime ([TankSlime.tscn](src/enemies/TankSlime.tscn), frames in [TankSlimeFrames.tres](src/enemies/TankSlimeFrames.tres)): the slime under a glass canopy on a futuristic hover tank with a cannon, a missile rack and a lever, drawn by script. Idle (2), walk (2) and shoot (5: cannon glows, charge frame, fire with recoil and flash, settle); bottom row flipped for left | ![tank slime](docs/pending_assets/enemy_tank_slime.gif) |
+| `assets/sprites/projectiles/rocket_missile.png` | A rocket slime's missile ([RocketMissile.tscn](src/enemies/RocketMissile.tscn)), pointing down with a flickering flame (2 frames), drawn by script. The reticle under it is drawn in code | ![rocket missile](docs/pending_assets/rocket_missile.gif) |
+| `assets/sprites/projectiles/tank_missile.png` | A tank slime's missile ([TankMissile.tscn](src/projectiles/TankMissile.tscn)), pointing right with a flickering flame (2 frames), drawn by script | ![tank missile](docs/pending_assets/tank_missile.gif) |
+| `assets/sprites/projectiles/explosion.png` | Where either slime's missile goes off ([Explosion.gd](src/effects/Explosion.gd), frames in [ExplosionFrames.tres](src/effects/ExplosionFrames.tres)): 4 frames, drawn by script | ![explosion](docs/pending_assets/explosion.gif) |
 
 ## Sound effects
 
@@ -55,6 +60,13 @@ from a library.
 
 | Name | Used for | Preview |
 | --- | --- | --- |
+| `rocket_launch.wav` | A rocket slime launching a missile ([RocketSlime.tscn](src/enemies/RocketSlime.tscn)) | [assets/sfx/rocket_launch.wav](assets/sfx/rocket_launch.wav) |
+| `missile_whistle.wav` | A rocket slime's missile starting to fall onto its reticle ([RocketMissile.gd](src/enemies/RocketMissile.gd)) | [assets/sfx/missile_whistle.wav](assets/sfx/missile_whistle.wav) |
+| `missile_blast.wav` | Either slime's missile going off (RocketMissile.gd, [TankMissile.gd](src/projectiles/TankMissile.gd)) | [assets/sfx/missile_blast.wav](assets/sfx/missile_blast.wav) |
+| `tank_charge.wav` | A tank slime's cannon charging ([TankSlime.tscn](src/enemies/TankSlime.tscn)) | [assets/sfx/tank_charge.wav](assets/sfx/tank_charge.wav) |
+| `tank_fire.wav` | A tank slime firing | [assets/sfx/tank_fire.wav](assets/sfx/tank_fire.wav) |
+| `slime_hit.wav` | A slime being hit ([Slime.gd](src/enemies/Slime.gd)) | [assets/sfx/slime_hit.wav](assets/sfx/slime_hit.wav) |
+| `slime_death.wav` | A slime dying | [assets/sfx/slime_death.wav](assets/sfx/slime_death.wav) |
 | `twinkle.wav` | An enemy's "about to strike" twinkle, and traps going live ([Juice.gd](src/autoload/Juice.gd)); also the metal detector finding a key room ([ItemBar.gd](src/ui/hud/ItemBar.gd)) | [assets/sfx/twinkle.wav](assets/sfx/twinkle.wav) |
 | `tile_speed_up.wav` | Stepping onto a speed tile ([Player.gd](src/player/Player.gd)) | [assets/sfx/tile_speed_up.wav](assets/sfx/tile_speed_up.wav) |
 | `tile_slow_down.wav` | Stepping onto a slow tile | [assets/sfx/tile_slow_down.wav](assets/sfx/tile_slow_down.wav) |
