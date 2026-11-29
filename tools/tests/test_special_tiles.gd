@@ -213,6 +213,9 @@ func test_countering_the_plate_underfoot_breaks_it_without_damage() -> void:
 	var cell := RoomDesign.tile_cell(Vector2i(4, 6))
 	player().direction = Direction.RIGHT
 	stand_on(room, Vector2i(4, 6))
+	# Near the plate's front edge, so the swing's 6 px reach lands past it: only the reach
+	# into the player's own cell (SWORD_REACH 0) can break it.
+	player().global_position.x += 8.0
 	var before := player().level_countdown.time_left
 	var started := Time.get_ticks_msec()
 	await wait_real(0.3 + 0.05) # Into the window
