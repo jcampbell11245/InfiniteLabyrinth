@@ -1,7 +1,7 @@
 extends "res://tools/tests/test_case.gd"
 
 # Rocket slimes (missile volleys onto a reticle; a countered missile kills its slime) and tank
-# slimes (a charged, straight, parryable tank missile).
+# slimes (a rocket volley, or a charged, straight, parryable tank missile).
 
 func boot_design(design: RoomDesign) -> Room:
 	Overworld.test_design = design
@@ -101,6 +101,7 @@ func test_a_missile_that_lands_calls_off_the_rest_of_the_volley() -> void:
 
 func test_the_tank_charges_then_fires_a_straight_missile() -> void:
 	var tank: TankSlime = await quiet_slime("tank_slime")
+	autoload("Tuning").tank_volley_chance = 0.0 # The cannon, not a volley
 	var player: Player = autoload("Game").player
 	player.global_position = tank.global_position + Vector2(-100, 30)
 	tank._start_attack()
@@ -119,6 +120,19 @@ func test_the_tank_charges_then_fires_a_straight_missile() -> void:
 	for i in 5:
 		await tree.physics_frame
 	expect(missile._heading.is_equal_approx(heading), "it flies straight on when the player moves")
+
+func test_the_tank_sometimes_fires_a_rocket_volley_instead() -> void:
+	var tank: TankSlime = await quiet_slime("tank_slime")
+	var tuning := autoload("Tuning")
+	tuning.tank_volley_chance = 1.0
+	autoload("Game").player.global_position = tank.global_position + Vector2(-100, 30)
+	tank._start_attack()
+	expect(tank.is_volleying(), "it picked the volley")
+	await wait_real(tuning.rocket_volley_interval * tuning.rocket_volley_size + 0.6)
+	expect(!tank.is_charging(), "the cannon never charged")
+	expect_equal(tank.live_missiles().size(), tuning.rocket_volley_size, "a whole rocket volley is out")
+	expect(first(tank.room, Projectile) == null, "and no cannon missile")
+	expect(!tank._can_attack(), "no new attack while the volley is out")
 
 func test_a_batted_back_tank_missile_flies_at_the_tank() -> void:
 	var tank: TankSlime = await quiet_slime("tank_slime")

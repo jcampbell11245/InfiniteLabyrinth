@@ -49,7 +49,7 @@ func _launch_next() -> void:
 		return
 	_volley_left -= 1
 	var missile: RocketMissile = (load(MISSILE_SCENE) as PackedScene).instantiate()
-	var tip := TUBE_TIP
+	var tip := _tube_tip()
 	if direction == Direction.LEFT:
 		tip.x = -tip.x
 	missile.position = position + tip
@@ -60,6 +60,11 @@ func _launch_next() -> void:
 	Juice.burst(room, global_position + tip, Color(0.85, 0.85, 0.85), 5, 40.0, Vector2.DOWN, 1.5, 0.4)
 	if _volley_left > 0:
 		_volley_timer.start(Tuning.rocket_volley_interval)
+
+# Facing right: where its missiles leave from, relative to its origin. A tank slime fires them
+# from its rack instead.
+func _tube_tip() -> Vector2:
+	return TUBE_TIP
 
 # Its missiles still on their way (rising, tracking or falling).
 func live_missiles() -> Array[RocketMissile]:

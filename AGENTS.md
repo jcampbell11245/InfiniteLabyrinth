@@ -90,7 +90,8 @@ See README → Layout for the folder map. The parts you'll touch most:
   `Slime` (rocket slime, tank slime) extends `Enemy`: slow, ranged, no melee. A
   `RocketSlime` fires volleys of `RocketMissile`s (not Projectiles: a reticle on the floor
   and a missile coming down on it; a swing after its twinkle sends it back to kill the
-  slime). A `TankSlime` fires a `TankMissile`, a Projectile with `homes` off.
+  slime). A `TankSlime` extends `RocketSlime`: each attack is, at random, a volley or a
+  `TankMissile` from its cannon, a Projectile with `homes` off.
   Melee turns and group rushes are shared through `AttackCoordinator`, one per room;
   wizards and dragons bat fireballs back through `FireballReturner`.
 - **Two combat rules every enemy follows** (keep them in mind when changing or adding one):

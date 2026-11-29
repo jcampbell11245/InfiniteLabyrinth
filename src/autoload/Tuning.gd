@@ -162,10 +162,12 @@ var rocket_blast_radius := 22.0 # Pixels: the reticle's radius; the player insid
 var rocket_blast_damage := 1.0 # Damage to the player caught in a missile's blast
 var rocket_counter_reach := 10.0 # Pixels beyond the blast radius the player can still swing at a landing missile from
 var rocket_return_time := 0.45 # Seconds a countered missile takes to fly back onto its slime
-# Tank slimes (TankSlime.gd, TankMissile.gd): very slow and tough, fire a heavy straight missile.
+# Tank slimes (TankSlime.gd, TankMissile.gd): very slow and tough; each attack is either a rocket
+# slime's volley or a heavy straight missile from the cannon.
 var tank_slime_keep_away := 70.0 # Pixels: closer than this it backs away from the player
 var tank_slime_approach := 140.0 # Pixels: further than this it creeps closer
 var tank_fire_cooldown := 3.5 # Seconds from one shot to the next (once its missile is gone)
+var tank_volley_chance := 0.5 # Chance (0-1) each attack is a rocket volley rather than a cannon shot
 var tank_charge_time := 0.8 # Seconds the cannon glows before it fires
 var tank_missile_speed := 140.0 # Pixels/sec
 var tank_missile_damage := 2.0 # Damage to the player hit by a tank missile
@@ -547,6 +549,7 @@ const FIELDS := [
 	["Slimes", "tank_slime_keep_away", "Tank slime backs away inside (px)", 0, 300, 5, "new (TankSlime._keep_away)"],
 	["Slimes", "tank_slime_approach", "Tank slime creeps closer beyond (px)", 0, 400, 5, "new (TankSlime._approach_distance)"],
 	["Slimes", "tank_fire_cooldown", "Tank fire cooldown (s)", 0.5, 20, 0.25, "new (TankSlime._cooldown)"],
+	["Slimes", "tank_volley_chance", "Tank volley chance (vs cannon)", 0, 1, 0.05, "new (TankSlime._start_attack)"],
 	["Slimes", "tank_charge_time", "Tank cannon charge (s)", 0, 3, 0.05, "new (TankSlime._on_frame_changed)"],
 	["Slimes", "tank_missile_speed", "Tank missile speed (px/s)", 10, 600, 10, "new (TankSlime._shoot)"],
 	["Slimes", "tank_missile_damage", "Tank missile damage", 0, 10, 0.25, "new (TankSlime._shoot)"],

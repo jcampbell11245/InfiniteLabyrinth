@@ -1,19 +1,25 @@
 class_name TankSlime
-extends Slime
+extends RocketSlime
 
 # A slime riding a futuristic hover tank: very slow, very tough, and no melee. It keeps the
-# player at range and fires one big tank missile at a time. The cannon glows as it charges
-# (the shoot animation holds on its charge frame for Tuning.tank_charge_time), then fires
-# straight at where the player is: the missile doesn't home (see TankMissile). It hits hard,
-# but the player can bat it back with the sword like a fireball, and it flies straight back at
-# the tank for Tuning.tank_missile_reflected_damage.
+# player at range, and each attack is one of two, picked at random (Tuning.tank_volley_chance):
+#
+# - A rocket slime's volley from the missile rack on its back, exactly as a rocket slime fires
+#   one (see RocketSlime and RocketMissile), down to a countered missile killing it outright.
+# - One big tank missile from the cannon. The cannon glows as it charges (the shoot animation
+#   holds on its charge frame for Tuning.tank_charge_time), then twinkles as the missile comes
+#   out, aimed at where the player is then: it flies straight from there and doesn't home (see
+#   TankMissile). It hits hard, but the player can bat it back with the sword like a fireball,
+#   and it flies straight back at the tank for Tuning.tank_missile_reflected_damage.
 
-const MISSILE_SCENE := preload("res://src/projectiles/TankMissile.tscn")
+const CANNON_SCENE := preload("res://src/projectiles/TankMissile.tscn")
 const CHARGE_FRAME := 2 # Shoot animation frame it holds on while the cannon charges
 const MUZZLE := Vector2(22, -10) # Facing right: the cannon's mouth, from the tank's origin
+const RACK := Vector2(-12, -18) # Facing right: the missile rack on its back, from its origin
 const FIRE_KICK := 40.0 # Pixels/sec the shot shoves the tank back
 
-var _missile: Projectile # Its missile still out; it won't fire another till it's gone
+var _missile: Projectile # Its cannon missile still out; it won't attack again till it's gone
+var _volley_next := false # Whether the attack under way is a volley (else the cannon)
 var _charge_timer: Timer
 
 @onready var _charge_sound: AudioStreamPlayer = $Charge
@@ -30,14 +36,23 @@ func _approach_distance() -> float:
 	return Tuning.tank_slime_approach
 
 func _can_attack() -> bool:
-	return !is_instance_valid(_missile)
+	return super() && !is_instance_valid(_missile)
 
 func _cooldown() -> float:
 	return Tuning.tank_fire_cooldown
 
+func _tube_tip() -> Vector2:
+	return RACK
+
+func _start_attack() -> void:
+	_volley_next = randf() < Tuning.tank_volley_chance
+	super()
+
+# A volley goes straight through the shoot animation; the cannon stops to charge.
 func _on_frame_changed() -> void:
 	super()
-	if _animation_is("shoot") && animator.frame == CHARGE_FRAME && _charge_timer.is_stopped():
+	if _animation_is("shoot") && !_volley_next && animator.frame == CHARGE_FRAME \
+			&& _charge_timer.is_stopped():
 		animator.pause()
 		Juice.play(_charge_sound, 0.04)
 		_charge_timer.start(Tuning.tank_charge_time / ground_factor())
@@ -49,11 +64,20 @@ func _end_charge() -> void:
 func is_charging() -> bool:
 	return !_charge_timer.is_stopped()
 
+func is_volleying() -> bool:
+	return _volley_next
+
 func _shoot() -> void:
+	if _volley_next:
+		super()
+	else:
+		_fire_cannon()
+
+func _fire_cannon() -> void:
 	var muzzle := MUZZLE
 	if direction == Direction.LEFT:
 		muzzle.x = -muzzle.x
-	var missile: Projectile = MISSILE_SCENE.instantiate()
+	var missile: Projectile = CANNON_SCENE.instantiate()
 	_missile = missile
 	room.add_child(missile)
 	missile.position = room.clamp_to_floor(position + muzzle, Projectile.SPAWN_MARGIN)
@@ -63,6 +87,8 @@ func _shoot() -> void:
 	missile.speed = Tuning.tank_missile_speed
 	missile.shooter = self # Batted back, it flies at this tank
 	missile.launch_at(player)
+	# The usual parry twinkle, as the missile comes out: it can be batted back.
+	Juice.twinkle(self, muzzle)
 	Juice.play(_fire_sound, 0.05)
 	Juice.shake(Juice.SHAKE_LIGHT)
 	Juice.burst(room, global_position + muzzle, Color(1, 0.85, 0.4), 8, 70.0,
@@ -71,6 +97,7 @@ func _shoot() -> void:
 
 func _on_reset() -> void:
 	super()
+	_volley_next = false
 	_charge_timer.stop()
 	if is_instance_valid(_missile):
 		_missile.queue_free()
