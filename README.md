@@ -313,7 +313,10 @@ dying) goes back to the editor with the design intact. **Export** writes the des
 plain-text grid to a `room_designs` folder and copies it to the clipboard, ready to be turned
 into a scene in `src/world/rooms/`. Run from source, the folder is in the project; in an
 exported build it sits beside the game's executable (or in the user data folder if that one
-can't be written to). **Open folder** opens it.
+can't be written to). **Open folder** opens it. **Import** opens an exported file again
+(or drop one onto the window) so a room can be changed after it's been exported; it
+replaces the current design, and Ctrl+Z brings the old one back. Exports from older
+versions of the room creator load too, with anything they didn't have left at its default.
 
 ### Special tiles
 

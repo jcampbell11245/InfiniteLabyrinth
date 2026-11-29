@@ -93,6 +93,7 @@ const SERVER_DEFAULT_RADIUS := 120.0
 const SERVER_DEFAULTS := {"buff": ServerBuff.RANDOM, "pool": ["attack", "defense", "speed"], "whole_room": false}
 
 const NEIGHBOURS: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+const NO_INDEX := Vector2i(-1, -1) # Not a floor cell
 
 # The design open in the room creator. Kept here so it survives the trip to the
 # play-test and back.
@@ -726,6 +727,143 @@ func to_text() -> String:
 			words.append(",".join(PackedStringArray(server.pool)))
 		lines.append(" ".join(words))
 	return "\n".join(lines) + "\n"
+
+# --- Import ---
+# Reads back a file written by to_text, so an exported room can be opened in the room
+# creator again. Older exports (lower versions) load too: anything they don't have keeps
+# its default.
+
+const CLEAR_CONDITIONS: Array[String] = ["none", "enemies", "switches"]
+# Lines of these sections, after their "name:" line, each describe one cell (see to_text).
+const CELL_SECTIONS: Array[String] = ["detection_radius", "facing", "pilot", "roaming", "servers"]
+
+# Fills this design (a new one) from `text`. Returns "" if it read, or what was wrong.
+func read_text(text: String) -> String:
+	var cell_chars := {}
+	for kind: int in CELL_CHARS:
+		cell_chars[CELL_CHARS[kind]] = kind
+	var object_kinds := {}
+	for kind: String in OBJECT_CHARS:
+		object_kinds[OBJECT_CHARS[kind]] = kind
+	var rows: Array[String] = []
+	var in_grid := false
+	var section := ""
+	var cell_lines := {} # Section name -> its lines, read once the grid is in
+	for raw_line in text.split("\n"):
+		var line := raw_line.strip_edges()
+		# A pitfall is "#", so a grid row can start like a comment; rows have no spaces.
+		if in_grid && rows.size() < SIZE && line.length() > 0 && !line.contains(" "):
+			if line.length() != SIZE:
+				return "Grid row %d is %d cells wide, not %d" % [rows.size() + 1, line.length(), SIZE]
+			rows.append(line)
+			continue
+		in_grid = false
+		if line.is_empty() || line.begins_with("#"):
+			continue
+		var colon := line.find(":")
+		var key := line.left(colon) if colon > 0 else ""
+		if key == "grid":
+			in_grid = true
+			section = ""
+		elif key in CELL_SECTIONS:
+			section = key
+			cell_lines[section] = []
+		elif section != "" && colon < 0:
+			(cell_lines[section] as Array).append(line)
+		elif colon > 0:
+			section = ""
+			var problem := _read_setting(key, line.substr(colon + 1).strip_edges())
+			if problem != "":
+				return problem
+	if rows.size() < SIZE:
+		return "No %dx%d grid in the file" % [SIZE, SIZE] if rows.is_empty() \
+			else "The grid has %d rows, not %d" % [rows.size(), SIZE]
+	for y in range(SIZE):
+		for x in range(SIZE):
+			var character := rows[y][x]
+			var index := Vector2i(x, y)
+			if object_kinds.has(character):
+				set_object(index, object_kinds[character])
+			elif cell_chars.has(character):
+				set_cell(index, cell_chars[character])
+			else:
+				return "Unknown cell \"%s\" at %d,%d" % [character, x, y]
+	for name: String in cell_lines:
+		for line: String in cell_lines[name]:
+			_read_cell_line(name, line.split(" ", false))
+	return ""
+
+# One "key: value" line from the top of the file. Returns "" or what was wrong.
+func _read_setting(key: String, value: String) -> String:
+	match key:
+		"floor_size":
+			if value.to_int() != SIZE:
+				return "The room is %s cells across; the room creator makes %d" % [value, SIZE]
+		"completion":
+			if value in CLEAR_CONDITIONS:
+				clear_by = value
+		"floors":
+			floors = 0
+			for word in value.split(",", false):
+				var n := word.strip_edges().to_int()
+				if n >= 1 && n <= Room.FLOOR_CHOICES:
+					set_floor(n, true)
+		"brightness":
+			if value.is_valid_float():
+				brightness = value.to_float()
+	return ""
+
+# One line of a per-cell section: "column,row" then what's set for the object there. Lines
+# for cells without a fitting object are skipped, as the setters do.
+func _read_cell_line(section: String, words: PackedStringArray) -> void:
+	if words.is_empty():
+		return
+	var index := _read_index(words[0])
+	if !objects.has(index):
+		return
+	match section:
+		"detection_radius":
+			if words.size() > 1 && has_radius(objects[index]):
+				set_radius(index, words[1].to_float())
+		"facing":
+			if words.size() > 1:
+				set_facing(index, words[1])
+		"pilot":
+			set_pilot(index, true)
+		"roaming":
+			if words.size() < 2:
+				return
+			set_roam_mode(index, words[1])
+			if roam_mode(index) == "path":
+				for word in words.slice(2):
+					var cell := _read_index(word)
+					if in_floor(cell):
+						(roams[index].points as Array).append(cell)
+			elif roam_mode(index) == "area" && words.size() >= 4:
+				var first := _read_index(words[2])
+				var last := _read_index(words[3])
+				set_area(index, Rect2i(first, last - first + Vector2i.ONE))
+		"servers":
+			if words.size() < 3 || !servers.has(index):
+				return
+			set_server_buff(index, words[1])
+			set_server_whole_room(index, words[2] == "room")
+			if words[2] != "room":
+				set_radius(index, words[2].to_float())
+			if words.size() > 3:
+				var pool := words[3].split(",", false)
+				for kind_name: String in ["attack", "defense", "speed"]:
+					set_server_pool(index, kind_name, true) # Every kind in, so none is the last left
+				for kind_name: String in ["attack", "defense", "speed"]:
+					if !pool.has(kind_name):
+						set_server_pool(index, kind_name, false)
+
+# "column,row" as a floor index, or NO_INDEX if it isn't one.
+static func _read_index(word: String) -> Vector2i:
+	var parts := word.split(",")
+	if parts.size() != 2 || !parts[0].is_valid_int() || !parts[1].is_valid_int():
+		return NO_INDEX
+	return Vector2i(parts[0].to_int(), parts[1].to_int())
 
 # Floor indices, top row first, left to right.
 static func _sorted(indices: Array) -> Array:
