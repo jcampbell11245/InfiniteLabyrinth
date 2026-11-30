@@ -177,10 +177,11 @@ func _on_room_entered(id: int) -> void:
 
 # --- Noticing the player (as MeleeEnemy) ---
 
-# Within detection_radius, in front or to the side.
+# Within detection_radius, in front or to the side, with no wall in the way. It flies, so
+# pits don't hide the player from it (see Enemy.can_notice_player).
 func _sees_player_nearby() -> bool:
 	var offset := _to_player()
-	return offset.length() <= detection_radius && Direction.to_vector(direction).dot(offset) >= 0
+	return offset.length() <= detection_radius && Direction.to_vector(direction).dot(offset) >= 0 		&& can_notice_player()
 
 # Noticed the player: so does everyone else in the room within Tuning.alert_radius.
 func _alert_pack() -> void:

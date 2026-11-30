@@ -272,7 +272,9 @@ can also be placed over a pit; anything else under an enemy, and any tile under 
 is cleared to plain floor.
 Hover a tile's button to see what it does (see [Special tiles](#special-tiles)). A goblin, knight, dragon or centaur you place, or click with the **Select** tool, shows its detection
 radius as a circle (default 64 px); drag the circle's edge to resize it. The shaded half is
-the side it watches, since enemies can't see behind themselves. Wizards have no radius: they
+the side it watches, since enemies can't see behind themselves, nor through inner walls or
+stalagmites; goblins, knights and centaurs also ignore a player on floor that pits cut off
+from theirs (dragons fly, so pits don't hide you from them). Wizards have no radius: they
 react to the player anywhere in the room. In room scenes the value is each enemy's
 `detection_radius`.
 

@@ -89,6 +89,8 @@ var _pending_volley := -1 # Id of the fan whose first blast is being resolved (n
 # How strongly each server boost is on it, by ServerBuff.Kind: 0 none, 1 full, between for a
 # floor server's share (see ServerBuff). Kept up to date every frame by a ServerBuff.Watcher.
 var _buffs: Array[float] = [0.0, 0.0, 0.0]
+var _could_notice := false # Last answer of can_notice_player
+var _sight_frame := -1 # Physics frame it was worked out in
 
 @onready var player: Player = Game.player
 @onready var room: Room = get_parent()
@@ -377,6 +379,22 @@ func _spin_stun_time() -> float:
 
 func is_player_in_room() -> bool:
 	return player.current_room == room.room_id
+
+# Whether it could notice the player by sight (MeleeEnemy, Wyrm): false when a wall or
+# stalagmite stands between them (RoomNav.has_line_of_sight), or, for an enemy that walks,
+# when pits cut its floor off from the player's (RoomNav.same_island), as there'd be no way
+# to reach them. Flyers cross pits, so only walls hide the player from them. Worked out once
+# a physics frame, as the pathfinding it asks is built from the physics world; called
+# outside one, it gives the last answer.
+func can_notice_player() -> bool:
+	var frame := Engine.get_physics_frames()
+	if Engine.is_in_physics_frame() && _sight_frame != frame:
+		_sight_frame = frame
+		var nav := room.nav()
+		var from := room.to_local(feet_position())
+		var to := room.to_local(player.global_position + Player.FEET)
+		_could_notice = nav.has_line_of_sight(from, to) && (flies() || nav.same_island(from, to))
+	return _could_notice
 
 # --- Special floor tiles (see SpecialTiles) ---
 

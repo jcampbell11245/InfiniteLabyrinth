@@ -2,8 +2,11 @@ class_name MeleeEnemy
 extends Enemy
 
 # Goblin and Knight. Once the player comes within its detection_radius, or hits it from anywhere
-# (an arrow from across the room), it fights until the player leaves the room. A knight
-# (only_hit_during_attack) blocks any hit that lands outside its slash and is stunned for
+# (an arrow from across the room), it fights until the player leaves the room. It doesn't
+# see through walls or stalagmites, nor notice a player on floor that pits cut off from its
+# own (see Enemy.can_notice_player).
+#
+# A knight (only_hit_during_attack) blocks any hit that lands outside its slash and is stunned for
 # Tuning.knight_block_stun afterwards. Knights sit out guarding and chip damage, which are
 # goblins only. Their slash hitbox is traced round their slash art for each facing
 # (slash_boxes) rather than grown to cover the player's sword reach (_cover_player_reach).
@@ -300,11 +303,12 @@ func attack() -> void:
 func is_detected() -> bool:
 	return room.player_active && is_player_in_room() && (noticed || _sees_player_nearby())
 
-# Within detection_radius, in front or to the side. Nothing covers behind, so the player
+# Within detection_radius, in front or to the side, with no wall in the way and no pit
+# cutting it off from the player (can_notice_player). Nothing covers behind, so the player
 # can still sneak up for a hit.
 func _sees_player_nearby() -> bool:
 	var offset := _to_player()
-	return offset.length() <= detection_radius && Direction.to_vector(direction).dot(offset) >= 0
+	return offset.length() <= detection_radius && Direction.to_vector(direction).dot(offset) >= 0 		&& can_notice_player()
 
 # Noticed the player: so does everyone else in the room within Tuning.alert_radius.
 func _alert_pack() -> void:

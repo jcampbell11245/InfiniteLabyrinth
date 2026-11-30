@@ -14,6 +14,10 @@ extends RefCounted
 # blocked: they don't count as open for walking straight or picking a spot, and paths cost
 # Tuning.trap_avoid_weight times as much through them, so enemies go round unless the way
 # round is much longer, then cut across. Cracked floor that gives way is blocked while it's a hole.
+#
+# It also answers what enemies can see and reach, for noticing the player (MeleeEnemy, Wyrm):
+# walls and stalagmites block sight but pits don't (has_line_of_sight), and floor cut off by
+# pits all round is an island of its own that walkers can't get off (same_island).
 
 # Physics layers that stop an enemy's feet: general walls and rocks, pitfalls, wall tops.
 const SOLID_MASK := (1 << (Constants.Layer.GENERAL - 1)) | (1 << (Constants.Layer.PITFALL - 1)) \
@@ -21,10 +25,15 @@ const SOLID_MASK := (1 << (Constants.Layer.GENERAL - 1)) | (1 << (Constants.Laye
 const PROBE_SIZE := Vector2(16, 16) # Pixels; a cell is blocked if this much of its middle hits something
 const LINE_STEP := 4.0 # Pixels between the checks along a straight walk
 const FEET_HALF_WIDTH := 6.0 # Pixels either side of a walk's line that must be clear too
+# Physics layers that block sight: walls, wall tops, stalagmites. Not pits.
+const SIGHT_MASK := (1 << (Constants.Layer.GENERAL - 1)) | (1 << (Constants.Layer.TOP_TILES - 1))
+const SIGHT_STEP := 6.0 # Pixels between the checks along a line of sight
 
 var _grid := AStarGrid2D.new()
 var _region: Rect2i
 var _avoided := {} # Cell -> true for special tiles enemies keep off
+var _sight_blocked := {} # Cell -> true for blocked cells that also block sight (not pits)
+var _islands := {} # Open cell -> island number; built when first asked, cleared when a cell opens or closes
 
 func _init(room: Room) -> void:
 	var cell := Room.CELL_SIZE
@@ -51,6 +60,10 @@ func _init(room: Room) -> void:
 			query.transform = Transform2D(0, room.to_global(centre))
 			if !space.intersect_shape(query, 1).is_empty():
 				_grid.set_point_solid(Vector2i(x, y))
+				query.collision_mask = SIGHT_MASK
+				if !space.intersect_shape(query, 1).is_empty():
+					_sight_blocked[Vector2i(x, y)] = true
+				query.collision_mask = SOLID_MASK
 	var special := room.get_node_or_null(SpecialTiles.NODE_NAME) as SpecialTiles
 	if special != null:
 		for avoided in special.avoided_cells():
@@ -80,6 +93,7 @@ func set_avoided(cell: Vector2i, on: bool) -> void:
 func set_blocked(cell: Vector2i, on: bool) -> void:
 	if _region.has_point(cell):
 		_grid.set_point_solid(cell, on)
+		_islands.clear()
 
 func is_avoided(point: Vector2) -> bool:
 	return _avoided.has(_cell_of(point))
@@ -123,6 +137,52 @@ func is_clear_line(from: Vector2, to: Vector2) -> bool:
 			if cell != start && _avoided.has(cell):
 				return false
 	return true
+
+# True when nothing that blocks sight (a wall, a stalagmite) lies on the straight line from
+# `from` to `to` (room-local pixels). Pits don't block it. The cells at either end don't
+# count, so someone brushing a wall can still be seen.
+func has_line_of_sight(from: Vector2, to: Vector2) -> bool:
+	var along := to - from
+	var steps := maxi(1, ceili(along.length() / SIGHT_STEP))
+	var start := _cell_of(from)
+	var end := _cell_of(to)
+	for i in range(1, steps):
+		var cell := _cell_of(from + along * (float(i) / steps))
+		if cell != start && cell != end && _sight_blocked.has(cell):
+			return false
+	return true
+
+# True when feet at `a` could walk to `b` (room-local pixels): both on the same stretch of
+# floor, not cut apart by pits, walls or rocks. A point over a pit edge or a rock counts as
+# the open cell nearest it; one with no open floor near it is never on the same island.
+func same_island(a: Vector2, b: Vector2) -> bool:
+	var cell_a: Variant = _open_near(_cell_of(a))
+	var cell_b: Variant = _open_near(_cell_of(b))
+	if cell_a == null || cell_b == null:
+		return false
+	if _islands.is_empty():
+		_find_islands()
+	return _islands.get(cell_a, -1) == _islands.get(cell_b, -2)
+
+# Numbers every open cell by the stretch of floor it's on, flooding out across the four
+# sides of each (the paths never cut a corner between two blocked cells either).
+func _find_islands() -> void:
+	var island := 0
+	for y in range(_region.position.y, _region.end.y):
+		for x in range(_region.position.x, _region.end.x):
+			var seed_cell := Vector2i(x, y)
+			if _grid.is_point_solid(seed_cell) || _islands.has(seed_cell):
+				continue
+			_islands[seed_cell] = island
+			var stack: Array[Vector2i] = [seed_cell]
+			while !stack.is_empty():
+				var cell: Vector2i = stack.pop_back()
+				for side: Vector2i in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+					var next := cell + side
+					if _region.has_point(next) && !_grid.is_point_solid(next) && !_islands.has(next):
+						_islands[next] = island
+						stack.append(next)
+			island += 1
 
 # `point` if it's on open floor, otherwise the centre of the nearest unblocked cell, or
 # null if the whole floor is blocked.

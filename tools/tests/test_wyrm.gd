@@ -89,6 +89,7 @@ func test_charging_into_a_wall_dazes_it() -> void:
 	design.set_cell(Vector2i(7, 6), RoomDesign.Cell.INNER_WALL)
 	var wyrm := await boot_dragon("wyrm", design)
 	var room := wyrm.room
+	wyrm.noticed = true # The rock stands between it and the player's way in, hiding them
 	# It circles before charging, so wherever it sets off from, put it in line with the rock,
 	# just to its right, charging left at a player beyond it.
 	for i in 300:
