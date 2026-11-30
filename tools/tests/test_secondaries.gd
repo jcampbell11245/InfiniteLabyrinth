@@ -340,26 +340,40 @@ func test_all_four_secondaries_spend_one_shared_arrow() -> void:
 	Input.action_release("ranged_attack")
 
 # Door blocks are invisible StaticBody2Ds that keep enemies under the arch. Player shots
-# used to die against them in hallways; enemy shots should still be stopped.
+# used to die against them in hallways; enemy shots should still be stopped. Each shot is
+# fired at a block from two squares away (Projectile._check_walls finds it ahead of the shot).
 func test_player_shots_pass_door_blockers() -> void:
 	var room := await _empty_room()
 	var blocker := StaticBody2D.new()
 	blocker.name = "DoorBlockerTEST"
 	blocker.collision_layer = 1 << (Constants.Layer.TOP_TILES - 1)
 	blocker.collision_mask = 0
+	var shape := CollisionShape2D.new()
+	shape.shape = RectangleShape2D.new()
+	(shape.shape as RectangleShape2D).size = Vector2.ONE * Room.CELL_SIZE
+	blocker.add_child(shape)
+	blocker.position = RoomDesign.cell_centre(BLOCK_AT)
 	room.add_child(blocker)
 	for path: String in [ARROW, MAGIC_BLAST, ROCK, AXE]:
-		var shot: Projectile = (load(path) as PackedScene).instantiate()
-		room.add_child(shot)
-		shot._on_hitbox_hit(blocker)
-		await _physics(1)
-		expect(!shot.is_queued_for_deletion(),
-			"%s flies on through the doorway" % shot.get_name())
-	var fireball: Projectile = (load(FIREBALL) as PackedScene).instantiate()
-	room.add_child(fireball)
-	fireball._on_hitbox_hit(blocker)
-	await _physics(1) # Deflectable shots settle their contacts at the end of the frame
-	expect(fireball._hit, "an enemy shot still breaks on the block")
+		var shot: Variant = await _fire_at_block(room, path)
+		expect(is_instance_valid(shot) && !shot.is_queued_for_deletion() && !shot._hit,
+			"%s flies on through the doorway" % path.get_file())
+		if is_instance_valid(shot):
+			shot.queue_free()
+	var fireball: Variant = await _fire_at_block(room, FIREBALL)
+	expect(!is_instance_valid(fireball) || fireball._hit, "an enemy shot still breaks on the block")
+
+const BLOCK_AT := Vector2i(6, 3) # Away from the player, who starts on row 6
+const BLOCK_FRAMES := 30 # Long enough for the slowest shot to reach the block, too short to cross the room
+
+# A `path` shot fired right at the block from two squares to its left, BLOCK_FRAMES later.
+func _fire_at_block(room: Room, path: String) -> Variant:
+	var shot: Projectile = (load(path) as PackedScene).instantiate()
+	room.add_child(shot)
+	shot.position = RoomDesign.cell_centre(BLOCK_AT - Vector2i(2, 0))
+	shot.direction = Direction.RIGHT
+	await _physics(BLOCK_FRAMES)
+	return shot
 
 func _empty_room() -> Room:
 	Overworld.test_design = RoomDesign.new()

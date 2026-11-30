@@ -12,6 +12,9 @@ extends CharacterBody2D
 const SPAWN_MARGIN := 5.0 # Distance from walls to keep the spawn point, covering the hitbox
 # Physics layers of what stops a shot that isn't a target: stalagmites (general), walls (top tiles)
 const WALL_MASK := (1 << (Constants.Layer.GENERAL - 1)) | (1 << (Constants.Layer.TOP_TILES - 1))
+const NOSE_LEAD := 1.0 # Pixels ahead of the hitbox's front edge where walls are looked for
+const GRAZE_DEPTH := 16 # Pixels down a shot spawned in a wall looks for open floor (see Walls below)
+const WALL_HITS := 8 # Most colliders read at the nose; door blocks can share a point with a wall
 
 @export var speed: float # Pixels/sec
 @export var rotates: bool # Turn the sprite to face `direction` (art faces left)
@@ -46,49 +49,104 @@ var homing_target: Node2D
 var shooter: Node2D # The wizard that cast it, homed on once the player hits it back
 var _heading := Vector2.ZERO # Free direction of travel while homing or after; ZERO uses `direction`
 
+# Walls: a shot breaks on a wall (or stalagmite) only when its front runs into one, found by
+# looking just ahead of its hitbox each physics frame (_check_walls), not when its hitbox
+# merely touches one. So a shot flying along a wall, its side brushing it, flies on.
+#
+# Shots spawn at the shooter's origin, which is above their feet: standing right under a
+# wall, that's inside the wall's art. A shot whose front starts in a wall is grazing: it
+# looks for walls _graze_drop pixels lower too, the least drop (up to GRAZE_DEPTH) that is
+# open floor, so it can run along the wall it was fired under but still breaks on a wall
+# across its way at floor level, and on the wall it was fired under if fired into it. It
+# keeps looking there for the rest of its flight, since at its own height there's a gap in
+# the corner where the wall it runs along meets the next. Its front coming out of the wall
+# and running into another breaks it as for any shot. Nowhere open within reach: it breaks.
+var _graze_drop := -1 # Pixels; -1 until worked out on its first physics frame, 0 if not grazing
+var _nose_in_wall := false # A grazing shot's front was in a wall last frame
+
 func _ready() -> void:
 	$ExistenceTime.start(Tuning.projectile_lifetime)
 	add_to_group(SpecialTiles.PROJECTILE_GROUP) # So teleporters can find it
-
-# Moves it sideways to its flight, by the least whole pixels up to `max_shift`, until its
-# hitbox touches no wall or stalagmite. The player's arrows spawn at their origin, which is
-# above their feet: standing right under a wall, that's inside the wall's art, and an arrow
-# shot along the wall would break the moment it appeared. Call it in a physics frame, once
-# `direction` is set; it stays put if nowhere within reach is clear.
-func nudge_clear_of_walls(hitbox_path: NodePath, max_shift: float) -> void:
-	var shape_node := get_node(hitbox_path) as CollisionShape2D
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = shape_node.shape
-	query.collision_mask = WALL_MASK
-	query.collide_with_areas = false
-	var space := get_world_2d().direct_space_state
-	var across := Direction.to_vector(direction).orthogonal()
-	var start := global_position
-	for shift in range(0, int(max_shift) + 1):
-		for side: float in ([1.0] if shift == 0 else [1.0, -1.0]):
-			var at := start + across * shift * side
-			query.transform = Transform2D(shape_node.global_rotation, at + shape_node.global_position - start)
-			if !_touches_wall(space.intersect_shape(query, 8)):
-				global_position = at
-				return
-
-func _touches_wall(hits: Array[Dictionary]) -> bool:
-	for hit in hits:
-		var node := hit.collider as Node2D
-		if node != null && !_passes_door_blocker(node):
-			return true
-	return false
 
 func _physics_process(delta: float) -> void:
 	if free_in_end_room && Game.player.current_room == Constants.END_ROOM:
 		queue_free()
 
+	if _graze_drop < 0:
+		_start_grazing()
 	if _heading == Vector2.ZERO:
 		velocity = Direction.to_vector(direction) * speed
 	else:
 		_steer(delta)
 		velocity = _heading * speed
 	move_and_slide()
+	_check_walls()
+
+# Spawned with its front in a wall: works out how far below to look for walls instead (see
+# Walls above).
+func _start_grazing() -> void:
+	_graze_drop = 0
+	var nose := _nose()
+	if !_wall_at(nose):
+		return
+	for drop in range(1, GRAZE_DEPTH + 1):
+		if !_wall_at(nose + Vector2.DOWN * drop):
+			_graze_drop = drop
+			_nose_in_wall = true
+			return
+	_impact()
+
+# Breaks on a wall its front has run into (see Walls above).
+func _check_walls() -> void:
+	if _hit || is_queued_for_deletion():
+		return
+	var nose := _nose()
+	var in_wall := _wall_at(nose)
+	if _graze_drop > 0:
+		var entered := in_wall && !_nose_in_wall # Out of the wall it started in, then into another
+		_nose_in_wall = in_wall
+		if entered || _wall_at(nose + Vector2.DOWN * _graze_drop):
+			_impact()
+	elif in_wall:
+		_impact()
+
+# Global point just ahead of the front of its hitbox, the way it's flying.
+func _nose() -> Vector2:
+	var shape_node := _hitbox().get_node("CollisionShape2D") as CollisionShape2D
+	var box := shape_node.global_transform * shape_node.shape.get_rect()
+	var ahead := _heading if _heading != Vector2.ZERO else Direction.to_vector(direction)
+	var reach := absf(ahead.x) * box.size.x / 2.0 + absf(ahead.y) * box.size.y / 2.0
+	return box.get_center() + ahead * (reach + NOSE_LEAD)
+
+# True when `point` is inside a wall or stalagmite this shot is stopped by. The hitbox's
+# mask says which (a boss laser flies over stalagmites); a player's shot ignores door blocks.
+func _wall_at(point: Vector2) -> bool:
+	var query := PhysicsPointQueryParameters2D.new()
+	query.position = point
+	query.collision_mask = _hitbox().collision_mask & WALL_MASK
+	query.collide_with_areas = false
+	for hit in get_world_2d().direct_space_state.intersect_point(query, WALL_HITS):
+		var node := hit.collider as Node2D
+		if node != null && _is_wall(node) && !_passes_door_blocker(node):
+			return true
+	return false
+
+func _hitbox() -> Area2D:
+	var hitbox := get_node_or_null("ArrowHitbox") as Area2D
+	return hitbox if hitbox != null else $ProjectileHitbox as Area2D
+
+# Walls and stalagmites (tiles), and other fixed bodies on their layers (door blocks, the end
+# room's key gate). Enemies and the player are on other layers, but checked by type anyway.
+func _is_wall(node: Node2D) -> bool:
+	if node is TileMap || node is TileMapLayer:
+		return true
+	var body := node as PhysicsBody2D
+	return body != null && !(body is Enemy) && !(body is Player) && (body.collision_layer & WALL_MASK) != 0
+
+# Contacts the hitbox signals ignore: walls, which _check_walls handles, and door blocks a
+# player's shot passes.
+func _ignores_contact(node: Node2D) -> bool:
+	return _is_wall(node) || _passes_door_blocker(node)
 
 # Aims it along a free vector, for shots that aren't limited to the four art directions
 # (the staff's spread). `direction` still follows the nearest one, for damage knockback.
@@ -163,7 +221,7 @@ func deflect(new_direction: String) -> void:
 
 # Enemy shots sit on the enemy projectile layer and look for the player; deflected ones
 # move to the arrow layer and look for enemies, like the player's arrows. Walls (top
-# tiles) and stalagmites (general) stop both. Deferred, since deflecting happens inside
+# tiles) and stalagmites (general) stop both (see _check_walls). Deferred, since deflecting happens inside
 # collision callbacks.
 func _set_hostile_to_player(hostile: bool) -> void:
 	hostile_to_player = hostile
@@ -193,7 +251,7 @@ func _passes_door_blocker(node: Node2D) -> bool:
 func _on_hitbox_hit(area_or_body: Node2D) -> void:
 	if _hit:
 		return
-	if _passes_door_blocker(area_or_body):
+	if _ignores_contact(area_or_body):
 		return
 	# A flying enemy's body is its shadow on the ground, below the sprite: only its hurtbox,
 	# up where it's drawn, can be hit. Otherwise a shot from below breaks on the shadow first.

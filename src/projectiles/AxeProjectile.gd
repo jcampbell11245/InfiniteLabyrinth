@@ -69,7 +69,7 @@ func _begin_return() -> void:
 func _on_hitbox_hit(area_or_body: Node2D) -> void:
 	if _hit:
 		return
-	if _passes_door_blocker(area_or_body):
+	if _ignores_contact(area_or_body): # Walls are found by Projectile._check_walls
 		return
 	var enemy := _enemy_owner(area_or_body)
 	if enemy != null && enemy.flies():
@@ -79,7 +79,7 @@ func _on_hitbox_hit(area_or_body: Node2D) -> void:
 	_contacts.append(area_or_body)
 
 # Enemies take the axe from their own hurtbox callback, so here it only needs to pick the
-# sword out of this frame's contacts. Anything else that isn't the player or theirs is a wall.
+# sword out of this frame's contacts. Anything else that isn't the player or theirs breaks it.
 func _resolve_contacts() -> void:
 	var touched := _contacts.duplicate()
 	_contacts.clear()
