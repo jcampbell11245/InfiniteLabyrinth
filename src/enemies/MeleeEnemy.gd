@@ -32,7 +32,8 @@ extends Enemy
 # Any other attack turns round if the player gets behind the enemy at any point in it,
 # windup or follow-through, carrying on the same swing; the blade is still live after the
 # strike, so a player who rolls through gets caught by it. Rolling through only beats
-# unparryable attacks.
+# unparryable attacks. Once the weapon comes to rest (blade_off_frame, knights) it's harmless,
+# on any swing, the same as in an unparryable attack's end lag.
 #
 # Double attacks (double_attack, goblins and dual knights): some swings,
 # Tuning.double_attack_chance of them (every one with always_double_attack), come with a
@@ -126,6 +127,10 @@ const ROAM_PICK_TRIES := 12 # Random spots tried for open floor before waiting a
 @export var double_attack := false # Some swings follow up when parried; see above
 @export var unparryable_attack := false # Some swings can't be parried; see above
 @export var always_double_attack := false # Every swing is a double attack (dual knight)
+# Slash frame from which the blade is harmless: the swing's arc is gone and the weapon rests
+# (knights: the same pose an unparryable swing freezes on for its end lag), so walking into
+# it doesn't hurt. -1 keeps it live until the slash returns to idle (goblins).
+@export var blade_off_frame := -1
 # Knights (only_hit_during_attack) block with a shield, so their blocks cost them nothing.
 # One without (the dual knight, two swords) still blocks but takes chip damage like a goblin.
 @export var has_shield := true
@@ -1007,6 +1012,8 @@ func _on_animated_sprite_2d_frame_changed() -> void:
 		hitbox.disabled = false
 	elif _animation_is("slash") && _unparryable && !_end_lagged && animator.frame == attack_end_frame - 1:
 		_start_end_lag()
+	if _animation_is("slash") && blade_off_frame >= 0 && animator.frame >= blade_off_frame:
+		hitbox.disabled = true
 
 # --- Group rushes (see AttackCoordinator) ---
 
