@@ -346,8 +346,12 @@ func _update_turn(coordinator: AttackCoordinator, attacker: bool) -> void:
 		coordinator.end_turn(self)
 		_was_attacker = false
 
+# A knight's attack cooldown runs out before its swing does, so without a pause after a light
+# swing it would wind straight up again at a player stepping in. A red swing has its end lag.
 func _on_swing_finished() -> void:
 	_swings_left -= 1
+	if only_hit_during_attack && !_unparryable:
+		attack_cooldown.start(maxf(attack_cooldown.time_left, Tuning.knight_light_recovery))
 	_combo_finished() # A pilot on it follows up, if it has one
 
 # Walks to the attack spot beside the player, then swings once lined up.

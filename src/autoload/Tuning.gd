@@ -79,6 +79,7 @@ var enemy_windup_multiplier := 1.0 # Random windup hold before the twinkle
 var unparryable_chance := 0.3 # Knight swings that glint red and can't be parried
 var unparryable_window := 0.5 # Seconds from the red twinkle to the strike, to roll behind in
 var heavy_end_lag := 1.0 # Seconds a knight stays frozen at the end of an unparryable attack
+var knight_light_recovery := 0.6 # Seconds after an ordinary (light) knight swing before it can start another, unless countering a hit
 var knight_counter_hold := 0.45 # Seconds of windup hold on a knight's counter, so its glint comes after the sword cooldown
 var double_attack_chance := 0.35 # Goblin swings that follow up with a second when parried
 var double_attack_hold := 0.65 # Seconds from parrying the first swing to the second's glint; outlasts the sword cooldown
@@ -415,6 +416,7 @@ const FIELDS := [
 	["Enemies", "unparryable_chance", "Knight unparryable attack chance", 0, 1, 0.05, "new (MeleeEnemy unparryable_attack)"],
 	["Enemies", "unparryable_window", "Knight unparryable: red star to strike (s)", 0.05, 2, 0.05, "new (Enemy._twinkle)"],
 	["Enemies", "heavy_end_lag", "Knight unparryable end lag (s)", 0, 5, 0.05, "new (MeleeEnemy._start_end_lag)"],
+	["Enemies", "knight_light_recovery", "Knight recovery after a light swing (s)", 0, 3, 0.05, "new (MeleeEnemy._on_swing_finished)"],
 	["Enemies", "knight_counter_hold", "Knight counter windup hold (s)", 0, 2, 0.05, "new (MeleeEnemy._counter)"],
 	["Enemies", "double_attack_chance", "Goblin double attack chance", 0, 1, 0.05, "new (MeleeEnemy double_attack)"],
 	["Enemies", "double_attack_hold", "Double attack follow-up hold (s)", 0, 2, 0.05, "new (MeleeEnemy._parried_follow_up)"],
