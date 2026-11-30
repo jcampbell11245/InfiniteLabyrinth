@@ -10,6 +10,8 @@ extends CharacterBody2D
 # has hit it back it is hostile to enemies instead of the player, and tinted to show it.
 
 const SPAWN_MARGIN := 5.0 # Distance from walls to keep the spawn point, covering the hitbox
+# Physics layers of what stops a shot that isn't a target: stalagmites (general), walls (top tiles)
+const WALL_MASK := (1 << (Constants.Layer.GENERAL - 1)) | (1 << (Constants.Layer.TOP_TILES - 1))
 
 @export var speed: float # Pixels/sec
 @export var rotates: bool # Turn the sprite to face `direction` (art faces left)
@@ -47,6 +49,35 @@ var _heading := Vector2.ZERO # Free direction of travel while homing or after; Z
 func _ready() -> void:
 	$ExistenceTime.start(Tuning.projectile_lifetime)
 	add_to_group(SpecialTiles.PROJECTILE_GROUP) # So teleporters can find it
+
+# Moves it sideways to its flight, by the least whole pixels up to `max_shift`, until its
+# hitbox touches no wall or stalagmite. The player's arrows spawn at their origin, which is
+# above their feet: standing right under a wall, that's inside the wall's art, and an arrow
+# shot along the wall would break the moment it appeared. Call it in a physics frame, once
+# `direction` is set; it stays put if nowhere within reach is clear.
+func nudge_clear_of_walls(hitbox_path: NodePath, max_shift: float) -> void:
+	var shape_node := get_node(hitbox_path) as CollisionShape2D
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = shape_node.shape
+	query.collision_mask = WALL_MASK
+	query.collide_with_areas = false
+	var space := get_world_2d().direct_space_state
+	var across := Direction.to_vector(direction).orthogonal()
+	var start := global_position
+	for shift in range(0, int(max_shift) + 1):
+		for side: float in ([1.0] if shift == 0 else [1.0, -1.0]):
+			var at := start + across * shift * side
+			query.transform = Transform2D(shape_node.global_rotation, at + shape_node.global_position - start)
+			if !_touches_wall(space.intersect_shape(query, 8)):
+				global_position = at
+				return
+
+func _touches_wall(hits: Array[Dictionary]) -> bool:
+	for hit in hits:
+		var node := hit.collider as Node2D
+		if node != null && !_passes_door_blocker(node):
+			return true
+	return false
 
 func _physics_process(delta: float) -> void:
 	if free_in_end_room && Game.player.current_room == Constants.END_ROOM:

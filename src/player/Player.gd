@@ -601,6 +601,8 @@ func _fire_arrow(charged: bool) -> void:
 	get_parent().add_child(arrow)
 	arrow.position = position
 	arrow.direction = direction
+	# Its feet are against the wall at worst, so somewhere between them and here is clear.
+	arrow.nudge_clear_of_walls(^"ArrowHitbox/CollisionShape2D", FEET.y)
 	arrow.damage = Tuning.arrow_damage * (Tuning.arrow_charge_multiplier if charged else 1.0) \
 		* curses.damage_dealt_multiplier()
 	arrow.speed = Tuning.arrow_speed

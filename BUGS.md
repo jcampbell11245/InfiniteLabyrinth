@@ -4,6 +4,10 @@
 
 ## Fixed
 
+- An arrow shot left or right while standing right under a wall (the top wall, or the
+  underside of an inner wall) broke the moment it appeared: it spawned at the player's
+  origin, above their feet and inside the wall's art. It now shifts the few pixels down (or
+  up) it needs to clear the wall before it flies.
 - A goblin, knight or centaur given a small detection radius in the room creator still saw
   the player from much further away: each also had a fixed detection area in its scene, and
   either one was enough. The goblin's reached about 128 px ahead, and orcs scale it to about
