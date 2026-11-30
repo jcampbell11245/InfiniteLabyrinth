@@ -1,9 +1,8 @@
 extends "res://tools/tests/test_case.gd"
 
-# Once a knight's sword comes to rest after a swing (MeleeEnemy.blade_off_frame), the blade
-# is harmless: walking into it doesn't hurt the player. That's the pose an unparryable swing
-# freezes on for its end lag, and the last pose of an ordinary swing. Before then, while the
-# arc is still showing, the blade still hits.
+# A knight's blade hits only while the sword is sweeping (attack_frame up to
+# MeleeEnemy.blade_off_frame). Once it has swung through and just its trail is fading, or it's
+# frozen in an unparryable swing's end lag, walking into it doesn't hurt the player.
 
 const ENEMY_AT := Vector2i(6, 6)
 
@@ -60,19 +59,19 @@ func test_walking_into_the_blade_in_end_lag_does_no_damage() -> void:
 	expect(!await walk_into_blade(knight), "walking into the resting blade doesn't hurt")
 	expect(knight.in_end_lag(), "still in end lag")
 
-func test_walking_into_the_resting_blade_after_an_ordinary_swing_does_no_damage() -> void:
+func test_walking_into_the_fading_trail_does_no_damage() -> void:
 	var knight: MeleeEnemy = await boot_knight()
 	await swing_until(knight, false,
 		func() -> bool: return knight.animator.frame >= knight.blade_off_frame)
 	expect(knight._animation_is("slash") && knight.animator.frame >= knight.blade_off_frame,
-		"an ordinary swing with its sword at rest")
+		"an ordinary swing, swung through")
 	expect(!knight._unparryable, "not a red swing")
-	expect(!await walk_into_blade(knight), "walking into the resting blade doesn't hurt")
+	expect(!await walk_into_blade(knight), "walking into the trail doesn't hurt")
 
-func test_the_blade_still_hits_while_the_arc_shows() -> void:
+func test_the_blade_hits_while_sweeping() -> void:
 	var knight: MeleeEnemy = await boot_knight()
 	await swing_until(knight, false,
 		func() -> bool: return knight.animator.frame > knight.attack_frame)
 	expect(knight.animator.frame > knight.attack_frame
-		&& knight.animator.frame < knight.blade_off_frame, "in the follow-through")
-	expect(await walk_into_blade(knight), "walking into the arc hurts")
+		&& knight.animator.frame < knight.blade_off_frame, "mid-sweep")
+	expect(await walk_into_blade(knight), "walking into the sweep hurts")
