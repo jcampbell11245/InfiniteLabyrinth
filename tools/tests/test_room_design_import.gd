@@ -88,6 +88,29 @@ func test_flying_enemies_hover_over_pits() -> void:
 	design.set_cell(cell, RoomDesign.Cell.PIT)
 	expect(!design.objects.has(cell), "and a pit painted under a goblin knocks it off")
 
+# Tiles and traps don't touch flyers, so wyrms and wyverns can be placed on any special tile,
+# and the tile survives an export and import.
+func test_flying_enemies_hover_over_special_tiles() -> void:
+	var design := RoomDesign.new()
+	var tiles: Array = RoomDesign.SPECIAL_FRAMES.keys()
+	for column in tiles.size():
+		var tile := tiles[column] as RoomDesign.Cell
+		for row in RoomDesign.FLYING_KINDS.size():
+			var kind := RoomDesign.FLYING_KINDS[row]
+			var cell := Vector2i(column, row)
+			design.set_cell(cell, tile)
+			design.set_object(cell, kind)
+			expect_equal(design.get_cell(cell), tile, "a %s placed on tile %d keeps it" % [kind, tile])
+			design.set_cell(cell, tile)
+			expect_equal(design.objects.get(cell, ""), kind, "painting tile %d under a %s keeps it" % [tile, kind])
+	var imported := RoomDesign.new()
+	expect_equal(imported.read_text(design.to_text()), "", "the export reads without a problem")
+	expect_equal(imported.snapshot(), design.snapshot(), "every flyer keeps its tile through an import")
+	var cell := Vector2i(0, RoomDesign.SIZE - 1)
+	design.set_cell(cell, RoomDesign.Cell.SPIKES)
+	design.set_object(cell, "goblin")
+	expect_equal(design.get_cell(cell), RoomDesign.Cell.FLOOR, "a goblin put on spikes still clears them")
+
 func test_old_export_loads_with_defaults() -> void:
 	# A version 1 file: no floors, brightness, facing, pilot or servers sections.
 	var rows := PackedStringArray()

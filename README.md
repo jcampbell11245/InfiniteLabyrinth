@@ -268,7 +268,8 @@ hobgoblins, pilots, knights, dual knights, wizards, warlocks, necromancers, wyrm
 taurtaurs, servers, rocket slimes, tank slimes) and switches;
 right-click erases (an enemy first, then the tile under it).
 Enemies can stand on slick, slow, speed and paste tiles, and wyrms and wyverns (which fly)
-can also be placed over a pit; anything else under an enemy, and any tile under a switch,
+can also be placed over a pit or on any special tile or trap (none of them affect a flyer);
+anything else under an enemy, and any tile under a switch,
 is cleared to plain floor.
 Hover a tile's button to see what it does (see [Special tiles](#special-tiles)). A goblin, knight, dragon or centaur you place, or click with the **Select** tool, shows its detection
 radius as a circle (default 64 px); drag the circle's edge to resize it. The shaded half is

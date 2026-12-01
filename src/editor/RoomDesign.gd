@@ -36,11 +36,14 @@ const SPECIAL_FRAMES := {
 # Special tiles an enemy can be placed on: the ones that only change how it moves (and
 # paste, which holds it where it stands). Switches still need plain floor.
 const ENEMY_GROUND: Array[Cell] = [Cell.SLICK, Cell.SLOW, Cell.FAST, Cell.PASTE]
-# Enemies that fly (Enemy.flies), so they can also be placed over a pit.
+# Enemies that fly (Enemy.flies), so they can also be placed over a pit or any special tile:
+# tiles and traps don't touch them (SpecialTiles._affects).
 const FLYING_KINDS: Array[String] = ["wyrm", "wyvern"]
-# Names of the ground an enemy can stand on, in the export's ground: section.
+# Names of the ground an enemy can stand on, in the export's ground: section (one word each).
 const GROUND_NAMES := {Cell.SLICK: "slick", Cell.SLOW: "slow", Cell.FAST: "speed", Cell.PASTE: "paste",
-	Cell.PIT: "pit"}
+	Cell.PIT: "pit", Cell.WIRES: "wires", Cell.SPIKES: "spikes", Cell.CRACKED: "cracked",
+	Cell.PLATE: "plate", Cell.TELEPORT_1: "teleporter1", Cell.TELEPORT_2: "teleporter2",
+	Cell.TELEPORT_3: "teleporter3", Cell.TELEPORT_4: "teleporter4"}
 const TELEPORTS: Array[Cell] = [Cell.TELEPORT_1, Cell.TELEPORT_2, Cell.TELEPORT_3, Cell.TELEPORT_4]
 const TELEPORT_NAMES: Array[String] = ["red dot", "blue triangle", "green square", "yellow diamond"]
 
@@ -168,10 +171,10 @@ static func is_walkable(kind: Cell) -> bool:
 	return kind != Cell.PIT && kind != Cell.STALAGMITE && kind != Cell.INNER_WALL
 
 # Whether an object of `kind` can stand on ground of `cell` (see ENEMY_GROUND), or hover
-# over it, for a flying enemy over a pit.
+# over it, for a flying enemy over a pit or any special tile.
 static func can_stand_on(kind: String, cell: Cell) -> bool:
 	return cell == Cell.FLOOR || (kind != "switch" && cell in ENEMY_GROUND) \
-		|| (cell == Cell.PIT && kind in FLYING_KINDS)
+		|| (kind in FLYING_KINDS && (cell == Cell.PIT || is_special(cell)))
 
 # Sets the ground on `index`. Ground the object standing there can't stand on knocks it off.
 func set_cell(index: Vector2i, kind: Cell) -> void:
@@ -698,8 +701,9 @@ func to_text() -> String:
 			row += OBJECT_CHARS[objects[index]] if objects.has(index) else CELL_CHARS[get_cell(index)]
 		lines.append(row)
 	lines.append("# The tile under each enemy not on plain floor, by floor cell as column,row: slick, slow,")
-	lines.append("# speed or paste (painted on the SpecialTiles layer under the enemy), or pit (a pitfall with")
-	lines.append("# no floor tile, under a wyrm or wyvern flying over it).")
+	lines.append("# speed or paste (painted on the SpecialTiles layer under the enemy); or, under a wyrm or")
+	lines.append("# wyvern flying over it, pit (a pitfall with no floor tile) or any other special tile:")
+	lines.append("# wires, spikes, cracked, plate or teleporter1-4.")
 	lines.append("ground:")
 	for index: Vector2i in _sorted(objects.keys()):
 		if GROUND_NAMES.has(get_cell(index)):
