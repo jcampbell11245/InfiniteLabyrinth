@@ -19,6 +19,7 @@ enum Cell {
 	INNER_WALL,
 	CONVEYOR_UP, CONVEYOR_DOWN, CONVEYOR_LEFT, CONVEYOR_RIGHT,
 	SIMON,
+	LAUNCHER_UP, LAUNCHER_DOWN, LAUNCHER_LEFT, LAUNCHER_RIGHT,
 }
 # The SpecialTiles frame each special cell is painted with.
 const SPECIAL_FRAMES := {
@@ -39,11 +40,24 @@ const SPECIAL_FRAMES := {
 	Cell.CONVEYOR_LEFT: SpecialTiles.Frame.CONVEYOR_LEFT,
 	Cell.CONVEYOR_RIGHT: SpecialTiles.Frame.CONVEYOR_RIGHT,
 	Cell.SIMON: SpecialTiles.Frame.SIMON,
+	Cell.LAUNCHER_UP: SpecialTiles.Frame.LAUNCHER_UP,
+	Cell.LAUNCHER_DOWN: SpecialTiles.Frame.LAUNCHER_DOWN,
+	Cell.LAUNCHER_LEFT: SpecialTiles.Frame.LAUNCHER_LEFT,
+	Cell.LAUNCHER_RIGHT: SpecialTiles.Frame.LAUNCHER_RIGHT,
+}
+# Arrow launchers, by the way each shoots: out of the wall behind its cell, into the room.
+# The order is the order a click on a corner cell turns one round in (launcher_for).
+const LAUNCHER_WAYS := {
+	Cell.LAUNCHER_RIGHT: Vector2i.RIGHT,
+	Cell.LAUNCHER_DOWN: Vector2i.DOWN,
+	Cell.LAUNCHER_LEFT: Vector2i.LEFT,
+	Cell.LAUNCHER_UP: Vector2i.UP,
 }
 # Special tiles an enemy can be placed on: the ones that only change how it moves (and
 # paste, which holds it where it stands). Switches still need plain floor.
 const ENEMY_GROUND: Array[Cell] = [Cell.SLICK, Cell.SLOW, Cell.FAST, Cell.PASTE,
-	Cell.CONVEYOR_UP, Cell.CONVEYOR_DOWN, Cell.CONVEYOR_LEFT, Cell.CONVEYOR_RIGHT]
+	Cell.CONVEYOR_UP, Cell.CONVEYOR_DOWN, Cell.CONVEYOR_LEFT, Cell.CONVEYOR_RIGHT,
+	Cell.LAUNCHER_UP, Cell.LAUNCHER_DOWN, Cell.LAUNCHER_LEFT, Cell.LAUNCHER_RIGHT]
 # Enemies that fly (Enemy.flies), so they can also be placed over a pit or any special tile:
 # tiles and traps don't touch them (SpecialTiles._affects).
 const FLYING_KINDS: Array[String] = ["wyrm", "wyvern"]
@@ -53,7 +67,9 @@ const GROUND_NAMES := {Cell.SLICK: "slick", Cell.SLOW: "slow", Cell.FAST: "speed
 	Cell.PLATE: "plate", Cell.TELEPORT_1: "teleporter1", Cell.TELEPORT_2: "teleporter2",
 	Cell.TELEPORT_3: "teleporter3", Cell.TELEPORT_4: "teleporter4",
 	Cell.CONVEYOR_UP: "conveyor_up", Cell.CONVEYOR_DOWN: "conveyor_down",
-	Cell.CONVEYOR_LEFT: "conveyor_left", Cell.CONVEYOR_RIGHT: "conveyor_right", Cell.SIMON: "simon"}
+	Cell.CONVEYOR_LEFT: "conveyor_left", Cell.CONVEYOR_RIGHT: "conveyor_right", Cell.SIMON: "simon",
+	Cell.LAUNCHER_UP: "launcher_up", Cell.LAUNCHER_DOWN: "launcher_down",
+	Cell.LAUNCHER_LEFT: "launcher_left", Cell.LAUNCHER_RIGHT: "launcher_right"}
 const TELEPORTS: Array[Cell] = [Cell.TELEPORT_1, Cell.TELEPORT_2, Cell.TELEPORT_3, Cell.TELEPORT_4]
 const TELEPORT_NAMES: Array[String] = ["red dot", "blue triangle", "green square", "yellow diamond"]
 
@@ -92,6 +108,7 @@ const CELL_CHARS := {
 	Cell.TELEPORT_1: "1", Cell.TELEPORT_2: "2", Cell.TELEPORT_3: "3", Cell.TELEPORT_4: "4",
 	Cell.CONVEYOR_UP: "u", Cell.CONVEYOR_DOWN: "d", Cell.CONVEYOR_LEFT: "l", Cell.CONVEYOR_RIGHT: "r",
 	Cell.SIMON: "s",
+	Cell.LAUNCHER_UP: "n", Cell.LAUNCHER_DOWN: "v", Cell.LAUNCHER_LEFT: "<", Cell.LAUNCHER_RIGHT: ">",
 }
 const OBJECT_CHARS := {"goblin": "G", "knight": "K", "wizard": "W", "switch": "O", "troll": "T", "orc": "R", "dual_knight": "D", "warlock": "L", "necromancer": "N", "wyrm": "Y", "wyvern": "V", "centaur": "C", "bucentaur": "B", "taurtaur": "U", "server": "Z", "hobgoblin": "H", "pilot": "I", "rocket_slime": "M", "tank_slime": "A"}
 # Enemies with a detection radius (MeleeEnemy.detection_radius, Wyrm.detection_radius), which
@@ -119,6 +136,7 @@ const SERVER_DEFAULTS := {"buff": ServerBuff.RANDOM, "pool": ["attack", "defense
 
 const NEIGHBOURS: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const NO_INDEX := Vector2i(-1, -1) # Not a floor cell
+const LAUNCHER_PROBLEM := "Arrow launchers go against a wall (not in a doorway)"
 
 # The design open in the room creator. Kept here so it survives the trip to the
 # play-test and back.
@@ -191,9 +209,15 @@ static func can_stand_on(kind: String, cell: Cell) -> bool:
 # Sets the ground on `index`. Ground the object standing there can't stand on knocks it off.
 # Simon says tiles aren't put in a room with switches (placement_problem).
 func set_cell(index: Vector2i, kind: Cell) -> void:
-	if placement_problem(kind) != "":
+	if placement_problem(kind, index) != "":
 		return
 	cells[index.y * SIZE + index.x] = kind
+	# A launcher against an inner wall that's gone has nothing to shoot out of.
+	for step in NEIGHBOURS:
+		var next := index + step
+		if in_floor(next) && LAUNCHER_WAYS.has(get_cell(next)) \
+				&& !has_wall_behind(next, LAUNCHER_WAYS[get_cell(next)]):
+			cells[next.y * SIZE + next.x] = Cell.FLOOR
 	if objects.has(index) && !can_stand_on(objects[index], kind):
 		_forget(index)
 	if !is_walkable(kind):
@@ -536,12 +560,42 @@ func set_floor(floor_number: int, on: bool) -> void:
 # Why `kind` (a Cell, or an object kind) can't be put in this design, or "" if it can.
 # Switches and Simon says tiles both open a room cleared by switches, so a room has one or
 # the other, never both.
-func placement_problem(kind: Variant) -> String:
+# `index` is where it would go, for the placements that depend on it (arrow launchers).
+func placement_problem(kind: Variant, index := NO_INDEX) -> String:
 	if kind is String && kind == "switch" && cell_count(Cell.SIMON) > 0:
 		return "Switches can't go in a room with Simon says tiles"
 	if kind is int && kind == Cell.SIMON && count("switch") > 0:
 		return "Simon says tiles can't go in a room with switches"
+	if kind is int && LAUNCHER_WAYS.has(kind) && index != NO_INDEX && !has_wall_behind(index, LAUNCHER_WAYS[kind]):
+		return LAUNCHER_PROBLEM
 	return ""
+
+# True when a launcher on `index` shooting `ahead` has a wall behind it: the room's own wall
+# (but not a doorway) or an inner wall.
+func has_wall_behind(index: Vector2i, ahead: Vector2i) -> bool:
+	var behind := index - ahead
+	if in_floor(behind):
+		return get_cell(behind) == Cell.INNER_WALL
+	@warning_ignore("integer_division")
+	var middle := SIZE / 2
+	# A side door's art covers the doorway's row and the two above it (Room._side_door_cells).
+	if ahead.x != 0:
+		return index.y < middle - 2 || index.y > middle
+	return index.x != middle
+
+# The launcher a click on `index` puts down: shooting out of a wall behind it, or -1 if it
+# has none. In a corner, clicking a launcher already there (`turn`) turns it to the other wall.
+func launcher_for(index: Vector2i, turn: bool) -> int:
+	var fits: Array[int] = []
+	for kind: int in LAUNCHER_WAYS:
+		if has_wall_behind(index, LAUNCHER_WAYS[kind]):
+			fits.append(kind)
+	if fits.is_empty():
+		return -1
+	var current := fits.find(get_cell(index))
+	if current == -1:
+		return fits[0]
+	return fits[(current + 1) % fits.size()] if turn else fits[current]
 
 # Why the room would open the moment the player walks in, or "" if it wouldn't.
 func clear_problem() -> String:
@@ -592,13 +646,11 @@ func paint(room: Node, index: Vector2i) -> void:
 	var tiles: TileMap = room.get_node("Tiles")
 	var pitfalls: TileMap = room.get_node("Pitfalls")
 	var kind := get_cell(index)
-	# Special tiles sit on plain floor, on a layer of their own made the first time one is painted.
-	var special := room.get_node_or_null(SpecialTiles.NODE_NAME) as SpecialTiles
-	if is_special(kind):
-		special = SpecialTiles.of(room)
-		special.set_cell(0, tile, 0, Vector2i(SPECIAL_FRAMES[kind], 0))
-	elif special != null:
-		special.erase_cell(0, tile)
+	_paint_special(room, index)
+	# Taking an inner wall away can take the launchers against it with it (set_cell).
+	for step in NEIGHBOURS:
+		if in_floor(index + step):
+			_paint_special(room, index + step)
 	# Rooms have no floor tile under a pit.
 	if kind == Cell.PIT:
 		tiles.erase_cell(0, tile)
@@ -614,6 +666,16 @@ func paint(room: Node, index: Vector2i) -> void:
 	for y in range(-1, 2):
 		for x in range(-1, 2):
 			_paint_inner_wall(walls, index + Vector2i(x, y))
+
+# Special tiles sit on plain floor, on a layer of their own made the first time one is painted.
+func _paint_special(room: Node, index: Vector2i) -> void:
+	var kind := get_cell(index)
+	var special := room.get_node_or_null(SpecialTiles.NODE_NAME) as SpecialTiles
+	if is_special(kind):
+		special = SpecialTiles.of(room)
+		special.set_cell(0, tile_cell(index), 0, Vector2i(SPECIAL_FRAMES[kind], 0))
+	elif special != null:
+		special.erase_cell(0, tile_cell(index))
 
 func _is_stalagmite(index: Vector2i) -> bool:
 	return in_floor(index) && get_cell(index) == Cell.STALAGMITE
@@ -724,6 +786,8 @@ func to_text() -> String:
 		"#   u d l r  conveyor belts carrying things up, down, left or right",
 		"#   s  Simon says tile (in a room cleared by switches, stepped on in the order they light up;",
 		"#      never in the same room as switches)",
+		"#   n v < >  arrow launchers in the wall behind the cell, shooting up, down, left or right",
+		"#            (always against the room's wall or an inner wall; the cell is floor)",
 		"# Switches stand on floor. Enemies stand on floor, or on the tile or pit listed under ground: below.",
 		"grid:",
 	]

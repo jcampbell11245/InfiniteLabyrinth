@@ -1,0 +1,40 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://drbdu2erags4n" path="res://src/projectiles/Projectile.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://daebfgfvlyli6" path="res://assets/sprites/player/arrow_side.png" id="2"]
+
+[sub_resource type="RectangleShape2D" id="1"]
+size = Vector2(10, 3)
+
+[node name="TrapArrow" type="CharacterBody2D" unique_id=1489072331]
+collision_layer = 16
+collision_mask = 0
+motion_mode = 1
+script = ExtResource("1")
+speed = 160.0
+rotates = true
+rotate_hitbox = true
+free_in_end_room = true
+
+[node name="SpritePivot" type="Marker2D" parent="." unique_id=1739204118]
+
+[node name="Sprite2D" type="Sprite2D" parent="SpritePivot" unique_id=402875591]
+texture = ExtResource("2")
+
+[node name="ProjectileHitbox" type="Area2D" parent="." unique_id=1925583306]
+collision_layer = 16
+collision_mask = 261
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ProjectileHitbox" unique_id=874302915]
+shape = SubResource("1")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1310447206]
+shape = SubResource("1")
+disabled = true
+
+[node name="ExistenceTime" type="Timer" parent="." unique_id=581936420]
+one_shot = true
+
+[connection signal="area_entered" from="ProjectileHitbox" to="." method="_on_hitbox_hit"]
+[connection signal="body_entered" from="ProjectileHitbox" to="." method="_on_hitbox_hit"]
+[connection signal="timeout" from="ExistenceTime" to="." method="_on_existence_time_timeout"]

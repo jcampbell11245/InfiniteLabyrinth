@@ -79,7 +79,7 @@ const SELECT_TOOL := 1 # Index of Select in TOOLS
 const TOOL_TAB_NAMES: Array[String] = ["Tiles", "Traps", "Enemies"]
 # Special tiles that go in the Traps tab; the rest of the cells go in Tiles.
 const TRAP_CELLS: Array[RoomDesign.Cell] = [RoomDesign.Cell.WIRES, RoomDesign.Cell.SPIKES,
-	RoomDesign.Cell.CRACKED, RoomDesign.Cell.PLATE, RoomDesign.Cell.PASTE]
+	RoomDesign.Cell.CRACKED, RoomDesign.Cell.PLATE, RoomDesign.Cell.PASTE, RoomDesign.Cell.LAUNCHER_RIGHT]
 # What each special tile does, shown when hovering its tool.
 const SPECIAL_TIPS := {
 	RoomDesign.Cell.WIRES: "Exposed wires: spark, then shock whoever's on them. Swing into them while live to break them",
@@ -94,6 +94,7 @@ const SPECIAL_TIPS := {
 	RoomDesign.Cell.CONVEYOR_DOWN: "Conveyor belt: carries whoever stands on it down",
 	RoomDesign.Cell.CONVEYOR_LEFT: "Conveyor belt: carries whoever stands on it left",
 	RoomDesign.Cell.CONVEYOR_RIGHT: "Conveyor belt: carries whoever stands on it right",
+	RoomDesign.Cell.LAUNCHER_RIGHT: "Arrow launcher: a hole in the wall that shoots an arrow straight out across the room every couple of seconds. Goes against a wall, facing out of it; click one in a corner to turn it to the other wall",
 	RoomDesign.Cell.SIMON: "Simon says tile: in a room cleared by switches, they light up in a random order as you come in; step on them in that order to open the doors. A wrong step hurts and shows the order again. Not in a room with switches",
 }
 const TOOL_TABS_HEIGHT := 250.0 # Screen pixels, tabs included; each tab scrolls inside it
@@ -151,6 +152,8 @@ const TOOLS := [
 	["Cracked", "cell", RoomDesign.Cell.CRACKED],
 	["Plate", "cell", RoomDesign.Cell.PLATE],
 	["Paste", "cell", RoomDesign.Cell.PASTE],
+	# Stands for all four launchers: which one goes down depends on the wall (_apply).
+	["Arrow Launcher", "cell", RoomDesign.Cell.LAUNCHER_RIGHT],
 	["Goblin", "object", "goblin"],
 	["Troll", "object", "troll"],
 	["Orc", "object", "orc"],
@@ -362,8 +365,18 @@ func _apply(index: Vector2i, clicked: bool) -> void:
 		_overlay.queue_redraw()
 		_refresh_info()
 		return
-	# Something the design won't take here (switches and Simon says tiles together) says why.
-	var refused := design.placement_problem(TOOLS[tool][2]) if what in ["cell", "object"] else ""
+	var value: Variant = TOOLS[tool][2]
+	# The one Arrow Launcher tool puts down whichever launcher shoots out of the wall there
+	# (a click on one in a corner turns it to the other wall).
+	if what == "cell" && RoomDesign.LAUNCHER_WAYS.has(value):
+		value = design.launcher_for(index, clicked)
+	# Something the design won't take here (switches and Simon says tiles together, a
+	# launcher away from a wall) says why.
+	var refused := ""
+	if value is int && value == -1:
+		refused = RoomDesign.LAUNCHER_PROBLEM
+	elif what in ["cell", "object"]:
+		refused = design.placement_problem(value, index)
 	if refused != "" && _painting != MOUSE_BUTTON_RIGHT:
 		_warning.text = refused
 		_warning.visible = true
@@ -371,9 +384,9 @@ func _apply(index: Vector2i, clicked: bool) -> void:
 	if _painting == MOUSE_BUTTON_RIGHT || what == "erase":
 		design.erase(index)
 	elif what == "cell":
-		design.set_cell(index, TOOLS[tool][2])
+		design.set_cell(index, value)
 	elif clicked:
-		design.set_object(index, TOOLS[tool][2])
+		design.set_object(index, value)
 		_selected = index # A new enemy shows its circle straight away
 	else:
 		return

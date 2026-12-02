@@ -46,6 +46,12 @@ extends TileMap
 #             emitted and the room opens (Room.is_cleared asks is_simon_solved). Only the
 #             player presses them, by stepping onto one (not rolling over it); steps while the
 #             order is being shown, and onto a tile already stepped on right, don't count.
+#   Launcher  a hole in the wall behind a floor cell (the room creator only puts one against a
+#             wall, never in front of a door) that shoots an arrow straight out of the wall
+#             every Tuning.launcher_interval, starting Tuning.launcher_first_delay after the
+#             player comes in. Every launcher in the room shoots together. The arrow (a
+#             TrapArrow) hurts the player and breaks on walls and rocks; enemies aren't hit.
+#             The cell itself is plain floor to walk on.
 #   Teleport  sends whoever steps on it, and any projectile flying over it, to the next
 #             square of the same colour and symbol. It works from TELEPORT_GRACE pixels
 #             outside its square, so feet brushing its edge still go through. The square
@@ -88,7 +94,26 @@ enum Frame {
 	CONVEYOR_LEFT_2 = 72, # To 74
 	CONVEYOR_RIGHT_2 = 75, # To 77
 	SIMON = 78, SIMON_LIT, SIMON_WRONG, SIMON_DONE,
+	LAUNCHER_UP = 82, LAUNCHER_DOWN, LAUNCHER_LEFT, LAUNCHER_RIGHT,
 }
+# Each arrow launcher's frame -> the way it shoots (a Direction).
+const LAUNCHERS := {
+	Frame.LAUNCHER_UP: Direction.UP,
+	Frame.LAUNCHER_DOWN: Direction.DOWN,
+	Frame.LAUNCHER_LEFT: Direction.LEFT,
+	Frame.LAUNCHER_RIGHT: Direction.RIGHT,
+}
+# Loaded when first needed, not preloaded: Projectile refers back to this script, and a
+# preload here would make the two depend on each other as they load.
+const TRAP_ARROW := "res://src/projectiles/TrapArrow.tscn"
+const LAUNCH_SOUND := preload("res://assets/sfx/shoot1.wav")
+const LAUNCH_DB := -8.0
+const LAUNCH_PITCH := 0.8
+# Pixels in from the wall a launcher's arrow appears, so it starts just out of its slot.
+const LAUNCH_INSET := 3.0
+# Pixels above a row's middle that arrows from the side walls fly, so they hit whoever stands
+# in that row (the player's hurtbox is above their feet). The slot art is drawn as high.
+const LAUNCH_LIFT := 4.0
 # Each conveyor's first frame -> the way it carries things.
 const CONVEYORS := {
 	Frame.CONVEYOR_UP: Vector2.UP,
@@ -209,6 +234,8 @@ var _simon_clock := 0.0 # Seconds since the order began to be shown (from minus 
 var _simon_shown := -1 # The place in _simon_order lit last while showing, so each note plays once
 var _simon_wrong: Variant = null # The tile stepped on wrongly, shown red until _simon_wrong_left runs out
 var _simon_wrong_left := 0.0
+var _launchers: Array[Vector2i] = [] # Cells with an arrow launcher behind them
+var _launch_left := 0.0 # Seconds until the launchers next shoot
 var _simon_glows := {} # Simon says cell -> its copy drawn above the darkness while lit in the show (_add_simon_glow)
 
 # `first`, then the `count` - 1 frames from `rest_from` on: a loop for ANIMATIONS.
@@ -264,6 +291,9 @@ static func conveyor_frame(first: int, time: float) -> int:
 	var rest_from: int = Frame.CONVEYOR_UP_2 + (first - Frame.CONVEYOR_UP) * (CONVEYOR_FRAMES - 1)
 	return rest_from + step - 1
 
+static func is_launcher(frame: int) -> bool:
+	return LAUNCHERS.has(frame)
+
 static func is_teleport(frame: int) -> bool:
 	return frame >= Frame.TELEPORT_1 && frame <= Frame.TELEPORT_4
 
@@ -318,9 +348,9 @@ func avoided_cells() -> Array[Vector2i]:
 	return cells
 
 # Cells the player shouldn't respawn on after a fall: anything but plain floor, slick,
-# slow and fast tiles.
+# slow and fast tiles, and the floor in front of an arrow launcher.
 func is_safe(cell: Vector2i) -> bool:
-	return painted(cell) in [-1, Frame.SLICK, Frame.SLOW, Frame.FAST]
+	return painted(cell) in [-1, Frame.SLICK, Frame.SLOW, Frame.FAST] || is_launcher(painted(cell))
 
 # The cell is an open hole (cracked floor that gave way).
 func is_hole(cell: Vector2i) -> bool:
@@ -408,8 +438,11 @@ func _ready() -> void:
 		elif frame == Frame.SIMON:
 			_simon_order.append(cell)
 			_simon_glows[cell] = _add_simon_glow()
+		elif is_launcher(frame):
+			_launchers.append(cell)
 	_simon_order.shuffle()
 	_sounds = {
+		"launch": _add_sound(LAUNCH_SOUND, LAUNCH_DB),
 		"simon": _add_sound(SIMON_SOUND, SIMON_DB),
 		"simon_wrong": _add_sound(SIMON_WRONG_SOUND, SIMON_DB),
 		"simon_done": _add_sound(SIMON_DONE_SOUND, SIMON_DB),
@@ -488,8 +521,10 @@ func _physics_process(delta: float) -> void:
 	if !_player_here:
 		_player_here = true
 		_start_simon(Tuning.simon_start_delay)
+		_launch_left = Tuning.launcher_first_delay
 	_time += delta
 	_update_simon(delta)
+	_update_launchers(delta)
 	_check_clash(player)
 	for cell: Vector2i in _tiles:
 		_update_tile(cell, delta)
@@ -1251,6 +1286,40 @@ func _play_note(cell: Vector2i) -> void:
 	var cells := _simon_order.duplicate()
 	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y || (a.y == b.y && a.x < b.x))
 	Juice.play(_sounds.simon, 0.0, SIMON_LOWEST_PITCH + SIMON_PITCH_STEP * cells.find(cell))
+
+# --- Arrow launchers ---
+
+# Counts down to the next volley; every launcher in the room shoots at once.
+func _update_launchers(delta: float) -> void:
+	if _launchers.is_empty():
+		return
+	_launch_left -= delta
+	if _launch_left > 0:
+		return
+	# A short interval set in the debug menu mustn't shoot every frame.
+	_launch_left = maxf(_launch_left + Tuning.launcher_interval, delta)
+	for cell: Vector2i in _launchers:
+		_launch(cell)
+	Juice.play(_sounds.launch, 0.05, LAUNCH_PITCH)
+
+# Shoots an arrow out of the wall behind `cell`, the way its launcher faces.
+func _launch(cell: Vector2i) -> void:
+	var direction: String = LAUNCHERS[painted(cell)]
+	var ahead := Direction.to_vector(direction)
+	var arrow: Projectile = (load(TRAP_ARROW) as PackedScene).instantiate()
+	arrow.direction = direction
+	arrow.damage = Tuning.launcher_damage
+	arrow.speed = Tuning.launcher_arrow_speed
+	var start := _centre(cell) - ahead * (Room.CELL_SIZE / 2.0 - LAUNCH_INSET)
+	if ahead.y == 0:
+		start.y -= LAUNCH_LIFT
+	arrow.position = _room.to_local(start)
+	_room.add_child(arrow)
+	Juice.burst(self, start, DUST, 3, 20.0, ahead, 1.0, 0.2)
+
+# The cells with launchers, for the tests.
+func launcher_cells() -> Array[Vector2i]:
+	return _launchers.duplicate()
 
 # --- Geometry ---
 

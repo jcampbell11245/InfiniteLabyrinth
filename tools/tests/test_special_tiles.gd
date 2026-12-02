@@ -768,3 +768,58 @@ func test_switches_and_simon_tiles_never_share_a_room() -> void:
 	var copy := RoomDesign.new()
 	expect_equal(copy.read_text(design.to_text()), "", "exports and reads back")
 	expect_equal(copy.get_cell(Vector2i(4, 4)), RoomDesign.Cell.SIMON, "with the Simon tile")
+
+# Launchers only go against a wall, facing out of it, never in a doorway, and go when the
+# inner wall they're in does.
+func test_launchers_go_only_against_walls() -> void:
+	var design := RoomDesign.new()
+	design.set_cell(Vector2i(0, 2), RoomDesign.Cell.LAUNCHER_RIGHT)
+	expect_equal(design.get_cell(Vector2i(0, 2)), RoomDesign.Cell.LAUNCHER_RIGHT, "against the left wall, shooting right")
+	design.set_cell(Vector2i(0, 3), RoomDesign.Cell.LAUNCHER_LEFT)
+	expect_equal(design.get_cell(Vector2i(0, 3)), RoomDesign.Cell.FLOOR, "not facing into the wall")
+	design.set_cell(Vector2i(5, 5), RoomDesign.Cell.LAUNCHER_RIGHT)
+	expect_equal(design.get_cell(Vector2i(5, 5)), RoomDesign.Cell.FLOOR, "not out in the room")
+	design.set_cell(Vector2i(0, 5), RoomDesign.Cell.LAUNCHER_RIGHT)
+	expect_equal(design.get_cell(Vector2i(0, 5)), RoomDesign.Cell.FLOOR, "not in the side doorway")
+	design.set_cell(Vector2i(6, 0), RoomDesign.Cell.LAUNCHER_DOWN)
+	expect_equal(design.get_cell(Vector2i(6, 0)), RoomDesign.Cell.FLOOR, "nor the top one")
+	design.set_cell(Vector2i(8, 8), RoomDesign.Cell.INNER_WALL)
+	design.set_cell(Vector2i(9, 8), RoomDesign.Cell.LAUNCHER_RIGHT)
+	expect_equal(design.get_cell(Vector2i(9, 8)), RoomDesign.Cell.LAUNCHER_RIGHT, "an inner wall will do")
+	design.set_cell(Vector2i(8, 8), RoomDesign.Cell.FLOOR)
+	expect_equal(design.get_cell(Vector2i(9, 8)), RoomDesign.Cell.FLOOR, "and takes it with it when it goes")
+	# The tool picks the way from the wall; a corner turns on a second click.
+	expect_equal(design.launcher_for(Vector2i(12, 10), false), RoomDesign.Cell.LAUNCHER_LEFT, "right wall shoots left")
+	expect_equal(design.launcher_for(Vector2i(5, 5), false), -1, "nowhere to go mid-room")
+	design.set_cell(Vector2i(0, 0), design.launcher_for(Vector2i(0, 0), false))
+	var first := design.get_cell(Vector2i(0, 0))
+	design.set_cell(Vector2i(0, 0), design.launcher_for(Vector2i(0, 0), true))
+	expect(design.get_cell(Vector2i(0, 0)) != first && RoomDesign.LAUNCHER_WAYS.has(design.get_cell(Vector2i(0, 0))),
+		"a corner launcher turns to the other wall")
+	design.set_object(Vector2i(0, 2), "wyrm") # Flying over one
+	var copy := RoomDesign.new()
+	expect_equal(copy.read_text(design.to_text()), "", "exports and reads back")
+	expect_equal(copy.snapshot(), design.snapshot(), "launchers and all")
+
+func test_launchers_shoot_arrows_across_the_room() -> void:
+	var tuning := autoload("Tuning")
+	tuning.launcher_first_delay = 0.2
+	tuning.launcher_interval = 0.6
+	tuning.launcher_damage = 1.0 # 10 s off the clock: far more than it ticks down in the test
+	var design := RoomDesign.new()
+	design.set_cell(Vector2i(0, 2), RoomDesign.Cell.LAUNCHER_RIGHT)
+	design.set_cell(Vector2i(4, 12), RoomDesign.Cell.LAUNCHER_UP)
+	var room: Room = await boot_design(design)
+	stand_on(room, Vector2i(8, 2)) # In the line of the left wall's launcher
+	var before := player().level_countdown.time_left
+	var arrows := {}
+	for i in 180: # The first volley takes over a second to cross to the player
+		await tree.physics_frame
+		for node in tree.get_nodes_in_group(SpecialTiles.PROJECTILE_GROUP):
+			var shot := node as Projectile
+			if shot != null && shot.scene_file_path == SpecialTiles.TRAP_ARROW:
+				arrows[shot.direction] = true
+		if before - player().level_countdown.time_left > 8.0:
+			break
+	expect(arrows.has(Direction.RIGHT) && arrows.has(Direction.UP), "both launchers shoot out of their walls (%s)" % [arrows.keys()])
+	expect(before - player().level_countdown.time_left > 8.0, "and the arrow hurts the player in its way")

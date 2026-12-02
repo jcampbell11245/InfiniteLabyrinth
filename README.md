@@ -350,8 +350,8 @@ versions of the room creator load too, with anything they didn't have left at it
 ### Special tiles
 
 The room creator's **Tiles** tab has slick floor, slow and speed tiles, conveyor belts
-(one for each way), Simon says tiles and four pairs of teleporters; the **Traps** tab has exposed wires, spikes, cracked floor, pressure plates and
-thermal paste. They affect the player and enemies alike. Enemies walk round a trap when the
+(one for each way), Simon says tiles and four pairs of teleporters; the **Traps** tab has exposed wires, spikes, cracked floor, pressure plates,
+thermal paste and arrow launchers. They affect the player and enemies alike. Enemies walk round a trap when the
 way round is short, but cut across rather than go far out of their way. A roll protects the
 player from spikes and shocks.
 
@@ -366,6 +366,7 @@ player from spikes and shocks.
 | Slow / speed tile | Slower or faster walking, rolling and attacking while on it, with a sound on stepping on and a status icon while there. |
 | Conveyor belt | Carries whoever stands on it the way its chevrons point (up, down, left or right), on top of their own walking, so walking against it is slow and walking with it fast. Walls stop it; it will carry you into a pit. Paste holds you against it. |
 | Simon says | White tiles that open a room cleared by switches, in place of switches (the room creator won't put both in one room). Shortly after you come in they light up one at a time in a random order, each with its own note; step on them in that order and each stays lit, and the room opens once all are. Stepping on the wrong one hurts, flashes it red and shows the order again from the start. Stepping back on one you've already done doesn't count (nor hurt). Rolling over one doesn't press it, steps while the order is being shown don't count, and enemies don't press them. Leaving and coming back shows the order again. |
+| Arrow launcher | A hole in the wall that shoots an arrow straight out across the room every two seconds, starting a second after you come in; every launcher in a room shoots together. The arrows hurt you (not enemies) and break on walls and rocks. It only goes against the room's wall or an inner wall, never in a doorway, facing out of the wall; in a corner, click it again to turn it to the other wall. Taking away the inner wall it's in takes it away too. The floor in front of it is ordinary floor. |
 | Teleporter | Sends whoever steps on it, and any arrow, fireball or laser flying over it, to the other square of the same colour and symbol (the next one in reading order, if there are more than two). Step off before using it again. Standing right by one lights up the square it sends to. Going through squashes the square the way it was entered and stretches the far one out. |
 
 Their timings, damage and strengths are in the debug menu's **Tiles** tab (`Tuning.gd`). In a
