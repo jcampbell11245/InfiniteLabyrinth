@@ -708,6 +708,10 @@ func test_simon_tiles_open_the_room_when_stepped_on_in_order() -> void:
 			break
 	expect_equal(lit_first, order, "lit up in the order to step on them")
 	await step_on_simon(room, order[0])
+	var before := player().level_countdown.time_left
+	await step_on_simon(room, order[0]) # Again: already done, so it doesn't count
+	expect_equal(layer(room).simon_state(), SpecialTiles.Simon.WAITING, "stepping back on a done tile isn't a mistake")
+	expect_near(before - player().level_countdown.time_left, 0.0, 0.3, "and doesn't hurt")
 	await step_on_simon(room, order[1])
 	expect(!room.is_cleared(), "not open part way through")
 	expect_equal(layer(room).get_cell_atlas_coords(0, order[1]).x, SpecialTiles.Frame.SIMON_LIT, "stepped-on tiles stay lit")

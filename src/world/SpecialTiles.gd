@@ -45,7 +45,7 @@ extends TileMap
 #             shown again from the start. Once all are done they turn green, simon_done is
 #             emitted and the room opens (Room.is_cleared asks is_simon_solved). Only the
 #             player presses them, by stepping onto one (not rolling over it); steps while the
-#             order is being shown don't count.
+#             order is being shown, and onto a tile already stepped on right, don't count.
 #   Teleport  sends whoever steps on it, and any projectile flying over it, to the next
 #             square of the same colour and symbol. It works from TELEPORT_GRACE pixels
 #             outside its square, so feet brushing its edge still go through. The square
@@ -1211,7 +1211,8 @@ func _simon_frame(cell: Vector2i, i: int) -> int:
 	return Frame.SIMON
 
 # The player's feet are on `cell`: stepping onto a Simon says tile presses it, once, unless
-# they're rolling over it. A press before the order has finished being shown does nothing.
+# they're rolling over it. A press before the order has finished being shown, or on a tile
+# already stepped on right, does nothing.
 func _press_simon(player: Player, record: Dictionary, cell: Vector2i, rolling: bool) -> void:
 	if painted(cell) != Frame.SIMON:
 		record.on_simon = null
@@ -1219,7 +1220,9 @@ func _press_simon(player: Player, record: Dictionary, cell: Vector2i, rolling: b
 	if rolling || record.on_simon == cell:
 		return
 	record.on_simon = cell
-	if _simon != Simon.WAITING:
+	# A tile already stepped on right this time through is lit, and stepping on it again
+	# (crossing back over it) counts for nothing.
+	if _simon != Simon.WAITING || _simon_order.slice(0, _simon_done).has(cell):
 		return
 	if _simon_order[_simon_done] != cell:
 		_simon_mistake(player, cell)
