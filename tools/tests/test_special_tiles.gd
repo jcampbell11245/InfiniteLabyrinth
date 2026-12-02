@@ -582,3 +582,79 @@ func test_enemies_escape_paste_on_the_third_trip_to_the_edge() -> void:
 	expect(!SpecialTiles.is_stuck_in(room, goblin), "torn free")
 	var record: Dictionary = layer(room)._bodies[goblin.get_instance_id()]
 	expect_equal(record.edges, escapes, "on trip %d to the edge" % escapes)
+
+# Each conveyor carries the player, standing still on it, its own way at Tuning.conveyor_speed.
+func test_conveyors_carry_the_player_their_way() -> void:
+	var design := RoomDesign.new()
+	var belts := {
+		Vector2i(3, 3): [RoomDesign.Cell.CONVEYOR_UP, Vector2.UP],
+		Vector2i(9, 3): [RoomDesign.Cell.CONVEYOR_DOWN, Vector2.DOWN],
+		Vector2i(3, 9): [RoomDesign.Cell.CONVEYOR_LEFT, Vector2.LEFT],
+		Vector2i(9, 9): [RoomDesign.Cell.CONVEYOR_RIGHT, Vector2.RIGHT],
+	}
+	for index: Vector2i in belts:
+		design.set_cell(index, belts[index][0])
+	var room: Room = await boot_design(design)
+	var tuning := autoload("Tuning")
+	for index: Vector2i in belts:
+		stand_on(room, index)
+		await physics_frames(1)
+		var start := player().global_position
+		await physics_frames(8) # Well under half a cell at the default speed, so still on the belt
+		var moved := player().global_position - start
+		var way: Vector2 = belts[index][1]
+		expect_near(moved.dot(way), tuning.conveyor_speed * 8.0 / 60.0, 1.0,
+			"belt at %s carries the player its way (moved %s)" % [index, moved])
+		expect_near(absf(moved.dot(way.orthogonal())), 0.0, 0.01, "and not sideways")
+
+# Enemies ride conveyors too, but walls stop them, and paste holds what it's caught.
+func test_conveyors_carry_enemies_up_to_walls() -> void:
+	var design := RoomDesign.new()
+	for x in range(6, 13):
+		design.set_cell(Vector2i(x, 6), RoomDesign.Cell.CONVEYOR_RIGHT)
+	design.set_object(Vector2i(8, 6), "goblin")
+	var room: Room = await boot_design(design)
+	stand_on(room, Vector2i(0, 0))
+	var goblin: Enemy = null
+	for child in room.get_children():
+		if child is Enemy:
+			goblin = child
+	var tuning := autoload("Tuning")
+	tuning.set_value("freeze_enemies", true) # Its AI stays out of it
+	goblin.process_mode = Node.PROCESS_MODE_INHERIT
+	goblin.set_physics_process(false)
+	var start := goblin.global_position
+	await physics_frames(10)
+	expect(goblin.global_position.x - start.x > 5.0, "carried right (moved %.1f px)"
+		% (goblin.global_position.x - start.x))
+	await wait_real(3.0) # Long enough to reach the east wall from 4 cells off
+	var at_wall := goblin.global_position
+	await physics_frames(10)
+	expect_near(goblin.global_position.x, at_wall.x, 0.5, "and stops at the wall")
+	expect(room.floor_rect.has_point(room.to_local(goblin.feet_position())), "still in the room")
+
+# The belt's chevrons scroll through its frames, and it still counts as what it was painted.
+func test_conveyors_scroll_and_keep_their_kind() -> void:
+	var seen := {}
+	for i in 20:
+		seen[SpecialTiles.conveyor_frame(SpecialTiles.Frame.CONVEYOR_LEFT, i / 60.0)] = true
+	expect_equal(seen.size(), SpecialTiles.CONVEYOR_FRAMES, "scrolls through every frame (%s)" % [seen.keys()])
+	for frame: int in seen:
+		expect(frame == SpecialTiles.Frame.CONVEYOR_LEFT \
+			|| (frame >= SpecialTiles.Frame.CONVEYOR_LEFT_2 && frame < SpecialTiles.Frame.CONVEYOR_RIGHT_2),
+			"only the left belt's frames (%d)" % frame)
+	var design := RoomDesign.new()
+	design.set_cell(Vector2i(3, 6), RoomDesign.Cell.CONVEYOR_DOWN)
+	var grid_row := design.to_text().split("grid:\n")[1].split("\n")[6]
+	expect(grid_row.begins_with("...d"), "exported as d: " + grid_row)
+	var copy := RoomDesign.new()
+	expect_equal(copy.read_text(design.to_text()), "", "reads back")
+	expect_equal(copy.get_cell(Vector2i(3, 6)), RoomDesign.Cell.CONVEYOR_DOWN, "as a down belt")
+	var room: Room = await boot_design(design)
+	var cell := RoomDesign.tile_cell(Vector2i(3, 6))
+	var drawn := {}
+	for i in 30:
+		await tree.physics_frame
+		drawn[layer(room).get_cell_atlas_coords(0, cell).x] = true
+	expect(drawn.size() >= 2, "animates in a room (%s)" % [drawn.keys()])
+	expect_equal(layer(room).painted(cell), SpecialTiles.Frame.CONVEYOR_DOWN, "and stays a down belt")

@@ -11,12 +11,13 @@ extends RefCounted
 
 # FLOOR to STALAGMITE and INNER_WALL are drawn on the room's own tile layers; the rest are
 # special tiles, drawn on its SpecialTiles layer over plain floor (see SpecialTiles for what
-# each does). INNER_WALL comes last so the values of the others don't change.
+# each does). New kinds go on the end so the values of the others don't change.
 enum Cell {
 	FLOOR, PIT, STALAGMITE,
 	WIRES, SPIKES, CRACKED, SLICK, PLATE, PASTE, SLOW, FAST,
 	TELEPORT_1, TELEPORT_2, TELEPORT_3, TELEPORT_4,
 	INNER_WALL,
+	CONVEYOR_UP, CONVEYOR_DOWN, CONVEYOR_LEFT, CONVEYOR_RIGHT,
 }
 # The SpecialTiles frame each special cell is painted with.
 const SPECIAL_FRAMES := {
@@ -32,10 +33,15 @@ const SPECIAL_FRAMES := {
 	Cell.TELEPORT_2: SpecialTiles.Frame.TELEPORT_2,
 	Cell.TELEPORT_3: SpecialTiles.Frame.TELEPORT_3,
 	Cell.TELEPORT_4: SpecialTiles.Frame.TELEPORT_4,
+	Cell.CONVEYOR_UP: SpecialTiles.Frame.CONVEYOR_UP,
+	Cell.CONVEYOR_DOWN: SpecialTiles.Frame.CONVEYOR_DOWN,
+	Cell.CONVEYOR_LEFT: SpecialTiles.Frame.CONVEYOR_LEFT,
+	Cell.CONVEYOR_RIGHT: SpecialTiles.Frame.CONVEYOR_RIGHT,
 }
 # Special tiles an enemy can be placed on: the ones that only change how it moves (and
 # paste, which holds it where it stands). Switches still need plain floor.
-const ENEMY_GROUND: Array[Cell] = [Cell.SLICK, Cell.SLOW, Cell.FAST, Cell.PASTE]
+const ENEMY_GROUND: Array[Cell] = [Cell.SLICK, Cell.SLOW, Cell.FAST, Cell.PASTE,
+	Cell.CONVEYOR_UP, Cell.CONVEYOR_DOWN, Cell.CONVEYOR_LEFT, Cell.CONVEYOR_RIGHT]
 # Enemies that fly (Enemy.flies), so they can also be placed over a pit or any special tile:
 # tiles and traps don't touch them (SpecialTiles._affects).
 const FLYING_KINDS: Array[String] = ["wyrm", "wyvern"]
@@ -43,7 +49,9 @@ const FLYING_KINDS: Array[String] = ["wyrm", "wyvern"]
 const GROUND_NAMES := {Cell.SLICK: "slick", Cell.SLOW: "slow", Cell.FAST: "speed", Cell.PASTE: "paste",
 	Cell.PIT: "pit", Cell.WIRES: "wires", Cell.SPIKES: "spikes", Cell.CRACKED: "cracked",
 	Cell.PLATE: "plate", Cell.TELEPORT_1: "teleporter1", Cell.TELEPORT_2: "teleporter2",
-	Cell.TELEPORT_3: "teleporter3", Cell.TELEPORT_4: "teleporter4"}
+	Cell.TELEPORT_3: "teleporter3", Cell.TELEPORT_4: "teleporter4",
+	Cell.CONVEYOR_UP: "conveyor_up", Cell.CONVEYOR_DOWN: "conveyor_down",
+	Cell.CONVEYOR_LEFT: "conveyor_left", Cell.CONVEYOR_RIGHT: "conveyor_right"}
 const TELEPORTS: Array[Cell] = [Cell.TELEPORT_1, Cell.TELEPORT_2, Cell.TELEPORT_3, Cell.TELEPORT_4]
 const TELEPORT_NAMES: Array[String] = ["red dot", "blue triangle", "green square", "yellow diamond"]
 
@@ -80,6 +88,7 @@ const CELL_CHARS := {
 	Cell.WIRES: "E", Cell.SPIKES: "^", Cell.CRACKED: "%", Cell.SLICK: "=", Cell.PLATE: "P",
 	Cell.PASTE: "&", Cell.SLOW: "-", Cell.FAST: "+",
 	Cell.TELEPORT_1: "1", Cell.TELEPORT_2: "2", Cell.TELEPORT_3: "3", Cell.TELEPORT_4: "4",
+	Cell.CONVEYOR_UP: "u", Cell.CONVEYOR_DOWN: "d", Cell.CONVEYOR_LEFT: "l", Cell.CONVEYOR_RIGHT: "r",
 }
 const OBJECT_CHARS := {"goblin": "G", "knight": "K", "wizard": "W", "switch": "O", "troll": "T", "orc": "R", "dual_knight": "D", "warlock": "L", "necromancer": "N", "wyrm": "Y", "wyvern": "V", "centaur": "C", "bucentaur": "B", "taurtaur": "U", "server": "Z", "hobgoblin": "H", "pilot": "I", "rocket_slime": "M", "tank_slime": "A"}
 # Enemies with a detection radius (MeleeEnemy.detection_radius, Wyrm.detection_radius), which
@@ -665,7 +674,7 @@ func to_text() -> String:
 	var lines: PackedStringArray = [
 		"# Infinite Labyrinth room design, made with the room creator.",
 		"# Give this file to Claude to add the room to src/world/rooms/.",
-		"version: 8",
+		"version: 9",
 		"floor_size: %d" % SIZE,
 		"completion: %s" % completion(),
 		"enemy_count: %d" % enemy_count(),
@@ -691,6 +700,7 @@ func to_text() -> String:
 		"#   P  pressure plate  &  thermal paste  -  slow tile      +  speed tile",
 		"#   1-4  teleporters (1 red dot, 2 blue triangle, 3 green square, 4 yellow diamond);",
 		"#        each sends to the next square with the same number, in reading order",
+		"#   u d l r  conveyor belts carrying things up, down, left or right",
 		"# Switches stand on floor. Enemies stand on floor, or on the tile or pit listed under ground: below.",
 		"grid:",
 	]
@@ -701,8 +711,9 @@ func to_text() -> String:
 			row += OBJECT_CHARS[objects[index]] if objects.has(index) else CELL_CHARS[get_cell(index)]
 		lines.append(row)
 	lines.append("# The tile under each enemy not on plain floor, by floor cell as column,row: slick, slow,")
-	lines.append("# speed or paste (painted on the SpecialTiles layer under the enemy); or, under a wyrm or")
-	lines.append("# wyvern flying over it, pit (a pitfall with no floor tile) or any other special tile:")
+	lines.append("# speed, paste or conveyor_up/down/left/right (painted on the SpecialTiles layer under the")
+	lines.append("# enemy); or, under a wyrm or wyvern flying over it, pit (a pitfall with no floor tile)")
+	lines.append("# or any other special tile:")
 	lines.append("# wires, spikes, cracked, plate or teleporter1-4.")
 	lines.append("ground:")
 	for index: Vector2i in _sorted(objects.keys()):

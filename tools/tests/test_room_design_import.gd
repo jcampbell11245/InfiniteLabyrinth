@@ -93,11 +93,13 @@ func test_flying_enemies_hover_over_pits() -> void:
 func test_flying_enemies_hover_over_special_tiles() -> void:
 	var design := RoomDesign.new()
 	var tiles: Array = RoomDesign.SPECIAL_FRAMES.keys()
-	for column in tiles.size():
-		var tile := tiles[column] as RoomDesign.Cell
-		for row in RoomDesign.FLYING_KINDS.size():
+	var kinds := RoomDesign.FLYING_KINDS.size()
+	for i in tiles.size():
+		var tile := tiles[i] as RoomDesign.Cell
+		for row in kinds:
 			var kind := RoomDesign.FLYING_KINDS[row]
-			var cell := Vector2i(column, row)
+			# One tile a column; more tiles than columns carry on in the rows below.
+			var cell := Vector2i(i % RoomDesign.SIZE, i / RoomDesign.SIZE * kinds + row)
 			design.set_cell(cell, tile)
 			design.set_object(cell, kind)
 			expect_equal(design.get_cell(cell), tile, "a %s placed on tile %d keeps it" % [kind, tile])

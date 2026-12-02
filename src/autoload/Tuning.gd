@@ -284,6 +284,7 @@ var paste_enemy_escape_edges := 3 # The time an enemy reaches paste's edge that 
 var trap_avoid_weight := 3.0
 var slow_tile_multiplier := 0.6 # Walk, roll and attack speed on a slow tile
 var fast_tile_multiplier := 1.4 # Walk, roll and attack speed on a speed tile
+var conveyor_speed := 60.0 # Pixels/sec a conveyor belt carries whoever stands on it, on top of their walk
 var teleport_glow_range := 20.0 # Pixels from a teleporter's edge at which its destination lights up
 
 # --- Items ---
@@ -559,6 +560,7 @@ const FIELDS := [
 	["Tiles", "trap_avoid_weight", "Enemy trap avoidance (path cost)", 1, 20, 0.5, "new (RoomNav.set_avoided)"],
 	["Tiles", "slow_tile_multiplier", "Slow tile speed x", 0.1, 1, 0.05, "new (SpecialTiles.speed_factor)"],
 	["Tiles", "fast_tile_multiplier", "Speed tile speed x", 1, 3, 0.05, "new (SpecialTiles.speed_factor)"],
+	["Tiles", "conveyor_speed", "Conveyor belt speed (px/s)", 0, 300, 5, "new (SpecialTiles._carry_on_conveyor)"],
 	["Tiles", "teleport_glow_range", "Teleporter destination glow range (px)", 0, 200, 4, "new (SpecialTiles._update_glow)"],
 
 	["Goblins", "hobgoblin_contact_reach", "Hobgoblin glint gap to the player (px)", 0, 60, 1, "new (Hobgoblin._run_in)"],

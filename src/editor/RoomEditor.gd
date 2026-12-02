@@ -90,6 +90,10 @@ const SPECIAL_TIPS := {
 	RoomDesign.Cell.PASTE: "Thermal paste: holds whoever steps in; three rolls break free (enemies tear free on their third trip to its edge)",
 	RoomDesign.Cell.SLOW: "Slow tile: slower walking, rolling and attacking",
 	RoomDesign.Cell.FAST: "Speed tile: faster walking, rolling and attacking",
+	RoomDesign.Cell.CONVEYOR_UP: "Conveyor belt: carries whoever stands on it up",
+	RoomDesign.Cell.CONVEYOR_DOWN: "Conveyor belt: carries whoever stands on it down",
+	RoomDesign.Cell.CONVEYOR_LEFT: "Conveyor belt: carries whoever stands on it left",
+	RoomDesign.Cell.CONVEYOR_RIGHT: "Conveyor belt: carries whoever stands on it right",
 }
 const TOOL_TABS_HEIGHT := 250.0 # Screen pixels, tabs included; each tab scrolls inside it
 const TOOL_GRID_COLUMNS := 4
@@ -132,6 +136,10 @@ const TOOLS := [
 	["Slick", "cell", RoomDesign.Cell.SLICK],
 	["Slow", "cell", RoomDesign.Cell.SLOW],
 	["Speed", "cell", RoomDesign.Cell.FAST],
+	["Conveyor Up", "cell", RoomDesign.Cell.CONVEYOR_UP],
+	["Conveyor Down", "cell", RoomDesign.Cell.CONVEYOR_DOWN],
+	["Conveyor Left", "cell", RoomDesign.Cell.CONVEYOR_LEFT],
+	["Conveyor Right", "cell", RoomDesign.Cell.CONVEYOR_RIGHT],
 	["Teleport 1", "cell", RoomDesign.Cell.TELEPORT_1],
 	["Teleport 2", "cell", RoomDesign.Cell.TELEPORT_2],
 	["Teleport 3", "cell", RoomDesign.Cell.TELEPORT_3],

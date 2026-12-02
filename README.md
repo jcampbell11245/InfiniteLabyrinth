@@ -349,8 +349,8 @@ versions of the room creator load too, with anything they didn't have left at it
 
 ### Special tiles
 
-The room creator's **Tiles** tab has slick floor, slow and speed tiles and four pairs of
-teleporters; the **Traps** tab has exposed wires, spikes, cracked floor, pressure plates and
+The room creator's **Tiles** tab has slick floor, slow and speed tiles, conveyor belts
+(one for each way) and four pairs of teleporters; the **Traps** tab has exposed wires, spikes, cracked floor, pressure plates and
 thermal paste. They affect the player and enemies alike. Enemies walk round a trap when the
 way round is short, but cut across rather than go far out of their way. A roll protects the
 player from spikes and shocks.
@@ -364,6 +364,7 @@ player from spikes and shocks.
 | Slick floor | Keeps momentum: speeding up, slowing down and turning all slide. Enemies slide further than the player and keep drifting after they stop. |
 | Thermal paste | Holds whoever steps in to within half a tile of it, pulling them back when they stop. Enemies caught in it walk as usual inside that area, run on the spot at its edge, and after a couple of seconds there are slowly hauled back to the middle; the third time they reach the edge they tear free. It never wears off: three rolls break free, counted down by a bar over the player's head. |
 | Slow / speed tile | Slower or faster walking, rolling and attacking while on it, with a sound on stepping on and a status icon while there. |
+| Conveyor belt | Carries whoever stands on it the way its chevrons point (up, down, left or right), on top of their own walking, so walking against it is slow and walking with it fast. Walls stop it; it will carry you into a pit. Paste holds you against it. |
 | Teleporter | Sends whoever steps on it, and any arrow, fireball or laser flying over it, to the other square of the same colour and symbol (the next one in reading order, if there are more than two). Step off before using it again. Standing right by one lights up the square it sends to. Going through squashes the square the way it was entered and stretches the far one out. |
 
 Their timings, damage and strengths are in the debug menu's **Tiles** tab (`Tuning.gd`). In a

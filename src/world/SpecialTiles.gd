@@ -34,6 +34,9 @@ extends TileMap
 #             catching, creaks when pulled against, and snaps as it pulls back.
 #   Slick, Slow, Fast   change how things move while on them; the player and enemies ask
 #             speed_factor() and is_slick() themselves.
+#   Conveyor  (one for each way) carries whoever stands on it that way at
+#             Tuning.conveyor_speed, on top of their own walking, unless paste holds them.
+#             Its chevrons scroll at the same speed (conveyor_frame).
 #   Teleport  sends whoever steps on it, and any projectile flying over it, to the next
 #             square of the same colour and symbol. It works from TELEPORT_GRACE pixels
 #             outside its square, so feet brushing its edge still go through. The square
@@ -46,8 +49,9 @@ extends TileMap
 # round the dangerous tiles when they can (RoomNav reads avoided_cells()).
 
 # Atlas columns of assets/sprites/tiles/special_tiles.png. A tile is painted with the first
-# frame of its kind; frames after TELEPORT_4 are only ever shown by the rules, and go on the
-# end so the columns rooms are painted with never move.
+# frame of its kind: one of WIRES to TELEPORT_4, or CONVEYOR_UP to CONVEYOR_RIGHT. The other
+# frames are only ever shown by the rules. New frames go on the end so the columns rooms are
+# painted with never move.
 enum Frame {
 	WIRES, WIRES_SPARK, WIRES_LIVE, WIRES_BROKEN,
 	SPIKES,
@@ -66,7 +70,22 @@ enum Frame {
 	PLATE_LIVE_2 = 31, # To 37
 	SLOW_2 = 38, # To 50
 	FAST_2 = 51, # To 61
+	CONVEYOR_UP = 62, CONVEYOR_DOWN, CONVEYOR_LEFT, CONVEYOR_RIGHT,
+	# The rest of each conveyor's scroll (CONVEYOR_FRAMES in all), shown by conveyor_frame.
+	CONVEYOR_UP_2 = 66, # To 68
+	CONVEYOR_DOWN_2 = 69, # To 71
+	CONVEYOR_LEFT_2 = 72, # To 74
+	CONVEYOR_RIGHT_2 = 75, # To 77
 }
+# Each conveyor's first frame -> the way it carries things.
+const CONVEYORS := {
+	Frame.CONVEYOR_UP: Vector2.UP,
+	Frame.CONVEYOR_DOWN: Vector2.DOWN,
+	Frame.CONVEYOR_LEFT: Vector2.LEFT,
+	Frame.CONVEYOR_RIGHT: Vector2.RIGHT,
+}
+const CONVEYOR_FRAMES := 4 # Frames in a conveyor's scroll, each its chevrons moved on CONVEYOR_STEP
+const CONVEYOR_STEP := 3.0 # Pixels its art moves from one frame to the next
 # Frames that loop while shown, ANIMATION_FPS a second: the first frame -> the whole loop.
 static var ANIMATIONS := {
 	Frame.WIRES_SPARK: [Frame.WIRES_SPARK, Frame.WIRES_SPARK_2, Frame.WIRES_SPARK_3,
@@ -195,6 +214,22 @@ static func speed_factor(frame: int) -> float:
 
 static func is_slick(frame: int) -> bool:
 	return frame == Frame.SLICK
+
+static func is_conveyor(frame: int) -> bool:
+	return CONVEYORS.has(frame)
+
+# The way the conveyor painted with `frame` carries things, or zero if it isn't one.
+static func conveyor_direction(frame: int) -> Vector2:
+	return CONVEYORS.get(frame, Vector2.ZERO)
+
+# The frame a conveyor painted with `first` shows `time` seconds in: its chevrons scroll at
+# Tuning.conveyor_speed, so the belt looks to move as fast as it carries things.
+static func conveyor_frame(first: int, time: float) -> int:
+	var step := floori(time * Tuning.conveyor_speed / CONVEYOR_STEP) % CONVEYOR_FRAMES
+	if step == 0:
+		return first
+	var rest_from: int = Frame.CONVEYOR_UP_2 + (first - Frame.CONVEYOR_UP) * (CONVEYOR_FRAMES - 1)
+	return rest_from + step - 1
 
 static func is_teleport(frame: int) -> bool:
 	return frame >= Frame.TELEPORT_1 && frame <= Frame.TELEPORT_4
@@ -450,7 +485,7 @@ func _update_tile(cell: Vector2i, delta: float) -> void:
 		Frame.SPIKES: _update_spikes(cell, tile, delta)
 	# Their frames change with time (a plate's only while live: otherwise _show_plates).
 	if tile.frame in [Frame.WIRES, Frame.CRACKED, Frame.SPIKES, Frame.SLOW, Frame.FAST] \
-			|| (tile.frame == Frame.PLATE && tile.phase == Phase.LIVE):
+			|| is_conveyor(tile.frame) || (tile.frame == Frame.PLATE && tile.phase == Phase.LIVE):
 		var frame := _frame_for(tile)
 		if get_cell_atlas_coords(0, cell).x != frame:
 			_show_frame(cell, frame)
@@ -605,6 +640,8 @@ func _frame_for(tile: Dictionary) -> int:
 	if ANIMATIONS.has(frame):
 		var loop: Array = ANIMATIONS[frame]
 		frame = loop[floori(_time * ANIMATION_FPS) % loop.size()]
+	elif is_conveyor(frame):
+		frame = conveyor_frame(frame, _time)
 	return frame
 
 func _show_frame(cell: Vector2i, frame: int) -> void:
@@ -721,6 +758,16 @@ func _affect(body: CharacterBody2D, feet: Vector2, delta: float) -> void:
 	if _tiles.has(cell):
 		_step_on(body, record, cell, feet, entered, rolling)
 	_hold_in_paste(body, record, feet, delta)
+	_carry_on_conveyor(body, record, cell, delta)
+
+# A conveyor under `body`'s feet moves it Tuning.conveyor_speed its way, walls stopping it as
+# they would a walk (the player's FeetBox still falls into a pit they're carried onto). Paste
+# holds it in place instead, and a frozen enemy is out of the physics world.
+func _carry_on_conveyor(body: CharacterBody2D, record: Dictionary, cell: Vector2i, delta: float) -> void:
+	var direction := conveyor_direction(painted(cell))
+	if direction == Vector2.ZERO || record.stuck != null || !body.can_process():
+		return
+	body.move_and_collide(direction * Tuning.conveyor_speed * delta)
 
 # What the tile on `cell` does to `body`, whose feet are on it (just `entered`, or still).
 # A roll keeps the player from spikes, shocks and paste.
