@@ -335,7 +335,7 @@ every floor. If too few rooms are allowed on a floor to fill it, some appear twi
 debug menu's Cave brightness): lower is darker, and about 120% is fully lit. The editor
 always draws the room fully lit; play the room to see it. In room scenes this is the
 room's `brightness` (1 = 100%). Ctrl+Z undoes and Ctrl+Y redoes, or use the Undo and Redo buttons. Clear opens a menu to
-wipe everything, just the enemies, or just the tiles (pitfalls, inner walls and stalagmites). Choose what clears the room: None (the default; the doors never lock), beating its enemies, or hitting its switches. **Play** (F5) builds the room on its own to try it out, with every door shut; F1 (or
+wipe everything, just the enemies, or just the tiles (pitfalls, inner walls and stalagmites). Choose what clears the room: None (the default; the doors never lock), beating its enemies, or hitting its switches (or, instead of switches, stepping on its Simon says tiles in order; a room can't have both). **Play** (F5) builds the room on its own to try it out, with every door shut; F1 (or
 dying) goes back to the editor with the design intact. **Export** asks for the room's name
 and writes the design as a plain-text grid to `<name>.txt` in a `room_designs` folder (left
 empty, the name is the date and time), and copies it to the clipboard, ready to be turned
@@ -350,7 +350,7 @@ versions of the room creator load too, with anything they didn't have left at it
 ### Special tiles
 
 The room creator's **Tiles** tab has slick floor, slow and speed tiles, conveyor belts
-(one for each way) and four pairs of teleporters; the **Traps** tab has exposed wires, spikes, cracked floor, pressure plates and
+(one for each way), Simon says tiles and four pairs of teleporters; the **Traps** tab has exposed wires, spikes, cracked floor, pressure plates and
 thermal paste. They affect the player and enemies alike. Enemies walk round a trap when the
 way round is short, but cut across rather than go far out of their way. A roll protects the
 player from spikes and shocks.
@@ -365,6 +365,7 @@ player from spikes and shocks.
 | Thermal paste | Holds whoever steps in to within half a tile of it, pulling them back when they stop. Enemies caught in it walk as usual inside that area, run on the spot at its edge, and after a couple of seconds there are slowly hauled back to the middle; the third time they reach the edge they tear free. It never wears off: three rolls break free, counted down by a bar over the player's head. |
 | Slow / speed tile | Slower or faster walking, rolling and attacking while on it, with a sound on stepping on and a status icon while there. |
 | Conveyor belt | Carries whoever stands on it the way its chevrons point (up, down, left or right), on top of their own walking, so walking against it is slow and walking with it fast. Walls stop it; it will carry you into a pit. Paste holds you against it. |
+| Simon says | White tiles that open a room cleared by switches, in place of switches (the room creator won't put both in one room). Shortly after you come in they light up one at a time in a random order, each with its own note; step on them in that order and each stays lit, and the room opens once all are. Stepping on the wrong one hurts, flashes it red and shows the order again from the start. Rolling over one doesn't press it, steps while the order is being shown don't count, and enemies don't press them. Leaving and coming back shows the order again. |
 | Teleporter | Sends whoever steps on it, and any arrow, fireball or laser flying over it, to the other square of the same colour and symbol (the next one in reading order, if there are more than two). Step off before using it again. Standing right by one lights up the square it sends to. Going through squashes the square the way it was entered and stretches the far one out. |
 
 Their timings, damage and strengths are in the debug menu's **Tiles** tab (`Tuning.gd`). In a

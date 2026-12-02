@@ -18,6 +18,7 @@ enum Cell {
 	TELEPORT_1, TELEPORT_2, TELEPORT_3, TELEPORT_4,
 	INNER_WALL,
 	CONVEYOR_UP, CONVEYOR_DOWN, CONVEYOR_LEFT, CONVEYOR_RIGHT,
+	SIMON,
 }
 # The SpecialTiles frame each special cell is painted with.
 const SPECIAL_FRAMES := {
@@ -37,6 +38,7 @@ const SPECIAL_FRAMES := {
 	Cell.CONVEYOR_DOWN: SpecialTiles.Frame.CONVEYOR_DOWN,
 	Cell.CONVEYOR_LEFT: SpecialTiles.Frame.CONVEYOR_LEFT,
 	Cell.CONVEYOR_RIGHT: SpecialTiles.Frame.CONVEYOR_RIGHT,
+	Cell.SIMON: SpecialTiles.Frame.SIMON,
 }
 # Special tiles an enemy can be placed on: the ones that only change how it moves (and
 # paste, which holds it where it stands). Switches still need plain floor.
@@ -51,7 +53,7 @@ const GROUND_NAMES := {Cell.SLICK: "slick", Cell.SLOW: "slow", Cell.FAST: "speed
 	Cell.PLATE: "plate", Cell.TELEPORT_1: "teleporter1", Cell.TELEPORT_2: "teleporter2",
 	Cell.TELEPORT_3: "teleporter3", Cell.TELEPORT_4: "teleporter4",
 	Cell.CONVEYOR_UP: "conveyor_up", Cell.CONVEYOR_DOWN: "conveyor_down",
-	Cell.CONVEYOR_LEFT: "conveyor_left", Cell.CONVEYOR_RIGHT: "conveyor_right"}
+	Cell.CONVEYOR_LEFT: "conveyor_left", Cell.CONVEYOR_RIGHT: "conveyor_right", Cell.SIMON: "simon"}
 const TELEPORTS: Array[Cell] = [Cell.TELEPORT_1, Cell.TELEPORT_2, Cell.TELEPORT_3, Cell.TELEPORT_4]
 const TELEPORT_NAMES: Array[String] = ["red dot", "blue triangle", "green square", "yellow diamond"]
 
@@ -89,6 +91,7 @@ const CELL_CHARS := {
 	Cell.PASTE: "&", Cell.SLOW: "-", Cell.FAST: "+",
 	Cell.TELEPORT_1: "1", Cell.TELEPORT_2: "2", Cell.TELEPORT_3: "3", Cell.TELEPORT_4: "4",
 	Cell.CONVEYOR_UP: "u", Cell.CONVEYOR_DOWN: "d", Cell.CONVEYOR_LEFT: "l", Cell.CONVEYOR_RIGHT: "r",
+	Cell.SIMON: "s",
 }
 const OBJECT_CHARS := {"goblin": "G", "knight": "K", "wizard": "W", "switch": "O", "troll": "T", "orc": "R", "dual_knight": "D", "warlock": "L", "necromancer": "N", "wyrm": "Y", "wyvern": "V", "centaur": "C", "bucentaur": "B", "taurtaur": "U", "server": "Z", "hobgoblin": "H", "pilot": "I", "rocket_slime": "M", "tank_slime": "A"}
 # Enemies with a detection radius (MeleeEnemy.detection_radius, Wyrm.detection_radius), which
@@ -186,7 +189,10 @@ static func can_stand_on(kind: String, cell: Cell) -> bool:
 		|| (kind in FLYING_KINDS && (cell == Cell.PIT || is_special(cell)))
 
 # Sets the ground on `index`. Ground the object standing there can't stand on knocks it off.
+# Simon says tiles aren't put in a room with switches (placement_problem).
 func set_cell(index: Vector2i, kind: Cell) -> void:
+	if placement_problem(kind) != "":
+		return
 	cells[index.y * SIZE + index.x] = kind
 	if objects.has(index) && !can_stand_on(objects[index], kind):
 		_forget(index)
@@ -199,8 +205,11 @@ func set_cell(index: Vector2i, kind: Cell) -> void:
 
 # Puts an object on `index`, clearing the ground under it to floor unless it can stand on
 # it (an enemy put on a slick, slow, speed or paste tile keeps the tile). Putting the same
-# kind back on itself keeps its detection radius.
+# kind back on itself keeps its detection radius. A switch isn't put in a room with Simon
+# says tiles (placement_problem).
 func set_object(index: Vector2i, kind: String) -> void:
+	if placement_problem(kind) != "":
+		return
 	if !can_stand_on(kind, get_cell(index)):
 		cells[index.y * SIZE + index.x] = Cell.FLOOR
 	if objects.get(index) != kind:
@@ -524,10 +533,22 @@ func set_floor(floor_number: int, on: bool) -> void:
 	var bit := 1 << (floor_number - 1)
 	floors = (floors | bit) if on else (floors & ~bit)
 
+# Why `kind` (a Cell, or an object kind) can't be put in this design, or "" if it can.
+# Switches and Simon says tiles both open a room cleared by switches, so a room has one or
+# the other, never both.
+func placement_problem(kind: Variant) -> String:
+	if kind is String && kind == "switch" && cell_count(Cell.SIMON) > 0:
+		return "Switches can't go in a room with Simon says tiles"
+	if kind is int && kind == Cell.SIMON && count("switch") > 0:
+		return "Simon says tiles can't go in a room with switches"
+	return ""
+
 # Why the room would open the moment the player walks in, or "" if it wouldn't.
 func clear_problem() -> String:
-	if clear_by == "switches" && count("switch") == 0:
-		return "No switches: the room opens straight away"
+	if clear_by == "switches" && count("switch") == 0 && cell_count(Cell.SIMON) == 0:
+		return "No switches or Simon says tiles: the room opens straight away"
+	if clear_by != "switches" && cell_count(Cell.SIMON) > 0:
+		return "Simon says tiles only open a room cleared by switches"
 	if clear_by == "enemies" && enemy_count() == 0:
 		return "No enemies: the room opens straight away"
 	if floors == 0:
@@ -701,6 +722,8 @@ func to_text() -> String:
 		"#   1-4  teleporters (1 red dot, 2 blue triangle, 3 green square, 4 yellow diamond);",
 		"#        each sends to the next square with the same number, in reading order",
 		"#   u d l r  conveyor belts carrying things up, down, left or right",
+		"#   s  Simon says tile (in a room cleared by switches, stepped on in the order they light up;",
+		"#      never in the same room as switches)",
 		"# Switches stand on floor. Enemies stand on floor, or on the tile or pit listed under ground: below.",
 		"grid:",
 	]
@@ -714,7 +737,7 @@ func to_text() -> String:
 	lines.append("# speed, paste or conveyor_up/down/left/right (painted on the SpecialTiles layer under the")
 	lines.append("# enemy); or, under a wyrm or wyvern flying over it, pit (a pitfall with no floor tile)")
 	lines.append("# or any other special tile:")
-	lines.append("# wires, spikes, cracked, plate or teleporter1-4.")
+	lines.append("# wires, spikes, cracked, plate, teleporter1-4 or simon.")
 	lines.append("ground:")
 	for index: Vector2i in _sorted(objects.keys()):
 		if GROUND_NAMES.has(get_cell(index)):

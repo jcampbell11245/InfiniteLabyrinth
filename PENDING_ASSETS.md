@@ -27,6 +27,7 @@ line in `assets/sfx/SOURCE.txt`.
 | --- | --- | --- |
 | `assets/sprites/tiles/special_tiles.png` frame 8 (`SLICK`) | Slick (icy) floor | ![slick](docs/pending_assets/tile_slick.png) |
 | `special_tiles.png` frame 13 (`PASTE`) | Thermal paste that holds whoever steps in | ![paste](docs/pending_assets/tile_paste.png) |
+| `special_tiles.png` frames 78-81 (`SIMON`, `SIMON_LIT`, `SIMON_WRONG`, `SIMON_DONE`) | Simon says tiles, drawn by script: resting, lit (shown in order, and once stepped on right), stepped on wrongly, all done | ![simon](docs/pending_assets/tile_simon.png) |
 | `special_tiles.png` frames 62-77 (`CONVEYOR_*`) | Conveyor belts, drawn by script: up, down, left, right (62-65), then three more scroll frames for each (66-77). The chevrons move 3 px a frame | ![conveyor](docs/pending_assets/tile_conveyor.gif) |
 | Troll (no art of its own) | [Troll.tscn](src/enemies/Troll.tscn) uses the goblin's sprites with a gold `self_modulate`. Needs its own sprite set (stand, walk, slash, all four facings) | ![troll](docs/pending_assets/enemy_troll.gif) |
 | Orc (no art of its own) | [Orc.tscn](src/enemies/Orc.tscn) uses the goblin's sprites scaled 1.5x (shown on the right, with a goblin on the left). Needs its own sprite set | ![orc](docs/pending_assets/enemy_orc.gif) |

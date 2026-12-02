@@ -658,3 +658,109 @@ func test_conveyors_scroll_and_keep_their_kind() -> void:
 		drawn[layer(room).get_cell_atlas_coords(0, cell).x] = true
 	expect(drawn.size() >= 2, "animates in a room (%s)" % [drawn.keys()])
 	expect_equal(layer(room).painted(cell), SpecialTiles.Frame.CONVEYOR_DOWN, "and stays a down belt")
+
+# A room cleared by switches with Simon says tiles in it, quick to show its order.
+func boot_simon_room(tiles: Array[Vector2i]) -> Room:
+	var tuning := autoload("Tuning")
+	tuning.simon_start_delay = 0.1
+	tuning.simon_flash_time = 0.1
+	tuning.simon_gap = 0.05
+	tuning.simon_retry_delay = 0.2
+	var design := RoomDesign.new()
+	design.clear_by = "switches"
+	for index in tiles:
+		design.set_cell(index, RoomDesign.Cell.SIMON)
+	var room: Room = await boot_design(design)
+	# Booting takes a while; show the order again from the start so the test sees all of it.
+	layer(room)._start_simon(tuning.simon_start_delay)
+	await physics_frames(2) # Inside the lead-in: lets the tiles redraw unlit first
+	return room
+
+# Waits until the order has been shown and the tiles wait to be stepped on.
+func await_simon_waiting(room: Room) -> void:
+	for i in 300:
+		if layer(room).simon_state() == SpecialTiles.Simon.WAITING:
+			return
+		await tree.physics_frame
+	expect(false, "the order finished showing")
+
+func step_on_simon(room: Room, cell: Vector2i) -> void:
+	stand_on(room, Vector2i(6, 12)) # Plain floor between steps, so each one is a fresh step
+	await physics_frames(2)
+	stand_on(room, RoomDesign.floor_index(cell))
+	await physics_frames(2)
+
+func test_simon_tiles_open_the_room_when_stepped_on_in_order() -> void:
+	var tiles: Array[Vector2i] = [Vector2i(3, 3), Vector2i(6, 3), Vector2i(9, 3)]
+	var room: Room = await boot_simon_room(tiles)
+	var order := layer(room).simon_order()
+	expect_equal(order.size(), 3, "all three tiles are in the order")
+	expect(!room.is_cleared(), "the room starts locked")
+	# The order shows one tile at a time, each lit in turn.
+	var lit_first: Array[Vector2i] = []
+	for i in 120:
+		await tree.physics_frame
+		for cell: Vector2i in order:
+			if layer(room).get_cell_atlas_coords(0, cell).x == SpecialTiles.Frame.SIMON_LIT \
+					&& !lit_first.has(cell):
+				lit_first.append(cell)
+		if layer(room).simon_state() == SpecialTiles.Simon.WAITING:
+			break
+	expect_equal(lit_first, order, "lit up in the order to step on them")
+	await step_on_simon(room, order[0])
+	await step_on_simon(room, order[1])
+	expect(!room.is_cleared(), "not open part way through")
+	expect_equal(layer(room).get_cell_atlas_coords(0, order[1]).x, SpecialTiles.Frame.SIMON_LIT, "stepped-on tiles stay lit")
+	await step_on_simon(room, order[2])
+	expect_equal(layer(room).simon_state(), SpecialTiles.Simon.SOLVED, "solved")
+	expect(room.is_cleared(), "and the room opens")
+	expect_equal(layer(room).get_cell_atlas_coords(0, order[0]).x, SpecialTiles.Frame.SIMON_DONE, "the tiles turn green")
+
+func test_wrong_simon_step_hurts_and_shows_the_order_again() -> void:
+	var tiles: Array[Vector2i] = [Vector2i(3, 3), Vector2i(6, 3), Vector2i(9, 3)]
+	var room: Room = await boot_simon_room(tiles)
+	var order := layer(room).simon_order()
+	# A step while the order is still showing doesn't count either way.
+	await step_on_simon(room, order[2])
+	expect_equal(layer(room).simon_state(), SpecialTiles.Simon.SHOWING, "steps during the show are ignored")
+	await await_simon_waiting(room)
+	var tuning := autoload("Tuning")
+	var before := player().level_countdown.time_left
+	await step_on_simon(room, order[0])
+	await step_on_simon(room, order[2]) # Skipped one
+	expect(before - player().level_countdown.time_left
+		>= maxf(tuning.simon_damage * tuning.seconds_per_damage, 1.0) * 0.8, "a wrong step hurts")
+	expect_equal(layer(room).simon_state(), SpecialTiles.Simon.SHOWING, "and the order is shown again")
+	expect_equal(layer(room).get_cell_atlas_coords(0, order[2]).x, SpecialTiles.Frame.SIMON_WRONG, "the wrong tile shows red")
+	expect_equal(layer(room).get_cell_atlas_coords(0, order[0]).x, SpecialTiles.Frame.SIMON, "progress is lost")
+	expect_equal(layer(room).simon_order(), order, "the same order")
+	await await_simon_waiting(room)
+	for cell: Vector2i in order:
+		await step_on_simon(room, cell)
+	expect(room.is_cleared(), "done right the second time, it opens")
+
+func test_simon_tiles_do_nothing_outside_a_switch_room() -> void:
+	var design := RoomDesign.new()
+	design.clear_by = "none"
+	design.set_cell(Vector2i(3, 3), RoomDesign.Cell.SIMON)
+	expect(design.clear_problem().contains("Simon"), "the room creator warns about it")
+	var room: Room = await boot_design(design)
+	await physics_frames(60)
+	expect_equal(layer(room).simon_state(), SpecialTiles.Simon.OFF, "never shows an order")
+
+func test_switches_and_simon_tiles_never_share_a_room() -> void:
+	var design := RoomDesign.new()
+	design.set_object(Vector2i(2, 2), "switch")
+	design.set_cell(Vector2i(4, 4), RoomDesign.Cell.SIMON)
+	expect_equal(design.get_cell(Vector2i(4, 4)), RoomDesign.Cell.FLOOR, "no Simon tile in a room with a switch")
+	expect(design.placement_problem(RoomDesign.Cell.SIMON) != "", "and the room creator says why")
+	design.erase(Vector2i(2, 2))
+	design.set_cell(Vector2i(4, 4), RoomDesign.Cell.SIMON)
+	expect_equal(design.get_cell(Vector2i(4, 4)), RoomDesign.Cell.SIMON, "with the switch gone it goes down")
+	design.set_object(Vector2i(2, 2), "switch")
+	expect(!design.objects.has(Vector2i(2, 2)), "and now a switch can't")
+	design.clear_by = "switches"
+	expect_equal(design.clear_problem(), "", "Simon tiles alone are enough to clear by switches")
+	var copy := RoomDesign.new()
+	expect_equal(copy.read_text(design.to_text()), "", "exports and reads back")
+	expect_equal(copy.get_cell(Vector2i(4, 4)), RoomDesign.Cell.SIMON, "with the Simon tile")

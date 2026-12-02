@@ -285,6 +285,11 @@ var trap_avoid_weight := 3.0
 var slow_tile_multiplier := 0.6 # Walk, roll and attack speed on a slow tile
 var fast_tile_multiplier := 1.4 # Walk, roll and attack speed on a speed tile
 var conveyor_speed := 60.0 # Pixels/sec a conveyor belt carries whoever stands on it, on top of their walk
+var simon_start_delay := 0.8 # Seconds after coming into a room before its Simon says tiles start showing their order
+var simon_flash_time := 0.45 # Seconds each Simon says tile stays lit while the order is shown
+var simon_gap := 0.2 # Seconds between one Simon says tile going out and the next lighting up
+var simon_damage := 1.0 # Damage for stepping on the wrong Simon says tile
+var simon_retry_delay := 1.2 # Seconds after a wrong step before the order is shown again
 var teleport_glow_range := 20.0 # Pixels from a teleporter's edge at which its destination lights up
 
 # --- Items ---
@@ -561,6 +566,11 @@ const FIELDS := [
 	["Tiles", "slow_tile_multiplier", "Slow tile speed x", 0.1, 1, 0.05, "new (SpecialTiles.speed_factor)"],
 	["Tiles", "fast_tile_multiplier", "Speed tile speed x", 1, 3, 0.05, "new (SpecialTiles.speed_factor)"],
 	["Tiles", "conveyor_speed", "Conveyor belt speed (px/s)", 0, 300, 5, "new (SpecialTiles._carry_on_conveyor)"],
+	["Tiles", "simon_start_delay", "Simon says lead-in on entering (s)", 0, 5, 0.05, "new (SpecialTiles._start_simon)"],
+	["Tiles", "simon_flash_time", "Simon says tile lit (s)", 0.05, 2, 0.05, "new (SpecialTiles._update_simon)"],
+	["Tiles", "simon_gap", "Simon says gap between tiles (s)", 0, 2, 0.05, "new (SpecialTiles._update_simon)"],
+	["Tiles", "simon_damage", "Simon says wrong step damage", 0, 5, 0.25, "new (SpecialTiles._simon_mistake)"],
+	["Tiles", "simon_retry_delay", "Simon says reshow after mistake (s)", 0, 5, 0.05, "new (SpecialTiles._simon_mistake)"],
 	["Tiles", "teleport_glow_range", "Teleporter destination glow range (px)", 0, 200, 4, "new (SpecialTiles._update_glow)"],
 
 	["Goblins", "hobgoblin_contact_reach", "Hobgoblin glint gap to the player (px)", 0, 60, 1, "new (Hobgoblin._run_in)"],

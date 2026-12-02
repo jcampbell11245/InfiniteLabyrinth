@@ -37,6 +37,15 @@ extends TileMap
 #   Conveyor  (one for each way) carries whoever stands on it that way at
 #             Tuning.conveyor_speed, on top of their own walking, unless paste holds them.
 #             Its chevrons scroll at the same speed (conveyor_frame).
+#   Simon     white tiles that, in a room cleared by switches (and so with no switches of its
+#             own: the room creator keeps them apart), are what opens it. As the player comes
+#             in they light up one at a time in a random order (each with its own note), and
+#             the player steps on them in that order; each one stepped on right stays lit.
+#             The wrong one hurts (Tuning.simon_damage), flashes red, and the same order is
+#             shown again from the start. Once all are done they turn green, simon_done is
+#             emitted and the room opens (Room.is_cleared asks is_simon_solved). Only the
+#             player presses them, by stepping onto one (not rolling over it); steps while the
+#             order is being shown don't count.
 #   Teleport  sends whoever steps on it, and any projectile flying over it, to the next
 #             square of the same colour and symbol. It works from TELEPORT_GRACE pixels
 #             outside its square, so feet brushing its edge still go through. The square
@@ -48,8 +57,10 @@ extends TileMap
 # and rolling is the way out of paste. Enemies are hurt and moved the same way, but walk
 # round the dangerous tiles when they can (RoomNav reads avoided_cells()).
 
+signal simon_done # The last Simon says tile was stepped on in order; Room opens its doors
+
 # Atlas columns of assets/sprites/tiles/special_tiles.png. A tile is painted with the first
-# frame of its kind: one of WIRES to TELEPORT_4, or CONVEYOR_UP to CONVEYOR_RIGHT. The other
+# frame of its kind: one of WIRES to TELEPORT_4, CONVEYOR_UP to CONVEYOR_RIGHT, or SIMON. The other
 # frames are only ever shown by the rules. New frames go on the end so the columns rooms are
 # painted with never move.
 enum Frame {
@@ -76,6 +87,7 @@ enum Frame {
 	CONVEYOR_DOWN_2 = 69, # To 71
 	CONVEYOR_LEFT_2 = 72, # To 74
 	CONVEYOR_RIGHT_2 = 75, # To 77
+	SIMON = 78, SIMON_LIT, SIMON_WRONG, SIMON_DONE,
 }
 # Each conveyor's first frame -> the way it carries things.
 const CONVEYORS := {
@@ -110,6 +122,18 @@ const TELEPORT_PAIRS := 4
 
 # Tile states.
 enum Phase { RESTING, WARNING, LIVE, BROKEN }
+
+# Where the room's Simon says tiles are up to (see the top of the script). OFF: not in play
+# (no tiles, a room not cleared by switches, or the player hasn't come in yet).
+enum Simon { OFF, SHOWING, WAITING, SOLVED }
+const SIMON_SOUND := preload("res://assets/sfx/countdown_tick.wav") # Each tile's note, pitched
+const SIMON_DB := -4.0
+const SIMON_LOWEST_PITCH := 0.8 # The note of the first tile in reading order
+const SIMON_PITCH_STEP := 0.15 # How much higher each next tile's note is
+const SIMON_WRONG_SOUND := preload("res://assets/sfx/clank_bad.wav")
+const SIMON_DONE_SOUND := preload("res://assets/sfx/switch1.wav")
+const SIMON_LIT_COLOR := Color(1.0, 0.95, 0.7)
+const SIMON_WRONG_COLOR := Color(0.9, 0.3, 0.3)
 
 # Sword clashes: points ahead of the player's feet, in pixels, whose cells the swing reaches.
 # 0 is the cell under their feet, so they can counter the plate they're standing on.
@@ -177,6 +201,15 @@ var _held := {} # Paste cells holding someone this frame
 var _squishes := {} # Teleporter cell -> the Sprite2D springing back on it (_squish)
 var _fx: SpecialTilesFx # Draws the tiles' little animations over them
 var _plates := {} # Plate cell -> the Sprite2D drawing it full size (PLATE_ART)
+var _player_here := false # The player was in this room last physics frame
+var _simon := Simon.OFF
+var _simon_order: Array[Vector2i] = [] # The Simon says tiles in the order to step on them
+var _simon_done := 0 # How many of _simon_order have been stepped on right
+var _simon_clock := 0.0 # Seconds since the order began to be shown (from minus the lead-in)
+var _simon_shown := -1 # The place in _simon_order lit last while showing, so each note plays once
+var _simon_wrong: Variant = null # The tile stepped on wrongly, shown red until _simon_wrong_left runs out
+var _simon_wrong_left := 0.0
+var _simon_glows := {} # Simon says cell -> its copy drawn above the darkness while lit in the show (_add_simon_glow)
 
 # `first`, then the `count` - 1 frames from `rest_from` on: a loop for ANIMATIONS.
 static func _loop(first: int, rest_from: int, count: int) -> Array:
@@ -372,7 +405,14 @@ func _ready() -> void:
 			_add_hole_body(cell)
 		elif frame == Frame.PLATE:
 			_add_plate_sprite(cell)
+		elif frame == Frame.SIMON:
+			_simon_order.append(cell)
+			_simon_glows[cell] = _add_simon_glow()
+	_simon_order.shuffle()
 	_sounds = {
+		"simon": _add_sound(SIMON_SOUND, SIMON_DB),
+		"simon_wrong": _add_sound(SIMON_WRONG_SOUND, SIMON_DB),
+		"simon_done": _add_sound(SIMON_DONE_SOUND, SIMON_DB),
 		"shock": _add_sound(SHOCK_SOUND, SHOCK_DB),
 		"crumble": _add_sound(CRUMBLE_SOUND, CRUMBLE_DB),
 		"teleport": _add_sound(TELEPORT_SOUND, TELEPORT_DB),
@@ -380,18 +420,38 @@ func _ready() -> void:
 		"stretch": _add_sound(PASTE_STRETCH_SOUND, PASTE_DB),
 		"snap": _add_sound(PASTE_SNAP_SOUND, PASTE_DB),
 	}
-	_glow = Sprite2D.new()
-	_glow.texture = TEXTURE
-	_glow.region_enabled = true
-	_glow.z_index = 1 # Over the tiles, under the player
-	var additive := CanvasItemMaterial.new()
-	additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD # Brightens towards white
-	_glow.material = additive
-	_glow.visible = false
-	add_child(_glow)
+	_glow = _add_glow_sprite()
 	_fx = SpecialTilesFx.new()
 	_fx.layer = self
 	add_child(_fx)
+
+# A hidden copy of a lit Simon says tile drawn above the cave's darkness (as GlowMask
+# does), so the order being shown can be seen however dark the room is.
+func _add_simon_glow() -> Sprite2D:
+	var sprite := Sprite2D.new()
+	sprite.texture = TEXTURE
+	sprite.region_enabled = true
+	sprite.region_rect = Rect2(Frame.SIMON_LIT * Room.CELL_SIZE, 0, Room.CELL_SIZE, Room.CELL_SIZE)
+	sprite.light_mask = 0
+	sprite.z_as_relative = false
+	sprite.z_index = RenderingServer.CANVAS_ITEM_Z_MAX # Above CaveLighting's overlay
+	sprite.visible = false
+	add_child(sprite)
+	return sprite
+
+# A hidden sprite of a tile's art added on top of it, so showing it brightens the tile
+# towards white: the teleporter destination glow.
+func _add_glow_sprite() -> Sprite2D:
+	var sprite := Sprite2D.new()
+	sprite.texture = TEXTURE
+	sprite.region_enabled = true
+	sprite.z_index = 1 # Over the tiles, under the player
+	var additive := CanvasItemMaterial.new()
+	additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD # Brightens towards white
+	sprite.material = additive
+	sprite.visible = false
+	add_child(sprite)
+	return sprite
 
 func _add_sound(stream: AudioStream, volume_db: float) -> AudioStreamPlayer:
 	var sound := AudioStreamPlayer.new()
@@ -423,8 +483,13 @@ func _add_hole_body(cell: Vector2i) -> void:
 func _physics_process(delta: float) -> void:
 	var player := Game.player
 	if player == null || player.current_room != _room.room_id || player.in_transition:
+		_player_here = false
 		return
+	if !_player_here:
+		_player_here = true
+		_start_simon(Tuning.simon_start_delay)
 	_time += delta
+	_update_simon(delta)
 	_check_clash(player)
 	for cell: Vector2i in _tiles:
 		_update_tile(cell, delta)
@@ -683,7 +748,7 @@ func _record(body: Node2D) -> Dictionary:
 		_bodies[id] = {cell = Vector2i(-1, -1), spike_next = 0.0, spiked = {}, shocked = {}, stuck = null,
 			paste_free_until = 0.0, arrived = null,
 			stretching = false, snapped = false, snaps = 0, rolls = 0, was_rolling = false,
-			strain = 0.0, hauling = false, edges = 0}
+			strain = 0.0, hauling = false, edges = 0, on_simon = null}
 	return _bodies[id]
 
 # --- Paste, asked about from outside (Player, Enemy and tests) ---
@@ -751,6 +816,8 @@ func _affect(body: CharacterBody2D, feet: Vector2, delta: float) -> void:
 		return
 	var player := body as Player
 	var rolling := player != null && player.rolling.time_left > 0
+	if player != null:
+		_press_simon(player, record, cell, rolling)
 	if body is Enemy:
 		(body as Enemy).animator.speed_scale = (body as Enemy).ground_factor() # With any server speed boost
 		_drift_on_ice(body as Enemy, feet, delta)
@@ -1077,6 +1144,110 @@ func _affects(node: Node) -> bool:
 	var enemy := node as Enemy
 	return enemy != null && enemy.scene_file_path != Room.BOSS_SCENE && !enemy.flies() \
 		&& !enemy.is_queued_for_deletion()
+
+# --- Simon says ---
+
+# True once the Simon says tiles have all been stepped on in order, or if there are none
+# (so a room cleared by switches with neither opens as before). Room.is_cleared asks it.
+func is_simon_solved() -> bool:
+	return _simon_order.is_empty() || _simon == Simon.SOLVED
+
+# The tiles in the order they're to be stepped on. Only the tests use it.
+func simon_order() -> Array[Vector2i]:
+	return _simon_order.duplicate()
+
+# Where the sequence is up to (a Simon). Only the tests use it.
+func simon_state() -> int:
+	return _simon
+
+# Shows the order from the start, after `lead_in` seconds, if the tiles are in play.
+func _start_simon(lead_in: float) -> void:
+	if _simon_order.is_empty() || _simon == Simon.SOLVED || _room.completion_criteria != "switches":
+		return
+	_simon = Simon.SHOWING
+	_simon_done = 0
+	_simon_clock = -lead_in
+	_simon_shown = -1
+
+func _update_simon(delta: float) -> void:
+	if _simon == Simon.OFF:
+		return
+	_simon_wrong_left -= delta
+	if _simon_wrong_left <= 0:
+		_simon_wrong = null
+	if _simon == Simon.SHOWING:
+		_simon_clock += delta
+		var step := Tuning.simon_flash_time + Tuning.simon_gap
+		var place := floori(_simon_clock / step) if _simon_clock >= 0 else -1
+		if place >= _simon_order.size():
+			_simon = Simon.WAITING
+		elif place >= 0 && place != _simon_shown && _simon_clock - place * step < Tuning.simon_flash_time:
+			_simon_shown = place
+			_play_note(_simon_order[place])
+	for i in _simon_order.size():
+		var cell := _simon_order[i]
+		var frame := _simon_frame(cell, i)
+		if get_cell_atlas_coords(0, cell).x != frame:
+			_show_frame(cell, frame)
+		# While the order is shown, the lit tile is drawn above the darkness so it can't be
+		# missed. Only then: drawn up there it would cover the feet of a player standing on it.
+		var glow: Sprite2D = _simon_glows[cell]
+		glow.visible = _simon == Simon.SHOWING && frame == Frame.SIMON_LIT
+		glow.position = map_to_local(cell)
+
+# What the Simon says tile `cell`, `i`th in the order, shows now.
+func _simon_frame(cell: Vector2i, i: int) -> int:
+	match _simon:
+		Simon.SOLVED:
+			return Frame.SIMON_DONE
+		Simon.SHOWING:
+			if _simon_wrong == cell:
+				return Frame.SIMON_WRONG
+			var step := Tuning.simon_flash_time + Tuning.simon_gap
+			var into := _simon_clock - i * step
+			return Frame.SIMON_LIT if into >= 0 && into < Tuning.simon_flash_time else Frame.SIMON
+		Simon.WAITING:
+			return Frame.SIMON_LIT if i < _simon_done else Frame.SIMON
+	return Frame.SIMON
+
+# The player's feet are on `cell`: stepping onto a Simon says tile presses it, once, unless
+# they're rolling over it. A press before the order has finished being shown does nothing.
+func _press_simon(player: Player, record: Dictionary, cell: Vector2i, rolling: bool) -> void:
+	if painted(cell) != Frame.SIMON:
+		record.on_simon = null
+		return
+	if rolling || record.on_simon == cell:
+		return
+	record.on_simon = cell
+	if _simon != Simon.WAITING:
+		return
+	if _simon_order[_simon_done] != cell:
+		_simon_mistake(player, cell)
+		return
+	_simon_done += 1
+	_play_note(cell)
+	Juice.burst(self, _centre(cell), SIMON_LIT_COLOR, 6, 30.0, Vector2.ZERO, 1.0, 0.25)
+	if _simon_done == _simon_order.size():
+		_simon = Simon.SOLVED
+		for other: Vector2i in _simon_order:
+			Juice.burst(self, _centre(other), Color.WHITE, 8, 40.0, Vector2.ZERO, 1.5, 0.3)
+		Juice.play(_sounds.simon_done, 0.05)
+		simon_done.emit()
+
+# Stepped on the wrong tile: it hurts, shows red, and the order is shown again from the start.
+func _simon_mistake(player: Player, cell: Vector2i) -> void:
+	_hurt(player, Tuning.simon_damage)
+	Juice.burst(self, _centre(cell), SIMON_WRONG_COLOR, 10, 50.0, Vector2.ZERO, 1.5, 0.3)
+	Juice.play(_sounds.simon_wrong, 0.05)
+	_simon_wrong = cell
+	_simon_wrong_left = Tuning.simon_retry_delay
+	_start_simon(Tuning.simon_retry_delay)
+
+# Each tile has its own note, higher the later it comes in reading order.
+func _play_note(cell: Vector2i) -> void:
+	var cells := _simon_order.duplicate()
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y || (a.y == b.y && a.x < b.x))
+	Juice.play(_sounds.simon, 0.0, SIMON_LOWEST_PITCH + SIMON_PITCH_STEP * cells.find(cell))
 
 # --- Geometry ---
 

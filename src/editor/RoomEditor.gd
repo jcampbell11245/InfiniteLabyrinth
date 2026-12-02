@@ -94,6 +94,7 @@ const SPECIAL_TIPS := {
 	RoomDesign.Cell.CONVEYOR_DOWN: "Conveyor belt: carries whoever stands on it down",
 	RoomDesign.Cell.CONVEYOR_LEFT: "Conveyor belt: carries whoever stands on it left",
 	RoomDesign.Cell.CONVEYOR_RIGHT: "Conveyor belt: carries whoever stands on it right",
+	RoomDesign.Cell.SIMON: "Simon says tile: in a room cleared by switches, they light up in a random order as you come in; step on them in that order to open the doors. A wrong step hurts and shows the order again. Not in a room with switches",
 }
 const TOOL_TABS_HEIGHT := 250.0 # Screen pixels, tabs included; each tab scrolls inside it
 const TOOL_GRID_COLUMNS := 4
@@ -140,6 +141,7 @@ const TOOLS := [
 	["Conveyor Down", "cell", RoomDesign.Cell.CONVEYOR_DOWN],
 	["Conveyor Left", "cell", RoomDesign.Cell.CONVEYOR_LEFT],
 	["Conveyor Right", "cell", RoomDesign.Cell.CONVEYOR_RIGHT],
+	["Simon Says", "cell", RoomDesign.Cell.SIMON],
 	["Teleport 1", "cell", RoomDesign.Cell.TELEPORT_1],
 	["Teleport 2", "cell", RoomDesign.Cell.TELEPORT_2],
 	["Teleport 3", "cell", RoomDesign.Cell.TELEPORT_3],
@@ -359,6 +361,12 @@ func _apply(index: Vector2i, clicked: bool) -> void:
 			&& design.remove_path_point(path_owner, index):
 		_overlay.queue_redraw()
 		_refresh_info()
+		return
+	# Something the design won't take here (switches and Simon says tiles together) says why.
+	var refused := design.placement_problem(TOOLS[tool][2]) if what in ["cell", "object"] else ""
+	if refused != "" && _painting != MOUSE_BUTTON_RIGHT:
+		_warning.text = refused
+		_warning.visible = true
 		return
 	if _painting == MOUSE_BUTTON_RIGHT || what == "erase":
 		design.erase(index)
