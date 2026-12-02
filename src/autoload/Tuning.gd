@@ -294,6 +294,9 @@ var launcher_interval := 2.0 # Seconds between the arrows an arrow launcher shoo
 var launcher_first_delay := 1.0 # Seconds after coming into a room before its launchers first shoot
 var launcher_damage := 0.5 # Damage from a launcher's arrow
 var launcher_arrow_speed := 160.0 # Pixels/sec a launcher's arrow flies
+var spinner_speed := 1.6 # Radians/sec a laser spinner's bar turns (about one turn every 4 s)
+var spinner_damage := 1.0 # Damage to the player from a laser spinner's bar
+var spinner_enemy_damage := 1.0 # Damage to an enemy from a laser spinner's bar
 var teleport_glow_range := 20.0 # Pixels from a teleporter's edge at which its destination lights up
 
 # --- Items ---
@@ -579,6 +582,9 @@ const FIELDS := [
 	["Tiles", "launcher_first_delay", "Arrow launcher first shot after entering (s)", 0, 5, 0.1, "new (SpecialTiles._update_launchers)"],
 	["Tiles", "launcher_damage", "Arrow launcher damage", 0, 5, 0.25, "new (SpecialTiles._launch)"],
 	["Tiles", "launcher_arrow_speed", "Arrow launcher arrow speed (px/s)", 20, 600, 10, "new (SpecialTiles._launch)"],
+	["Tiles", "spinner_speed", "Laser spinner turn speed (rad/s)", 0, 10, 0.1, "new (LaserSpinner)"],
+	["Tiles", "spinner_damage", "Laser spinner damage to player", 0, 5, 0.25, "new (LaserSpinner)"],
+	["Tiles", "spinner_enemy_damage", "Laser spinner damage to enemies", 0, 20, 0.25, "new (LaserSpinner)"],
 	["Tiles", "teleport_glow_range", "Teleporter destination glow range (px)", 0, 200, 4, "new (SpecialTiles._update_glow)"],
 
 	["Goblins", "hobgoblin_contact_reach", "Hobgoblin glint gap to the player (px)", 0, 60, 1, "new (Hobgoblin._run_in)"],

@@ -96,7 +96,12 @@ const OBJECT_SCENES := {
 	"rocket_slime": "res://src/enemies/RocketSlime.tscn",
 	"tank_slime": "res://src/enemies/TankSlime.tscn",
 	"switch": "res://src/objects/Switch.tscn",
+	"laser_spinner": "res://src/objects/LaserSpinner.tscn",
 }
+# Objects that are traps, not enemies: they don't count towards clearing the room, stay
+# when the enemies are cleared, go when the tiles are, and stand on plain floor.
+const TRAP_OBJECTS: Array[String] = ["laser_spinner"]
+const SPINNER_DEFAULT_RADIUS := 48.0 # Pixels: a new laser spinner's bar reaches two cells
 const ENEMY_FEET := Vector2(0, 8) # Enemies stand this far below their origin (Enemy.FEET_OFFSET)
 const SWITCH_CENTRE := Vector2(324, 322) # Switch.tscn draws its art here, relative to its origin
 
@@ -110,7 +115,7 @@ const CELL_CHARS := {
 	Cell.SIMON: "s",
 	Cell.LAUNCHER_UP: "n", Cell.LAUNCHER_DOWN: "v", Cell.LAUNCHER_LEFT: "<", Cell.LAUNCHER_RIGHT: ">",
 }
-const OBJECT_CHARS := {"goblin": "G", "knight": "K", "wizard": "W", "switch": "O", "troll": "T", "orc": "R", "dual_knight": "D", "warlock": "L", "necromancer": "N", "wyrm": "Y", "wyvern": "V", "centaur": "C", "bucentaur": "B", "taurtaur": "U", "server": "Z", "hobgoblin": "H", "pilot": "I", "rocket_slime": "M", "tank_slime": "A"}
+const OBJECT_CHARS := {"goblin": "G", "knight": "K", "wizard": "W", "switch": "O", "troll": "T", "orc": "R", "dual_knight": "D", "warlock": "L", "necromancer": "N", "wyrm": "Y", "wyvern": "V", "centaur": "C", "bucentaur": "B", "taurtaur": "U", "server": "Z", "hobgoblin": "H", "pilot": "I", "rocket_slime": "M", "tank_slime": "A", "laser_spinner": "Q"}
 # Enemies with a detection radius (MeleeEnemy.detection_radius, Wyrm.detection_radius), which
 # also set which way they face at the start. Wizards engage anywhere in the room, so they
 # have none.
@@ -188,6 +193,8 @@ static func object_origin(kind: String, index: Vector2i) -> Vector2:
 	var centre := (Vector2(tile_cell(index)) + Vector2(0.5, 0.5)) * Room.CELL_SIZE
 	if kind == "switch":
 		return centre - SWITCH_CENTRE
+	if kind in TRAP_OBJECTS:
+		return centre # A laser spinner turns round the middle of its cell
 	return centre - ENEMY_FEET
 
 func get_cell(index: Vector2i) -> Cell:
@@ -203,7 +210,7 @@ static func is_walkable(kind: Cell) -> bool:
 # Whether an object of `kind` can stand on ground of `cell` (see ENEMY_GROUND), or hover
 # over it, for a flying enemy over a pit or any special tile.
 static func can_stand_on(kind: String, cell: Cell) -> bool:
-	return cell == Cell.FLOOR || (kind != "switch" && cell in ENEMY_GROUND) \
+	return cell == Cell.FLOOR || (kind != "switch" && !(kind in TRAP_OBJECTS) && cell in ENEMY_GROUND) \
 		|| (kind in FLYING_KINDS && (cell == Cell.PIT || is_special(cell)))
 
 # Sets the ground on `index`. Ground the object standing there can't stand on knocks it off.
@@ -260,13 +267,16 @@ static func has_radius(kind: String) -> bool:
 	return kind in DETECTING_KINDS
 
 # Has a circle drawn round it in the room creator that can be dragged: a detection radius,
-# or the area a server covers.
+# the area a server covers, or how far a laser spinner's bar reaches.
 static func has_circle(kind: String) -> bool:
-	return has_radius(kind) || kind == "server"
+	return has_radius(kind) || kind == "server" || kind == "laser_spinner"
 
 # The radius of an object of `kind` that hasn't been given one.
 static func default_radius(kind: String) -> float:
-	return SERVER_DEFAULT_RADIUS if kind == "server" else float(MeleeEnemy.DEFAULT_DETECTION_RADIUS)
+	match kind:
+		"server": return SERVER_DEFAULT_RADIUS
+		"laser_spinner": return SPINNER_DEFAULT_RADIUS
+	return float(MeleeEnemy.DEFAULT_DETECTION_RADIUS)
 
 # Detection radius of the goblin or knight on `index`, or the circle the server there covers.
 func radius_at(index: Vector2i) -> float:
@@ -296,15 +306,19 @@ func clear() -> void:
 	pilots.clear()
 	servers.clear()
 
-# Removes every enemy and server; switches stay.
+# Removes every enemy and server; switches and traps (laser spinners) stay.
 func clear_enemies() -> void:
 	for index: Vector2i in objects.keys():
-		if objects[index] != "switch":
+		if objects[index] != "switch" && !(objects[index] in TRAP_OBJECTS):
 			_forget(index)
 
-# Turns every pitfall, stalagmite, inner wall and special tile back to floor; enemies and switches stay.
+# Turns every pitfall, stalagmite, inner wall and special tile back to floor, and takes the
+# laser spinners away with the other traps; enemies and switches stay.
 func clear_tiles() -> void:
 	cells.fill(Cell.FLOOR)
+	for index: Vector2i in objects.keys():
+		if objects[index] in TRAP_OBJECTS:
+			_forget(index)
 
 # --- Facing ---
 
@@ -518,9 +532,12 @@ func redo() -> void:
 func count(kind: String) -> int:
 	return objects.values().count(kind)
 
-# Enemies that have to be beaten to clear the room: not switches, nor servers (see Server).
+# Enemies that have to be beaten to clear the room: not switches, servers (see Server) or traps.
 func enemy_count() -> int:
-	return objects.size() - count("switch") - count("server")
+	var traps := 0
+	for kind: String in TRAP_OBJECTS:
+		traps += count(kind)
+	return objects.size() - count("switch") - count("server") - traps
 
 # What opens the room, as Room.completion_criteria: beating its enemies, hitting its
 # switches, or nothing ("none": the doors never lock).
@@ -741,6 +758,8 @@ func build_room() -> Room:
 			node.set("buff_pool", PackedStringArray(server.pool))
 			node.set("whole_room", server.whole_room)
 			node.set("radius", radius_at(index))
+		if kind == "laser_spinner":
+			node.set("radius", radius_at(index))
 		if kind == "switch":
 			switches.add_child(node, true)
 		else:
@@ -776,6 +795,7 @@ func to_text() -> String:
 		"#   C  centaur    B  bucentaur  U  taurtaur  (centaurs: Centaur.tscn, Bucentaur.tscn, Taurtaur.tscn)",
 		"#   H  hobgoblin  I  pilot     (goblin family: Hobgoblin.tscn, Pilot.tscn)",
 		"#   Z  server (Server.tscn; boosts the enemies round it, see servers: below)",
+		"#   Q  laser spinner (LaserSpinner.tscn; a trap, not an enemy: see spinners: below)",
 		"#   M  rocket slime   A  tank slime  (slimes: RocketSlime.tscn, TankSlime.tscn)",
 		"# Special tiles, on a SpecialTiles layer (src/world/tiles/SpecialTiles.tscn) over plain",
 		"# floor, each the SpecialTiles.Frame of the same name as its atlas column:",
@@ -854,6 +874,12 @@ func to_text() -> String:
 		if server.buff in [ServerBuff.RANDOM, ServerBuff.RANDOM_SWAP]:
 			words.append(",".join(PackedStringArray(server.pool)))
 		lines.append(" ".join(words))
+	lines.append("# How far each laser spinner's bar reaches in pixels (LaserSpinner.radius), by floor cell")
+	lines.append("# as column,row.")
+	lines.append("spinners:")
+	for index: Vector2i in _sorted(objects.keys()):
+		if objects[index] == "laser_spinner":
+			lines.append("%d,%d %d" % [index.x, index.y, radius_at(index)])
 	return "\n".join(lines) + "\n"
 
 # --- Import ---
@@ -863,7 +889,8 @@ func to_text() -> String:
 
 const CLEAR_CONDITIONS: Array[String] = ["none", "enemies", "switches"]
 # Lines of these sections, after their "name:" line, each describe one cell (see to_text).
-const CELL_SECTIONS: Array[String] = ["ground", "detection_radius", "facing", "pilot", "roaming", "servers"]
+const CELL_SECTIONS: Array[String] = ["ground", "detection_radius", "facing", "pilot", "roaming", "servers",
+	"spinners"]
 
 # Fills this design (a new one) from `text`. Returns "" if it read, or what was wrong.
 func read_text(text: String) -> String:
@@ -975,6 +1002,9 @@ func _read_cell_line(section: String, words: PackedStringArray) -> void:
 				var first := _read_index(words[2])
 				var last := _read_index(words[3])
 				set_area(index, Rect2i(first, last - first + Vector2i.ONE))
+		"spinners":
+			if words.size() > 1 && objects[index] == "laser_spinner":
+				set_radius(index, words[1].to_float())
 		"servers":
 			if words.size() < 3 || !servers.has(index):
 				return

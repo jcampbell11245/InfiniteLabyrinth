@@ -121,7 +121,7 @@ const CLEAR_LABELS := {
 }
 const CLEAR_HINTS := {
 	ClearWhat.EVERYTHING: "",
-	ClearWhat.ENEMIES: "  (switches stay)",
+	ClearWhat.ENEMIES: "  (switches and laser spinners stay)",
 	ClearWhat.TILES: "  (pitfalls, rocks, traps)",
 }
 
@@ -154,6 +154,7 @@ const TOOLS := [
 	["Paste", "cell", RoomDesign.Cell.PASTE],
 	# Stands for all four launchers: which one goes down depends on the wall (_apply).
 	["Arrow Launcher", "cell", RoomDesign.Cell.LAUNCHER_RIGHT],
+	["Laser Spinner", "object", "laser_spinner"],
 	["Goblin", "object", "goblin"],
 	["Troll", "object", "troll"],
 	["Orc", "object", "orc"],
@@ -1021,6 +1022,9 @@ func _refresh_info() -> void:
 			var area := "whole room" if server.whole_room else "%d px circle" % design.radius_at(_selected)
 			_info.text += "\nSelected server: %s, %s" \
 				% [(SERVER_BUFF_LABELS[server.buff] as String).to_lower(), area]
+		elif kind == "laser_spinner":
+			_info.text += "\nSelected laser spinner: bar %d px\n(drag the circle's edge)" \
+				% design.radius_at(_selected)
 		elif RoomDesign.has_radius(kind):
 			_info.text += "\nSelected %s: detection %d px\n(drag the circle's edge)" \
 				% [kind, design.radius_at(_selected)]
@@ -1227,6 +1231,8 @@ func _tool_tab(i: int) -> String:
 		"cell":
 			return "Traps" if TOOLS[i][2] in TRAP_CELLS else "Tiles"
 		"object":
+			if TOOLS[i][2] in RoomDesign.TRAP_OBJECTS:
+				return "Traps"
 			return "Tiles" if TOOLS[i][2] == "switch" else "Enemies"
 	return ""
 
@@ -1245,6 +1251,8 @@ func _icon_button(grid: GridContainer, i: int) -> Button:
 	button.add_theme_constant_override("icon_max_width", TOOL_ICON_SIZE)
 	button.clip_text = true
 	button.tooltip_text = TOOLS[i][0]
+	if TOOLS[i][2] is String && TOOLS[i][2] == "laser_spinner":
+		button.tooltip_text = "Laser spinner: a laser bar sweeps round the post, hurting the player and enemies it crosses (roll through it). Select it and drag its circle to set the bar's length"
 	if TOOLS[i][1] == "cell":
 		var kind: RoomDesign.Cell = TOOLS[i][2]
 		if SPECIAL_TIPS.has(kind):

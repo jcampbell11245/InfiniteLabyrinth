@@ -823,3 +823,68 @@ func test_launchers_shoot_arrows_across_the_room() -> void:
 			break
 	expect(arrows.has(Direction.RIGHT) && arrows.has(Direction.UP), "both launchers shoot out of their walls (%s)" % [arrows.keys()])
 	expect(before - player().level_countdown.time_left > 8.0, "and the arrow hurts the player in its way")
+
+func spinner_in(room: Room) -> LaserSpinner:
+	for child in room.get_children():
+		if child is LaserSpinner:
+			return child
+	return null
+
+# The room creator places a laser spinner like an enemy, with a radius, but it's a trap.
+func test_laser_spinners_in_the_room_creator() -> void:
+	var design := RoomDesign.new()
+	design.set_object(Vector2i(6, 6), "laser_spinner")
+	expect(RoomDesign.has_circle("laser_spinner"), "it has a circle to drag")
+	expect_equal(design.radius_at(Vector2i(6, 6)), RoomDesign.SPINNER_DEFAULT_RADIUS, "two cells long to start")
+	design.set_radius(Vector2i(6, 6), 70.0)
+	expect_equal(design.enemy_count(), 0, "it isn't an enemy to beat")
+	design.set_cell(Vector2i(3, 3), RoomDesign.Cell.SLICK)
+	design.set_object(Vector2i(3, 3), "laser_spinner")
+	expect_equal(design.get_cell(Vector2i(3, 3)), RoomDesign.Cell.FLOOR, "it stands on plain floor")
+	var copy := RoomDesign.new()
+	expect_equal(copy.read_text(design.to_text()), "", "exports and reads back")
+	expect_equal(copy.radius_at(Vector2i(6, 6)), 70.0, "with its bar's length")
+	copy.clear_enemies()
+	expect_equal(copy.count("laser_spinner"), 2, "clearing enemies leaves it")
+	copy.clear_tiles()
+	expect_equal(copy.count("laser_spinner"), 0, "clearing tiles takes it")
+
+# The bar hurts the player its tip sweeps through, but not one rolling through it.
+func test_laser_spinner_hurts_unless_rolling() -> void:
+	autoload("Tuning").spinner_speed = 0.0 # Held still, pointing right, for the test
+	autoload("Tuning").spinner_damage = 1.0 # 10 s off the clock: far more than it ticks down
+	var design := RoomDesign.new()
+	design.set_object(Vector2i(6, 6), "laser_spinner")
+	var room: Room = await boot_design(design)
+	var spinner := spinner_in(room)
+	expect_equal(spinner.radius, RoomDesign.SPINNER_DEFAULT_RADIUS, "built with its radius")
+	spinner.angle = 0.0
+	stand_on(room, Vector2i(7, 6)) # One cell right of the post, under the bar
+	player().rolling.start(1.0)
+	var before := player().level_countdown.time_left
+	await physics_frames(10)
+	expect(before - player().level_countdown.time_left < 1.0, "rolling through it does no harm")
+	player().rolling.stop()
+	await physics_frames(3)
+	expect(before - player().level_countdown.time_left > 8.0, "standing in it hurts")
+
+func test_laser_spinner_hurts_enemies_it_sweeps() -> void:
+	var tuning := autoload("Tuning")
+	tuning.spinner_speed = 0.0
+	var design := RoomDesign.new()
+	design.set_object(Vector2i(6, 6), "laser_spinner")
+	design.set_object(Vector2i(6, 7), "goblin")
+	design.set_radius(Vector2i(6, 7), 0.0)
+	var room: Room = await boot_design(design)
+	var goblin: Enemy = null
+	for child in room.get_children():
+		if child is Enemy:
+			goblin = child
+	tuning.set_value("freeze_enemies", true) # Its AI stays out of it
+	goblin.process_mode = Node.PROCESS_MODE_INHERIT
+	goblin.set_physics_process(false)
+	var health := goblin.health
+	spinner_in(room).angle = PI / 2.0 # Pointing down, through the goblin's cell
+	await physics_frames(3)
+	expect(goblin.health < health, "the goblin under the bar is hurt")
+	expect_equal(room.enemy_count, 1, "and the spinner isn't counted as an enemy")
