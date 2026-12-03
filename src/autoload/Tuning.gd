@@ -297,6 +297,8 @@ var launcher_arrow_speed := 160.0 # Pixels/sec a launcher's arrow flies
 var spinner_speed := 1.6 # Radians/sec a laser spinner's bar turns (about one turn every 4 s)
 var spinner_damage := 1.0 # Damage to the player from a laser spinner's bar
 var spinner_enemy_damage := 1.0 # Damage to an enemy from a laser spinner's bar
+var bumper_knockback := 300.0 # Pixels/sec a bumper knocks the player back (their knockback slows by 300 px/s each second)
+var bumper_enemy_knockback := 200.0 # Pixels/sec a bumper knocks a walking enemy back
 var teleport_glow_range := 20.0 # Pixels from a teleporter's edge at which its destination lights up
 
 # --- Items ---
@@ -585,6 +587,8 @@ const FIELDS := [
 	["Tiles", "spinner_speed", "Laser spinner turn speed (rad/s)", 0, 10, 0.1, "new (LaserSpinner)"],
 	["Tiles", "spinner_damage", "Laser spinner damage to player", 0, 5, 0.25, "new (LaserSpinner)"],
 	["Tiles", "spinner_enemy_damage", "Laser spinner damage to enemies", 0, 20, 0.25, "new (LaserSpinner)"],
+	["Tiles", "bumper_knockback", "Bumper knockback on player (px/s)", 0, 800, 10, "new (SpecialTiles._bump)"],
+	["Tiles", "bumper_enemy_knockback", "Bumper knockback on enemies (px/s)", 0, 800, 10, "new (SpecialTiles._bump)"],
 	["Tiles", "teleport_glow_range", "Teleporter destination glow range (px)", 0, 200, 4, "new (SpecialTiles._update_glow)"],
 
 	["Goblins", "hobgoblin_contact_reach", "Hobgoblin glint gap to the player (px)", 0, 60, 1, "new (Hobgoblin._run_in)"],

@@ -20,6 +20,7 @@ enum Cell {
 	CONVEYOR_UP, CONVEYOR_DOWN, CONVEYOR_LEFT, CONVEYOR_RIGHT,
 	SIMON,
 	LAUNCHER_UP, LAUNCHER_DOWN, LAUNCHER_LEFT, LAUNCHER_RIGHT,
+	BUMPER,
 }
 # The SpecialTiles frame each special cell is painted with.
 const SPECIAL_FRAMES := {
@@ -44,6 +45,7 @@ const SPECIAL_FRAMES := {
 	Cell.LAUNCHER_DOWN: SpecialTiles.Frame.LAUNCHER_DOWN,
 	Cell.LAUNCHER_LEFT: SpecialTiles.Frame.LAUNCHER_LEFT,
 	Cell.LAUNCHER_RIGHT: SpecialTiles.Frame.LAUNCHER_RIGHT,
+	Cell.BUMPER: SpecialTiles.Frame.BUMPER,
 }
 # Arrow launchers, by the way each shoots: out of the wall behind its cell, into the room.
 # The order is the order a click on a corner cell turns one round in (launcher_for).
@@ -114,6 +116,7 @@ const CELL_CHARS := {
 	Cell.CONVEYOR_UP: "u", Cell.CONVEYOR_DOWN: "d", Cell.CONVEYOR_LEFT: "l", Cell.CONVEYOR_RIGHT: "r",
 	Cell.SIMON: "s",
 	Cell.LAUNCHER_UP: "n", Cell.LAUNCHER_DOWN: "v", Cell.LAUNCHER_LEFT: "<", Cell.LAUNCHER_RIGHT: ">",
+	Cell.BUMPER: "*",
 }
 const OBJECT_CHARS := {"goblin": "G", "knight": "K", "wizard": "W", "switch": "O", "troll": "T", "orc": "R", "dual_knight": "D", "warlock": "L", "necromancer": "N", "wyrm": "Y", "wyvern": "V", "centaur": "C", "bucentaur": "B", "taurtaur": "U", "server": "Z", "hobgoblin": "H", "pilot": "I", "rocket_slime": "M", "tank_slime": "A", "laser_spinner": "Q"}
 # Enemies with a detection radius (MeleeEnemy.detection_radius, Wyrm.detection_radius), which
@@ -203,15 +206,16 @@ func get_cell(index: Vector2i) -> Cell:
 static func is_special(kind: Cell) -> bool:
 	return SPECIAL_FRAMES.has(kind)
 
-# Ground something can walk on: floor and every special tile, but not a pit, rock or wall.
+# Ground something can walk on: floor and every special tile, but not a pit, rock, wall or
+# bumper (solid, though it's a special tile).
 static func is_walkable(kind: Cell) -> bool:
-	return kind != Cell.PIT && kind != Cell.STALAGMITE && kind != Cell.INNER_WALL
+	return kind != Cell.PIT && kind != Cell.STALAGMITE && kind != Cell.INNER_WALL && kind != Cell.BUMPER
 
 # Whether an object of `kind` can stand on ground of `cell` (see ENEMY_GROUND), or hover
-# over it, for a flying enemy over a pit or any special tile.
+# over it, for a flying enemy over a pit or any special tile but a bumper, which is solid.
 static func can_stand_on(kind: String, cell: Cell) -> bool:
 	return cell == Cell.FLOOR || (kind != "switch" && !(kind in TRAP_OBJECTS) && cell in ENEMY_GROUND) \
-		|| (kind in FLYING_KINDS && (cell == Cell.PIT || is_special(cell)))
+		|| (kind in FLYING_KINDS && (cell == Cell.PIT || (is_special(cell) && cell != Cell.BUMPER)))
 
 # Sets the ground on `index`. Ground the object standing there can't stand on knocks it off.
 # Simon says tiles aren't put in a room with switches (placement_problem).
@@ -808,6 +812,7 @@ func to_text() -> String:
 		"#      never in the same room as switches)",
 		"#   n v < >  arrow launchers in the wall behind the cell, shooting up, down, left or right",
 		"#            (always against the room's wall or an inner wall; the cell is floor)",
+		"#   *  bumper (solid; knocks back whoever runs into it)",
 		"# Switches stand on floor. Enemies stand on floor, or on the tile or pit listed under ground: below.",
 		"grid:",
 	]
