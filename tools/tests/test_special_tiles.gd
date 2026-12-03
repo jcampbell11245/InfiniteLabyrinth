@@ -666,6 +666,7 @@ func boot_simon_room(tiles: Array[Vector2i]) -> Room:
 	tuning.simon_flash_time = 0.1
 	tuning.simon_gap = 0.05
 	tuning.simon_retry_delay = 0.2
+	tuning.simon_replay_delay = 20.0 # Out of the way unless a test wants it
 	var design := RoomDesign.new()
 	design.clear_by = "switches"
 	for index in tiles:
@@ -724,9 +725,6 @@ func test_wrong_simon_step_hurts_and_shows_the_order_again() -> void:
 	var tiles: Array[Vector2i] = [Vector2i(3, 3), Vector2i(6, 3), Vector2i(9, 3)]
 	var room: Room = await boot_simon_room(tiles)
 	var order := layer(room).simon_order()
-	# A step while the order is still showing doesn't count either way.
-	await step_on_simon(room, order[2])
-	expect_equal(layer(room).simon_state(), SpecialTiles.Simon.SHOWING, "steps during the show are ignored")
 	await await_simon_waiting(room)
 	var tuning := autoload("Tuning")
 	var before := player().level_countdown.time_left
@@ -742,6 +740,40 @@ func test_wrong_simon_step_hurts_and_shows_the_order_again() -> void:
 	for cell: Vector2i in order:
 		await step_on_simon(room, cell)
 	expect(room.is_cleared(), "done right the second time, it opens")
+
+# Stepping on a tile while the order is being shown cuts the show short, and the step counts.
+func test_a_simon_step_cuts_the_show_short() -> void:
+	var tiles: Array[Vector2i] = [Vector2i(3, 3), Vector2i(6, 3), Vector2i(9, 3)]
+	var room: Room = await boot_simon_room(tiles)
+	var order := layer(room).simon_order()
+	await step_on_simon(room, order[0])
+	expect_equal(layer(room).simon_state(), SpecialTiles.Simon.WAITING, "the show stops")
+	expect_equal(layer(room).get_cell_atlas_coords(0, order[0]).x, SpecialTiles.Frame.SIMON_LIT, "and the step counts")
+	await step_on_simon(room, order[1])
+	await step_on_simon(room, order[2])
+	expect(room.is_cleared(), "the rest done in order opens it")
+
+# Waiting without stepping on any tile shows the order again; once one is stepped on, it isn't.
+func test_simon_order_is_shown_again_when_idle() -> void:
+	var tiles: Array[Vector2i] = [Vector2i(3, 3), Vector2i(6, 3)]
+	var room: Room = await boot_simon_room(tiles)
+	autoload("Tuning").simon_replay_delay = 0.3
+	var order := layer(room).simon_order()
+	await await_simon_waiting(room)
+	await physics_frames(10)
+	expect_equal(layer(room).simon_state(), SpecialTiles.Simon.WAITING, "it waits a while first")
+	var shown_again := false
+	for i in 40:
+		await tree.physics_frame
+		shown_again = shown_again || layer(room).simon_state() == SpecialTiles.Simon.SHOWING
+	expect(shown_again, "then shows the order again")
+	await await_simon_waiting(room)
+	await step_on_simon(room, order[0])
+	for i in 40:
+		await tree.physics_frame
+		expect_equal(layer(room).simon_state(), SpecialTiles.Simon.WAITING, "not once a tile is stepped on")
+		if layer(room).simon_state() != SpecialTiles.Simon.WAITING:
+			break
 
 func test_simon_tiles_do_nothing_outside_a_switch_room() -> void:
 	var design := RoomDesign.new()

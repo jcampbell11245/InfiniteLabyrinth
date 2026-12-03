@@ -44,8 +44,10 @@ extends TileMap
 #             The wrong one hurts (Tuning.simon_damage), flashes red, and the same order is
 #             shown again from the start. Once all are done they turn green, simon_done is
 #             emitted and the room opens (Room.is_cleared asks is_simon_solved). Only the
-#             player presses them, by stepping onto one (not rolling over it); steps while the
-#             order is being shown, and onto a tile already stepped on right, don't count.
+#             player presses them, by stepping onto one (not rolling over it); a step onto a
+#             tile already stepped on right doesn't count. A step while the order is being shown
+#             cuts the show short and counts. If the player hasn't stepped on one
+#             Tuning.simon_replay_delay seconds after the order was shown, it's shown again.
 #   Launcher  a hole in the wall behind a floor cell (the room creator only puts one against a
 #             wall, never in front of a door) that shoots an arrow straight out of the wall
 #             every Tuning.launcher_interval, starting Tuning.launcher_first_delay after the
@@ -308,6 +310,7 @@ var _simon_clock := 0.0 # Seconds since the order began to be shown (from minus 
 var _simon_shown := -1 # The place in _simon_order lit last while showing, so each note plays once
 var _simon_wrong: Variant = null # The tile stepped on wrongly, shown red until _simon_wrong_left runs out
 var _simon_wrong_left := 0.0
+var _simon_idle := 0.0 # Seconds waited since the order was shown with no tile stepped on
 var _launchers: Array[Vector2i] = [] # Cells with an arrow launcher behind them
 var _cage_fronts := {} # Copy of a cage's front fences (Node2D) -> the caged enemy it's drawn over
 var _launch_left := 0.0 # Seconds until the launchers next shoot
@@ -1578,6 +1581,7 @@ func _start_simon(lead_in: float) -> void:
 	_simon_done = 0
 	_simon_clock = -lead_in
 	_simon_shown = -1
+	_simon_idle = 0.0
 
 func _update_simon(delta: float) -> void:
 	if _simon == Simon.OFF:
@@ -1594,6 +1598,11 @@ func _update_simon(delta: float) -> void:
 		elif place >= 0 && place != _simon_shown && _simon_clock - place * step < Tuning.simon_flash_time:
 			_simon_shown = place
 			_play_note(_simon_order[place])
+	elif _simon == Simon.WAITING && _simon_done == 0:
+		# Waited without a step: show it again as a reminder.
+		_simon_idle += delta
+		if _simon_idle >= Tuning.simon_replay_delay:
+			_start_simon(0.0)
 	for i in _simon_order.size():
 		var cell := _simon_order[i]
 		var frame := _simon_frame(cell, i)
@@ -1617,12 +1626,14 @@ func _simon_frame(cell: Vector2i, i: int) -> int:
 			var into := _simon_clock - i * step
 			return Frame.SIMON_LIT if into >= 0 && into < Tuning.simon_flash_time else Frame.SIMON
 		Simon.WAITING:
+			if _simon_wrong == cell:
+				return Frame.SIMON_WRONG
 			return Frame.SIMON_LIT if i < _simon_done else Frame.SIMON
 	return Frame.SIMON
 
 # The player's feet are on `cell`: stepping onto a Simon says tile presses it, once, unless
-# they're rolling over it. A press before the order has finished being shown, or on a tile
-# already stepped on right, does nothing.
+# they're rolling over it. A press while the order is being shown cuts the show short and
+# counts as the first step; one on a tile already stepped on right does nothing.
 func _press_simon(player: Player, record: Dictionary, cell: Vector2i, rolling: bool) -> void:
 	if painted(cell) != Frame.SIMON:
 		record.on_simon = null
@@ -1632,6 +1643,9 @@ func _press_simon(player: Player, record: Dictionary, cell: Vector2i, rolling: b
 	record.on_simon = cell
 	# A tile already stepped on right this time through is lit, and stepping on it again
 	# (crossing back over it) counts for nothing.
+	if _simon == Simon.SHOWING:
+		_simon = Simon.WAITING
+		_simon_done = 0
 	if _simon != Simon.WAITING || _simon_order.slice(0, _simon_done).has(cell):
 		return
 	if _simon_order[_simon_done] != cell:

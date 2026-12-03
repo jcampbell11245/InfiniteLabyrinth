@@ -290,6 +290,7 @@ var simon_flash_time := 0.45 # Seconds each Simon says tile stays lit while the 
 var simon_gap := 0.2 # Seconds between one Simon says tile going out and the next lighting up
 var simon_damage := 1.0 # Damage for stepping on the wrong Simon says tile
 var simon_retry_delay := 1.2 # Seconds after a wrong step before the order is shown again
+var simon_replay_delay := 4.0 # Seconds after the order is shown, with no tile stepped on, before it's shown again
 var launcher_interval := 2.0 # Seconds between the arrows an arrow launcher shoots
 var launcher_first_delay := 1.0 # Seconds after coming into a room before its launchers first shoot
 var launcher_damage := 0.5 # Damage from a launcher's arrow
@@ -586,6 +587,7 @@ const FIELDS := [
 	["Tiles", "simon_gap", "Simon says gap between tiles (s)", 0, 2, 0.05, "new (SpecialTiles._update_simon)"],
 	["Tiles", "simon_damage", "Simon says wrong step damage", 0, 5, 0.25, "new (SpecialTiles._simon_mistake)"],
 	["Tiles", "simon_retry_delay", "Simon says reshow after mistake (s)", 0, 5, 0.05, "new (SpecialTiles._simon_mistake)"],
+	["Tiles", "simon_replay_delay", "Simon says reshow when idle (s)", 0.5, 20, 0.5, "new (SpecialTiles._update_simon)"],
 	["Tiles", "launcher_interval", "Arrow launcher interval (s)", 0.1, 10, 0.1, "new (SpecialTiles._update_launchers)"],
 	["Tiles", "launcher_first_delay", "Arrow launcher first shot after entering (s)", 0, 5, 0.1, "new (SpecialTiles._update_launchers)"],
 	["Tiles", "launcher_damage", "Arrow launcher damage", 0, 5, 0.25, "new (SpecialTiles._launch)"],
