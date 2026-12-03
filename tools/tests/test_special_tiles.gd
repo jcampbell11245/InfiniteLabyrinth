@@ -865,8 +865,17 @@ func test_laser_spinner_hurts_unless_rolling() -> void:
 	await physics_frames(10)
 	expect(before - player().level_countdown.time_left < 1.0, "rolling through it does no harm")
 	player().rolling.stop()
+	var start := player().global_position
 	await physics_frames(3)
 	expect(before - player().level_countdown.time_left > 8.0, "standing in it hurts")
+	expect(player().is_invincible(), "with invincibility after the hit")
+	await physics_frames(5)
+	# Pointing right, the bar sweeps clockwise: down. The hit knocks the player that way.
+	expect(player().global_position.y - start.y > 2.0, "and knocks the player back the way the bar sweeps (moved %s)"
+		% (player().global_position - start))
+	var after := player().level_countdown.time_left
+	await physics_frames(3)
+	expect(after - player().level_countdown.time_left < 1.0, "the invincibility stops the bar hitting again at once")
 
 func test_laser_spinner_hurts_enemies_it_sweeps() -> void:
 	var tuning := autoload("Tuning")

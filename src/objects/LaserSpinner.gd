@@ -5,8 +5,9 @@ extends Node2D
 # sweeps round it, clockwise, at Tuning.spinner_speed. The bar lies along the floor, so it
 # hurts whoever's feet it crosses: the player (Tuning.spinner_damage), unless they're
 # rolling, which carries them through it, and enemies that walk (Tuning.spinner_enemy_damage;
-# flying ones pass over it, as over every floor trap). Each is hurt once per pass, since
-# being hit makes them invincible for a moment. The post itself is solid, so nobody stands
+# flying ones pass over it, as over every floor trap). The player flinches and is knocked
+# back the way the bar sweeps, as from an enemy's hit. Each is hurt once per pass, since
+# being hit makes them invincible for a moment (Tuning.hurt_invincibility for the player). The post itself is solid, so nobody stands
 # where the bar can't reach.
 #
 # The room creator places it as an object (RoomDesign "laser_spinner"), with its radius
@@ -49,13 +50,20 @@ func _physics_process(delta: float) -> void:
 	angle = wrapf(angle + Tuning.spinner_speed * delta, 0.0, TAU)
 	queue_redraw()
 	if player.visible && player.rolling.time_left == 0 && touches(player.global_position + Player.FEET):
-		if player.take_damage(Tuning.spinner_damage, "", false):
+		# A hit like an enemy's: a flinch and a push the way the bar is sweeping, then the
+		# usual invincibility, so one pass hits once.
+		if player.take_damage(Tuning.spinner_damage, Direction.from_vector(sweep()), false):
 			Juice.burst(_room, player.global_position + Player.FEET, SPARK, 8, 60.0, Vector2.ZERO, 1.5, 0.25)
 	for child in _room.get_children():
 		var enemy := child as Enemy
 		if enemy != null && !enemy.flies() && !enemy.is_queued_for_deletion() && enemy.health > 0 \
 				&& touches(enemy.feet_position()):
 			enemy.hurt_by_floor(Tuning.spinner_enemy_damage)
+
+# The way the bar is moving: square to it, clockwise. A standing bar (Tuning.spinner_speed 0)
+# still pushes that way.
+func sweep() -> Vector2:
+	return Vector2.from_angle(angle + PI / 2.0)
 
 # True when the bar passes within HIT_REACH of `global_point`.
 func touches(global_point: Vector2) -> bool:
