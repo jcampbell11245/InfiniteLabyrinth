@@ -2,7 +2,7 @@ extends "res://tools/tests/test_case.gd"
 
 # Quicksand (SpecialTiles): it slows whoever's on it, draws the player under over
 # Tuning.quicksand_sink_time and drops them as down a pitfall once they're all the way
-# under; off it they climb back out. Enemies are only slowed. Each test builds a room from
+# under; off it they pop straight back up. Enemies are only slowed. Each test builds a room from
 # a RoomDesign, as the room creator's play-test does.
 
 const SAND := Vector2i(5, 6) # The quicksand cell most tests use
@@ -126,21 +126,17 @@ func test_the_player_never_respawns_in_quicksand() -> void:
 	expect(player().visible, "back up")
 	expect_equal(feet_index(room), Vector2i(6, 3), "on the floor they last stood on")
 
-func test_stepping_out_climbs_back_up() -> void:
+func test_stepping_out_pops_straight_back_up() -> void:
 	var room: Room = await quicksand_room()
 	var tuning := autoload("Tuning")
 	tuning.quicksand_sink_time = 2.0
-	tuning.quicksand_recover_time = 2.0
 	stand_on(room, SAND)
 	await wait_real(0.8)
-	var deepest := sunk(room)
+	expect(sunk(room) > 0.2, "sinking while in it (%s)" % sunk(room))
 	stand_on(room, FLOOR)
-	await wait_real(0.4)
-	expect(sunk(room) < deepest - 0.1, "climbing out off it (%s from %s)" % [sunk(room), deepest])
-	expect(sunk(room) > 0.0, "gradually, not all at once")
-	await wait_real(deepest * tuning.quicksand_recover_time)
-	expect_equal(sunk(room), 0.0, "all the way out in the end")
 	await physics_frames(2)
+	expect_equal(sunk(room), 0.0, "out of it, straight back up")
+	await physics_frames(2) # The player draws itself before the tiles move on each frame
 	expect_equal(player().animator.offset.y, 0.0, "drawn standing on the floor again")
 	var material := player().animator.material as ShaderMaterial
 	expect_equal(float(material.get_shader_parameter("cut_below")), Player.NO_CUT, "feet showing")

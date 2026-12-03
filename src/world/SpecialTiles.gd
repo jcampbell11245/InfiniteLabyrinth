@@ -60,8 +60,8 @@ extends TileMap
 #             don't walk round it; the surface bubbles faster while the player is on it.
 #   Quicksand slows whoever's on it (Tuning.quicksand_multiplier) and draws the player under:
 #             each second on it (not rolling) sinks them 1 / Tuning.quicksand_sink_time of the
-#             way, and all the way under they fall as down a pitfall (Player.sink_under). Off
-#             it they climb back out over Tuning.quicksand_recover_time; a roll neither sinks
+#             way, and all the way under they fall as down a pitfall (Player.sink_under). The
+#             moment their feet are off it they pop straight back up; a roll neither sinks
 #             nor lifts them. How far under they are is per body, not per cell, so a stretch
 #             of it sinks them as one. Enemies are only slowed (they walk round it when they can).
 #   Bumper    a round pinball bumper standing in its cell, solid like a rock (RoomNav finds it
@@ -1501,8 +1501,8 @@ static func sunk_in(room: Node, body: Node) -> float:
 	var layer := _layer_in(room)
 	return layer.sunk(body) if layer != null else 0.0
 
-# The player sinks while on quicksand (not rolling) and climbs back out off it; all the way
-# under, they fall as down a pitfall. True if they went under this frame.
+# The player sinks while on quicksand (not rolling) and pops back up the moment they're off
+# it; all the way under, they fall as down a pitfall. True if they went under this frame.
 func _sink_in_quicksand(player: Player, record: Dictionary, cell: Vector2i, feet: Vector2,
 		rolling: bool, delta: float) -> bool:
 	var on := is_quicksand(painted(cell))
@@ -1511,7 +1511,7 @@ func _sink_in_quicksand(player: Player, record: Dictionary, cell: Vector2i, feet
 		Juice.play(_sounds.stick, 0.08, QUICKSAND_STEP_PITCH)
 	record.in_quicksand = on
 	if !on:
-		record.sunk = maxf(record.sunk - delta / maxf(Tuning.quicksand_recover_time, 0.01), 0.0)
+		record.sunk = 0.0 # Out of it, they pop straight back up
 		return false
 	if rolling:
 		return false
