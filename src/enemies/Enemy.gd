@@ -116,6 +116,10 @@ const STUN_BAR := Color(0.75, 0.5, 1)
 
 func _ready() -> void:
 	add_to_group("enemies")
+	# Metal bars (SpecialTiles) stop every enemy that moves, flyers too: they're a cage, not
+	# a floor trap. One that never moves (a server) collides with nothing.
+	if collision_mask != 0:
+		set_collision_mask_value(Constants.Layer.BARS, true)
 	for key: String in ["speed", "damage", "knockback_speed", "attack_cooldown_length", "windup_hold_min", "windup_hold_max"]:
 		_base[key] = get(key)
 	apply_tuning()
@@ -381,11 +385,12 @@ func is_player_in_room() -> bool:
 	return player.current_room == room.room_id
 
 # Whether it could notice the player by sight (MeleeEnemy, Wyrm): false when a wall or
-# stalagmite stands between them (RoomNav.has_line_of_sight), or, for an enemy that walks,
-# when pits cut its floor off from the player's (RoomNav.same_island), as there'd be no way
-# to reach them. Flyers cross pits, so only walls hide the player from them. Worked out once
-# a physics frame, as the pathfinding it asks is built from the physics world; called
-# outside one, it gives the last answer.
+# stalagmite stands between them (RoomNav.has_line_of_sight), or when it's cut off from the
+# player, as there'd be no way to reach them: for an enemy that walks, by pits, walls or
+# metal bars (RoomNav.same_island); for a flyer, which crosses pits, by walls or bars
+# (same_air_island). Bars don't block sight, so the player is seen through them by an enemy
+# that could get round to them. Worked out once a physics frame, as the pathfinding it asks
+# is built from the physics world; called outside one, it gives the last answer.
 func can_notice_player() -> bool:
 	var frame := Engine.get_physics_frames()
 	if Engine.is_in_physics_frame() && _sight_frame != frame:
@@ -393,7 +398,8 @@ func can_notice_player() -> bool:
 		var nav := room.nav()
 		var from := room.to_local(feet_position())
 		var to := room.to_local(player.global_position + Player.FEET)
-		_could_notice = nav.has_line_of_sight(from, to) && (flies() || nav.same_island(from, to))
+		var reachable := nav.same_air_island(from, to) if flies() else nav.same_island(from, to)
+		_could_notice = nav.has_line_of_sight(from, to) && reachable
 	return _could_notice
 
 # --- Special floor tiles (see SpecialTiles) ---

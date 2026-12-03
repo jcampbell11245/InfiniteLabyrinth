@@ -53,14 +53,21 @@ func test_enemies_stand_on_movement_tiles() -> void:
 	var design := RoomDesign.new()
 	var cell := Vector2i(4, 4)
 	for tile: RoomDesign.Cell in RoomDesign.ENEMY_GROUND:
-		design.set_cell(cell, tile)
-		design.set_object(cell, "knight")
-		expect_equal(design.get_cell(cell), tile, "a knight placed on the tile keeps it")
-		design.set_cell(cell, RoomDesign.Cell.SLOW)
-		expect_equal(design.objects.get(cell, ""), "knight", "painting a tile under it keeps the knight")
-		design.erase(cell)
-		expect(!design.objects.has(cell), "erasing takes the knight off first")
-		expect_equal(design.get_cell(cell), RoomDesign.Cell.SLOW, "and leaves the tile")
+		var where := cell
+		if RoomDesign.LAUNCHER_WAYS.has(tile): # Against the wall it shoots out of
+			var way: Vector2i = RoomDesign.LAUNCHER_WAYS[tile]
+			# Shooting right (+1) means the left wall (0); left (-1), the right wall (the last
+			# column); neither, a cell clear of the doors (2). The same for rows.
+			var line := [2, 0, RoomDesign.SIZE - 1]
+			where = Vector2i(line[way.x], line[way.y])
+		design.set_cell(where, tile)
+		design.set_object(where, "knight")
+		expect_equal(design.get_cell(where), tile, "a knight placed on the tile keeps it")
+		design.set_cell(where, RoomDesign.Cell.SLOW)
+		expect_equal(design.objects.get(where, ""), "knight", "painting a tile under it keeps the knight")
+		design.erase(where)
+		expect(!design.objects.has(where), "erasing takes the knight off first")
+		expect_equal(design.get_cell(where), RoomDesign.Cell.SLOW, "and leaves the tile")
 	design.set_object(cell, "goblin")
 	design.set_cell(cell, RoomDesign.Cell.SPIKES)
 	expect(!design.objects.has(cell), "spikes still knock an enemy off")
@@ -93,11 +100,18 @@ func test_flying_enemies_hover_over_pits() -> void:
 func test_flying_enemies_hover_over_special_tiles() -> void:
 	var design := RoomDesign.new()
 	var tiles: Array = RoomDesign.SPECIAL_FRAMES.keys()
-	for column in tiles.size():
-		var tile := tiles[column] as RoomDesign.Cell
-		for row in RoomDesign.FLYING_KINDS.size():
+	var kinds := RoomDesign.FLYING_KINDS.size()
+	for i in tiles.size():
+		var tile := tiles[i] as RoomDesign.Cell
+		if RoomDesign.LAUNCHER_WAYS.has(tile):
+			continue # They only go against a wall; test_special_tiles covers flyers over them
+		if tile == RoomDesign.Cell.BUMPER:
+			continue # Solid, so nothing stands on it (test_bumper)
+		for row in kinds:
 			var kind := RoomDesign.FLYING_KINDS[row]
-			var cell := Vector2i(column, row)
+			# One tile a column; more tiles than columns carry on in the rows below.
+			@warning_ignore("integer_division")
+			var cell := Vector2i(i % RoomDesign.SIZE, i / RoomDesign.SIZE * kinds + row)
 			design.set_cell(cell, tile)
 			design.set_object(cell, kind)
 			expect_equal(design.get_cell(cell), tile, "a %s placed on tile %d keeps it" % [kind, tile])

@@ -582,3 +582,318 @@ func test_enemies_escape_paste_on_the_third_trip_to_the_edge() -> void:
 	expect(!SpecialTiles.is_stuck_in(room, goblin), "torn free")
 	var record: Dictionary = layer(room)._bodies[goblin.get_instance_id()]
 	expect_equal(record.edges, escapes, "on trip %d to the edge" % escapes)
+
+# Each conveyor carries the player, standing still on it, its own way at Tuning.conveyor_speed.
+func test_conveyors_carry_the_player_their_way() -> void:
+	var design := RoomDesign.new()
+	var belts := {
+		Vector2i(3, 3): [RoomDesign.Cell.CONVEYOR_UP, Vector2.UP],
+		Vector2i(9, 3): [RoomDesign.Cell.CONVEYOR_DOWN, Vector2.DOWN],
+		Vector2i(3, 9): [RoomDesign.Cell.CONVEYOR_LEFT, Vector2.LEFT],
+		Vector2i(9, 9): [RoomDesign.Cell.CONVEYOR_RIGHT, Vector2.RIGHT],
+	}
+	for index: Vector2i in belts:
+		design.set_cell(index, belts[index][0])
+	var room: Room = await boot_design(design)
+	var tuning := autoload("Tuning")
+	for index: Vector2i in belts:
+		stand_on(room, index)
+		await physics_frames(1)
+		var start := player().global_position
+		await physics_frames(8) # Well under half a cell at the default speed, so still on the belt
+		var moved := player().global_position - start
+		var way: Vector2 = belts[index][1]
+		expect_near(moved.dot(way), tuning.conveyor_speed * 8.0 / 60.0, 1.0,
+			"belt at %s carries the player its way (moved %s)" % [index, moved])
+		expect_near(absf(moved.dot(way.orthogonal())), 0.0, 0.01, "and not sideways")
+
+# Enemies ride conveyors too, but walls stop them, and paste holds what it's caught.
+func test_conveyors_carry_enemies_up_to_walls() -> void:
+	var design := RoomDesign.new()
+	for x in range(6, 13):
+		design.set_cell(Vector2i(x, 6), RoomDesign.Cell.CONVEYOR_RIGHT)
+	design.set_object(Vector2i(8, 6), "goblin")
+	var room: Room = await boot_design(design)
+	stand_on(room, Vector2i(0, 0))
+	var goblin: Enemy = null
+	for child in room.get_children():
+		if child is Enemy:
+			goblin = child
+	var tuning := autoload("Tuning")
+	tuning.set_value("freeze_enemies", true) # Its AI stays out of it
+	goblin.process_mode = Node.PROCESS_MODE_INHERIT
+	goblin.set_physics_process(false)
+	var start := goblin.global_position
+	await physics_frames(10)
+	expect(goblin.global_position.x - start.x > 5.0, "carried right (moved %.1f px)"
+		% (goblin.global_position.x - start.x))
+	await wait_real(3.0) # Long enough to reach the east wall from 4 cells off
+	var at_wall := goblin.global_position
+	await physics_frames(10)
+	expect_near(goblin.global_position.x, at_wall.x, 0.5, "and stops at the wall")
+	expect(room.floor_rect.has_point(room.to_local(goblin.feet_position())), "still in the room")
+
+# The belt's chevrons scroll through its frames, and it still counts as what it was painted.
+func test_conveyors_scroll_and_keep_their_kind() -> void:
+	var seen := {}
+	for i in 20:
+		seen[SpecialTiles.conveyor_frame(SpecialTiles.Frame.CONVEYOR_LEFT, i / 60.0)] = true
+	expect_equal(seen.size(), SpecialTiles.CONVEYOR_FRAMES, "scrolls through every frame (%s)" % [seen.keys()])
+	for frame: int in seen:
+		expect(frame == SpecialTiles.Frame.CONVEYOR_LEFT \
+			|| (frame >= SpecialTiles.Frame.CONVEYOR_LEFT_2 && frame < SpecialTiles.Frame.CONVEYOR_RIGHT_2),
+			"only the left belt's frames (%d)" % frame)
+	var design := RoomDesign.new()
+	design.set_cell(Vector2i(3, 6), RoomDesign.Cell.CONVEYOR_DOWN)
+	var grid_row := design.to_text().split("grid:\n")[1].split("\n")[6]
+	expect(grid_row.begins_with("...d"), "exported as d: " + grid_row)
+	var copy := RoomDesign.new()
+	expect_equal(copy.read_text(design.to_text()), "", "reads back")
+	expect_equal(copy.get_cell(Vector2i(3, 6)), RoomDesign.Cell.CONVEYOR_DOWN, "as a down belt")
+	var room: Room = await boot_design(design)
+	var cell := RoomDesign.tile_cell(Vector2i(3, 6))
+	var drawn := {}
+	for i in 30:
+		await tree.physics_frame
+		drawn[layer(room).get_cell_atlas_coords(0, cell).x] = true
+	expect(drawn.size() >= 2, "animates in a room (%s)" % [drawn.keys()])
+	expect_equal(layer(room).painted(cell), SpecialTiles.Frame.CONVEYOR_DOWN, "and stays a down belt")
+
+# A room cleared by switches with Simon says tiles in it, quick to show its order.
+func boot_simon_room(tiles: Array[Vector2i]) -> Room:
+	var tuning := autoload("Tuning")
+	tuning.simon_start_delay = 0.1
+	tuning.simon_flash_time = 0.1
+	tuning.simon_gap = 0.05
+	tuning.simon_retry_delay = 0.2
+	var design := RoomDesign.new()
+	design.clear_by = "switches"
+	for index in tiles:
+		design.set_cell(index, RoomDesign.Cell.SIMON)
+	var room: Room = await boot_design(design)
+	# Booting takes a while; show the order again from the start so the test sees all of it.
+	layer(room)._start_simon(tuning.simon_start_delay)
+	await physics_frames(2) # Inside the lead-in: lets the tiles redraw unlit first
+	return room
+
+# Waits until the order has been shown and the tiles wait to be stepped on.
+func await_simon_waiting(room: Room) -> void:
+	for i in 300:
+		if layer(room).simon_state() == SpecialTiles.Simon.WAITING:
+			return
+		await tree.physics_frame
+	expect(false, "the order finished showing")
+
+func step_on_simon(room: Room, cell: Vector2i) -> void:
+	stand_on(room, Vector2i(6, 12)) # Plain floor between steps, so each one is a fresh step
+	await physics_frames(2)
+	stand_on(room, RoomDesign.floor_index(cell))
+	await physics_frames(2)
+
+func test_simon_tiles_open_the_room_when_stepped_on_in_order() -> void:
+	var tiles: Array[Vector2i] = [Vector2i(3, 3), Vector2i(6, 3), Vector2i(9, 3)]
+	var room: Room = await boot_simon_room(tiles)
+	var order := layer(room).simon_order()
+	expect_equal(order.size(), 3, "all three tiles are in the order")
+	expect(!room.is_cleared(), "the room starts locked")
+	# The order shows one tile at a time, each lit in turn.
+	var lit_first: Array[Vector2i] = []
+	for i in 120:
+		await tree.physics_frame
+		for cell: Vector2i in order:
+			if layer(room).get_cell_atlas_coords(0, cell).x == SpecialTiles.Frame.SIMON_LIT \
+					&& !lit_first.has(cell):
+				lit_first.append(cell)
+		if layer(room).simon_state() == SpecialTiles.Simon.WAITING:
+			break
+	expect_equal(lit_first, order, "lit up in the order to step on them")
+	await step_on_simon(room, order[0])
+	var before := player().level_countdown.time_left
+	await step_on_simon(room, order[0]) # Again: already done, so it doesn't count
+	expect_equal(layer(room).simon_state(), SpecialTiles.Simon.WAITING, "stepping back on a done tile isn't a mistake")
+	expect_near(before - player().level_countdown.time_left, 0.0, 0.3, "and doesn't hurt")
+	await step_on_simon(room, order[1])
+	expect(!room.is_cleared(), "not open part way through")
+	expect_equal(layer(room).get_cell_atlas_coords(0, order[1]).x, SpecialTiles.Frame.SIMON_LIT, "stepped-on tiles stay lit")
+	await step_on_simon(room, order[2])
+	expect_equal(layer(room).simon_state(), SpecialTiles.Simon.SOLVED, "solved")
+	expect(room.is_cleared(), "and the room opens")
+	expect_equal(layer(room).get_cell_atlas_coords(0, order[0]).x, SpecialTiles.Frame.SIMON_DONE, "the tiles turn green")
+
+func test_wrong_simon_step_hurts_and_shows_the_order_again() -> void:
+	var tiles: Array[Vector2i] = [Vector2i(3, 3), Vector2i(6, 3), Vector2i(9, 3)]
+	var room: Room = await boot_simon_room(tiles)
+	var order := layer(room).simon_order()
+	# A step while the order is still showing doesn't count either way.
+	await step_on_simon(room, order[2])
+	expect_equal(layer(room).simon_state(), SpecialTiles.Simon.SHOWING, "steps during the show are ignored")
+	await await_simon_waiting(room)
+	var tuning := autoload("Tuning")
+	var before := player().level_countdown.time_left
+	await step_on_simon(room, order[0])
+	await step_on_simon(room, order[2]) # Skipped one
+	expect(before - player().level_countdown.time_left
+		>= maxf(tuning.simon_damage * tuning.seconds_per_damage, 1.0) * 0.8, "a wrong step hurts")
+	expect_equal(layer(room).simon_state(), SpecialTiles.Simon.SHOWING, "and the order is shown again")
+	expect_equal(layer(room).get_cell_atlas_coords(0, order[2]).x, SpecialTiles.Frame.SIMON_WRONG, "the wrong tile shows red")
+	expect_equal(layer(room).get_cell_atlas_coords(0, order[0]).x, SpecialTiles.Frame.SIMON, "progress is lost")
+	expect_equal(layer(room).simon_order(), order, "the same order")
+	await await_simon_waiting(room)
+	for cell: Vector2i in order:
+		await step_on_simon(room, cell)
+	expect(room.is_cleared(), "done right the second time, it opens")
+
+func test_simon_tiles_do_nothing_outside_a_switch_room() -> void:
+	var design := RoomDesign.new()
+	design.clear_by = "none"
+	design.set_cell(Vector2i(3, 3), RoomDesign.Cell.SIMON)
+	expect(design.clear_problem().contains("Simon"), "the room creator warns about it")
+	var room: Room = await boot_design(design)
+	await physics_frames(60)
+	expect_equal(layer(room).simon_state(), SpecialTiles.Simon.OFF, "never shows an order")
+
+func test_switches_and_simon_tiles_never_share_a_room() -> void:
+	var design := RoomDesign.new()
+	design.set_object(Vector2i(2, 2), "switch")
+	design.set_cell(Vector2i(4, 4), RoomDesign.Cell.SIMON)
+	expect_equal(design.get_cell(Vector2i(4, 4)), RoomDesign.Cell.FLOOR, "no Simon tile in a room with a switch")
+	expect(design.placement_problem(RoomDesign.Cell.SIMON) != "", "and the room creator says why")
+	design.erase(Vector2i(2, 2))
+	design.set_cell(Vector2i(4, 4), RoomDesign.Cell.SIMON)
+	expect_equal(design.get_cell(Vector2i(4, 4)), RoomDesign.Cell.SIMON, "with the switch gone it goes down")
+	design.set_object(Vector2i(2, 2), "switch")
+	expect(!design.objects.has(Vector2i(2, 2)), "and now a switch can't")
+	design.clear_by = "switches"
+	expect_equal(design.clear_problem(), "", "Simon tiles alone are enough to clear by switches")
+	var copy := RoomDesign.new()
+	expect_equal(copy.read_text(design.to_text()), "", "exports and reads back")
+	expect_equal(copy.get_cell(Vector2i(4, 4)), RoomDesign.Cell.SIMON, "with the Simon tile")
+
+# Launchers only go against a wall, facing out of it, never in a doorway, and go when the
+# inner wall they're in does.
+func test_launchers_go_only_against_walls() -> void:
+	var design := RoomDesign.new()
+	design.set_cell(Vector2i(0, 2), RoomDesign.Cell.LAUNCHER_RIGHT)
+	expect_equal(design.get_cell(Vector2i(0, 2)), RoomDesign.Cell.LAUNCHER_RIGHT, "against the left wall, shooting right")
+	design.set_cell(Vector2i(0, 3), RoomDesign.Cell.LAUNCHER_LEFT)
+	expect_equal(design.get_cell(Vector2i(0, 3)), RoomDesign.Cell.FLOOR, "not facing into the wall")
+	design.set_cell(Vector2i(5, 5), RoomDesign.Cell.LAUNCHER_RIGHT)
+	expect_equal(design.get_cell(Vector2i(5, 5)), RoomDesign.Cell.FLOOR, "not out in the room")
+	design.set_cell(Vector2i(0, 5), RoomDesign.Cell.LAUNCHER_RIGHT)
+	expect_equal(design.get_cell(Vector2i(0, 5)), RoomDesign.Cell.FLOOR, "not in the side doorway")
+	design.set_cell(Vector2i(6, 0), RoomDesign.Cell.LAUNCHER_DOWN)
+	expect_equal(design.get_cell(Vector2i(6, 0)), RoomDesign.Cell.FLOOR, "nor the top one")
+	design.set_cell(Vector2i(8, 8), RoomDesign.Cell.INNER_WALL)
+	design.set_cell(Vector2i(9, 8), RoomDesign.Cell.LAUNCHER_RIGHT)
+	expect_equal(design.get_cell(Vector2i(9, 8)), RoomDesign.Cell.LAUNCHER_RIGHT, "an inner wall will do")
+	design.set_cell(Vector2i(8, 8), RoomDesign.Cell.FLOOR)
+	expect_equal(design.get_cell(Vector2i(9, 8)), RoomDesign.Cell.FLOOR, "and takes it with it when it goes")
+	# The tool picks the way from the wall; a corner turns on a second click.
+	expect_equal(design.launcher_for(Vector2i(12, 10), false), RoomDesign.Cell.LAUNCHER_LEFT, "right wall shoots left")
+	expect_equal(design.launcher_for(Vector2i(5, 5), false), -1, "nowhere to go mid-room")
+	design.set_cell(Vector2i(0, 0), design.launcher_for(Vector2i(0, 0), false))
+	var first := design.get_cell(Vector2i(0, 0))
+	design.set_cell(Vector2i(0, 0), design.launcher_for(Vector2i(0, 0), true))
+	expect(design.get_cell(Vector2i(0, 0)) != first && RoomDesign.LAUNCHER_WAYS.has(design.get_cell(Vector2i(0, 0))),
+		"a corner launcher turns to the other wall")
+	design.set_object(Vector2i(0, 2), "wyrm") # Flying over one
+	var copy := RoomDesign.new()
+	expect_equal(copy.read_text(design.to_text()), "", "exports and reads back")
+	expect_equal(copy.snapshot(), design.snapshot(), "launchers and all")
+
+func test_launchers_shoot_arrows_across_the_room() -> void:
+	var tuning := autoload("Tuning")
+	tuning.launcher_first_delay = 0.2
+	tuning.launcher_interval = 0.6
+	tuning.launcher_damage = 1.0 # 10 s off the clock: far more than it ticks down in the test
+	var design := RoomDesign.new()
+	design.set_cell(Vector2i(0, 2), RoomDesign.Cell.LAUNCHER_RIGHT)
+	design.set_cell(Vector2i(4, 12), RoomDesign.Cell.LAUNCHER_UP)
+	var room: Room = await boot_design(design)
+	stand_on(room, Vector2i(8, 2)) # In the line of the left wall's launcher
+	var before := player().level_countdown.time_left
+	var arrows := {}
+	for i in 180: # The first volley takes over a second to cross to the player
+		await tree.physics_frame
+		for node in tree.get_nodes_in_group(SpecialTiles.PROJECTILE_GROUP):
+			var shot := node as Projectile
+			if shot != null && shot.scene_file_path == SpecialTiles.TRAP_ARROW:
+				arrows[shot.direction] = true
+		if before - player().level_countdown.time_left > 8.0:
+			break
+	expect(arrows.has(Direction.RIGHT) && arrows.has(Direction.UP), "both launchers shoot out of their walls (%s)" % [arrows.keys()])
+	expect(before - player().level_countdown.time_left > 8.0, "and the arrow hurts the player in its way")
+
+func spinner_in(room: Room) -> LaserSpinner:
+	for child in room.get_children():
+		if child is LaserSpinner:
+			return child
+	return null
+
+# The room creator places a laser spinner like an enemy, with a radius, but it's a trap.
+func test_laser_spinners_in_the_room_creator() -> void:
+	var design := RoomDesign.new()
+	design.set_object(Vector2i(6, 6), "laser_spinner")
+	expect(RoomDesign.has_circle("laser_spinner"), "it has a circle to drag")
+	expect_equal(design.radius_at(Vector2i(6, 6)), RoomDesign.SPINNER_DEFAULT_RADIUS, "two cells long to start")
+	design.set_radius(Vector2i(6, 6), 70.0)
+	expect_equal(design.enemy_count(), 0, "it isn't an enemy to beat")
+	design.set_cell(Vector2i(3, 3), RoomDesign.Cell.SLICK)
+	design.set_object(Vector2i(3, 3), "laser_spinner")
+	expect_equal(design.get_cell(Vector2i(3, 3)), RoomDesign.Cell.FLOOR, "it stands on plain floor")
+	var copy := RoomDesign.new()
+	expect_equal(copy.read_text(design.to_text()), "", "exports and reads back")
+	expect_equal(copy.radius_at(Vector2i(6, 6)), 70.0, "with its bar's length")
+	copy.clear_enemies()
+	expect_equal(copy.count("laser_spinner"), 2, "clearing enemies leaves it")
+	copy.clear_tiles()
+	expect_equal(copy.count("laser_spinner"), 0, "clearing tiles takes it")
+
+# The bar hurts the player its tip sweeps through, but not one rolling through it.
+func test_laser_spinner_hurts_unless_rolling() -> void:
+	autoload("Tuning").spinner_speed = 0.0 # Held still, pointing right, for the test
+	autoload("Tuning").spinner_damage = 1.0 # 10 s off the clock: far more than it ticks down
+	var design := RoomDesign.new()
+	design.set_object(Vector2i(6, 6), "laser_spinner")
+	var room: Room = await boot_design(design)
+	var spinner := spinner_in(room)
+	expect_equal(spinner.radius, RoomDesign.SPINNER_DEFAULT_RADIUS, "built with its radius")
+	spinner.angle = 0.0
+	stand_on(room, Vector2i(7, 6)) # One cell right of the post, under the bar
+	player().rolling.start(1.0)
+	var before := player().level_countdown.time_left
+	await physics_frames(10)
+	expect(before - player().level_countdown.time_left < 1.0, "rolling through it does no harm")
+	player().rolling.stop()
+	var start := player().global_position
+	await physics_frames(3)
+	expect(before - player().level_countdown.time_left > 8.0, "standing in it hurts")
+	expect(player().is_invincible(), "with invincibility after the hit")
+	await physics_frames(5)
+	# Pointing right, the bar sweeps clockwise: down. The hit knocks the player that way.
+	expect(player().global_position.y - start.y > 2.0, "and knocks the player back the way the bar sweeps (moved %s)"
+		% (player().global_position - start))
+	var after := player().level_countdown.time_left
+	await physics_frames(3)
+	expect(after - player().level_countdown.time_left < 1.0, "the invincibility stops the bar hitting again at once")
+
+func test_laser_spinner_hurts_enemies_it_sweeps() -> void:
+	var tuning := autoload("Tuning")
+	tuning.spinner_speed = 0.0
+	var design := RoomDesign.new()
+	design.set_object(Vector2i(6, 6), "laser_spinner")
+	design.set_object(Vector2i(6, 7), "goblin")
+	design.set_radius(Vector2i(6, 7), 0.0)
+	var room: Room = await boot_design(design)
+	var goblin: Enemy = null
+	for child in room.get_children():
+		if child is Enemy:
+			goblin = child
+	tuning.set_value("freeze_enemies", true) # Its AI stays out of it
+	goblin.process_mode = Node.PROCESS_MODE_INHERIT
+	goblin.set_physics_process(false)
+	var health := goblin.health
+	spinner_in(room).angle = PI / 2.0 # Pointing down, through the goblin's cell
+	await physics_frames(3)
+	expect(goblin.health < health, "the goblin under the bar is hurt")
+	expect_equal(room.enemy_count, 1, "and the spinner isn't counted as an enemy")

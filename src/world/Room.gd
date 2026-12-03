@@ -163,6 +163,10 @@ func _ready() -> void:
 			child.died.connect(_on_enemy_died)
 	if completion_criteria == "switches":
 		$Switches.switch_hit.connect(_refresh_doors)
+		# Simon says tiles stand in for switches (the room creator never puts both in a room).
+		var special := _special_tiles()
+		if special != null:
+			special.simon_done.connect(_refresh_doors)
 	Game.room_entered.connect(_on_room_entered)
 	Game.keys_changed.connect(_on_keys_changed)
 	fade.animation_finished.connect(_on_fade_finished)
@@ -238,7 +242,9 @@ func is_cleared() -> bool:
 	if _forced_open:
 		return true
 	match completion_criteria:
-		"switches": return $Switches.unlocked()
+		"switches":
+			var special := _special_tiles()
+			return $Switches.unlocked() && (special == null || special.is_simon_solved())
 		"enemies": return enemy_count == 0
 	return false
 

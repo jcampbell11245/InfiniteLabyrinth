@@ -23,6 +23,7 @@ extends Node2D
 # The Facing buttons set which way the selected goblin or knight faces when the room
 # starts: Up, Down, Left, Right, or Auto, which turns it to face the player as they come
 # into the room. Its sprite shows the facing; an Auto one is marked "auto".
+# For a spike slider they set which way it sets off (not Auto), shown by an arrow on it.
 #
 # The Pilot switch, at the end of the Roaming row while an orc, dragon or centaur is
 # selected, puts a goblin pilot on it from the start (Enemy.spawn_with_pilot); the pilot is
@@ -74,12 +75,15 @@ const ROAM_UNSELECTED := 0.35 # Alpha multiplier for the paths and areas of enem
 const AUTO_MARK := Color(1, 0.9, 0.4, 0.95) # The "auto" over an enemy that turns to face the player
 const AUTO_MARK_SIZE := 9 # Room pixels
 const AUTO_MARK_RISE := 27.0 # Room pixels above the enemy's origin
+const SLIDER_ARROW := Color(1, 0.9, 0.4, 0.95) # The arrow on a spike slider showing which way it sets off
+const SLIDER_ARROW_LENGTH := 8.0 # Room pixels from the middle of its cell to the arrow's tip
 const SELECT_TOOL := 1 # Index of Select in TOOLS
 # The tool picker (see _build_tool_picker).
 const TOOL_TAB_NAMES: Array[String] = ["Tiles", "Traps", "Enemies"]
 # Special tiles that go in the Traps tab; the rest of the cells go in Tiles.
 const TRAP_CELLS: Array[RoomDesign.Cell] = [RoomDesign.Cell.WIRES, RoomDesign.Cell.SPIKES,
-	RoomDesign.Cell.CRACKED, RoomDesign.Cell.PLATE, RoomDesign.Cell.PASTE]
+	RoomDesign.Cell.CRACKED, RoomDesign.Cell.PLATE, RoomDesign.Cell.PASTE, RoomDesign.Cell.LAUNCHER_RIGHT,
+	RoomDesign.Cell.POISON, RoomDesign.Cell.QUICKSAND, RoomDesign.Cell.BUMPER]
 # What each special tile does, shown when hovering its tool.
 const SPECIAL_TIPS := {
 	RoomDesign.Cell.WIRES: "Exposed wires: spark, then shock whoever's on them. Swing into them while live to break them",
@@ -90,6 +94,16 @@ const SPECIAL_TIPS := {
 	RoomDesign.Cell.PASTE: "Thermal paste: holds whoever steps in; three rolls break free (enemies tear free on their third trip to its edge)",
 	RoomDesign.Cell.SLOW: "Slow tile: slower walking, rolling and attacking",
 	RoomDesign.Cell.FAST: "Speed tile: faster walking, rolling and attacking",
+	RoomDesign.Cell.CONVEYOR_UP: "Conveyor belt: carries whoever stands on it up",
+	RoomDesign.Cell.CONVEYOR_DOWN: "Conveyor belt: carries whoever stands on it down",
+	RoomDesign.Cell.CONVEYOR_LEFT: "Conveyor belt: carries whoever stands on it left",
+	RoomDesign.Cell.CONVEYOR_RIGHT: "Conveyor belt: carries whoever stands on it right",
+	RoomDesign.Cell.LAUNCHER_RIGHT: "Arrow launcher: a hole in the wall that shoots an arrow straight out across the room every couple of seconds. Goes against a wall, facing out of it; click one in a corner to turn it to the other wall",
+	RoomDesign.Cell.POISON: "Poison: drains your time while you stand on it (rolling too). Enemies don't mind it",
+	RoomDesign.Cell.QUICKSAND: "Quicksand: slower walking, rolling and attacking. Stay in it too long and you sink and fall as down a pit; step out and you're straight back up. Rolling doesn't sink you further. Enemies are only slowed",
+	RoomDesign.Cell.BUMPER: "Bumper: solid, like a rock; knocks whoever runs into it back the way they came, with no damage",
+	RoomDesign.Cell.BARS: "Metal bars: a cage, with bars round the outside of a group. They stop the player and enemies like a wall, but shots fly through and enemies see through them. An enemy placed on bars stands inside the cage",
+	RoomDesign.Cell.SIMON: "Simon says tile: in a room cleared by switches, they light up in a random order as you come in; step on them in that order to open the doors. A wrong step hurts and shows the order again. Not in a room with switches",
 }
 const TOOL_TABS_HEIGHT := 250.0 # Screen pixels, tabs included; each tab scrolls inside it
 const TOOL_GRID_COLUMNS := 4
@@ -115,7 +129,7 @@ const CLEAR_LABELS := {
 }
 const CLEAR_HINTS := {
 	ClearWhat.EVERYTHING: "",
-	ClearWhat.ENEMIES: "  (switches stay)",
+	ClearWhat.ENEMIES: "  (switches and moving traps stay)",
 	ClearWhat.TILES: "  (pitfalls, rocks, traps)",
 }
 
@@ -128,10 +142,16 @@ const TOOLS := [
 	["Pitfall", "cell", RoomDesign.Cell.PIT],
 	["Inner Wall", "cell", RoomDesign.Cell.INNER_WALL],
 	["Stalagmite", "cell", RoomDesign.Cell.STALAGMITE],
+	["Metal Bars", "cell", RoomDesign.Cell.BARS],
 	["Switch", "object", "switch"],
 	["Slick", "cell", RoomDesign.Cell.SLICK],
 	["Slow", "cell", RoomDesign.Cell.SLOW],
 	["Speed", "cell", RoomDesign.Cell.FAST],
+	["Conveyor Up", "cell", RoomDesign.Cell.CONVEYOR_UP],
+	["Conveyor Down", "cell", RoomDesign.Cell.CONVEYOR_DOWN],
+	["Conveyor Left", "cell", RoomDesign.Cell.CONVEYOR_LEFT],
+	["Conveyor Right", "cell", RoomDesign.Cell.CONVEYOR_RIGHT],
+	["Simon Says", "cell", RoomDesign.Cell.SIMON],
 	["Teleport 1", "cell", RoomDesign.Cell.TELEPORT_1],
 	["Teleport 2", "cell", RoomDesign.Cell.TELEPORT_2],
 	["Teleport 3", "cell", RoomDesign.Cell.TELEPORT_3],
@@ -141,6 +161,13 @@ const TOOLS := [
 	["Cracked", "cell", RoomDesign.Cell.CRACKED],
 	["Plate", "cell", RoomDesign.Cell.PLATE],
 	["Paste", "cell", RoomDesign.Cell.PASTE],
+	# Stands for all four launchers: which one goes down depends on the wall (_apply).
+	["Arrow Launcher", "cell", RoomDesign.Cell.LAUNCHER_RIGHT],
+	["Poison", "cell", RoomDesign.Cell.POISON],
+	["Quicksand", "cell", RoomDesign.Cell.QUICKSAND],
+	["Laser Spinner", "object", "laser_spinner"],
+	["Bumper", "cell", RoomDesign.Cell.BUMPER],
+	["Spike Slider", "object", "spike_slider"],
 	["Goblin", "object", "goblin"],
 	["Troll", "object", "troll"],
 	["Orc", "object", "orc"],
@@ -352,12 +379,28 @@ func _apply(index: Vector2i, clicked: bool) -> void:
 		_overlay.queue_redraw()
 		_refresh_info()
 		return
+	var value: Variant = TOOLS[tool][2]
+	# The one Arrow Launcher tool puts down whichever launcher shoots out of the wall there
+	# (a click on one in a corner turns it to the other wall).
+	if what == "cell" && RoomDesign.LAUNCHER_WAYS.has(value):
+		value = design.launcher_for(index, clicked)
+	# Something the design won't take here (switches and Simon says tiles together, a
+	# launcher away from a wall) says why.
+	var refused := ""
+	if value is int && value == -1:
+		refused = RoomDesign.LAUNCHER_PROBLEM
+	elif what in ["cell", "object"]:
+		refused = design.placement_problem(value, index)
+	if refused != "" && _painting != MOUSE_BUTTON_RIGHT:
+		_warning.text = refused
+		_warning.visible = true
+		return
 	if _painting == MOUSE_BUTTON_RIGHT || what == "erase":
 		design.erase(index)
 	elif what == "cell":
-		design.set_cell(index, TOOLS[tool][2])
+		design.set_cell(index, value)
 	elif clicked:
-		design.set_object(index, TOOLS[tool][2])
+		design.set_object(index, value)
 		_selected = index # A new enemy shows its circle straight away
 	else:
 		return
@@ -450,7 +493,11 @@ func _set_facing(facing: String) -> void:
 	var before := design.snapshot()
 	design.set_facing(_selected, facing)
 	design.record(before)
-	if facing == MeleeEnemy.AUTO_FACING:
+	if !RoomDesign.can_take_facing(design.objects[_selected], facing):
+		_status.text = "A spike slider sets off one way from the start: pick Up, Down, Left or Right"
+	elif design.objects[_selected] == "spike_slider":
+		_status.text = "It sets off %s, and turns round at walls, rocks and pits" % facing
+	elif facing == MeleeEnemy.AUTO_FACING:
 		_status.text = "It turns to face the player as they come into the room"
 	else:
 		_status.text = "It faces %s when the room starts" % facing
@@ -924,6 +971,7 @@ func _draw_overlay() -> void:
 	_draw_server_areas()
 	_draw_radius()
 	_draw_auto_marks()
+	_draw_slider_arrows()
 
 # "auto" over each enemy that turns to face the player as they come in.
 func _draw_auto_marks() -> void:
@@ -937,6 +985,20 @@ func _draw_auto_marks() -> void:
 			-1, AUTO_MARK_SIZE, 2, Color(0, 0, 0, 0.8))
 		_overlay.draw_string(font, at - Vector2(width / 2, 0), "auto", HORIZONTAL_ALIGNMENT_LEFT,
 			-1, AUTO_MARK_SIZE, AUTO_MARK)
+
+# An arrow on each spike slider pointing the way it sets off, since its art doesn't turn.
+func _draw_slider_arrows() -> void:
+	for index: Vector2i in design.objects:
+		if design.objects[index] != "spike_slider":
+			continue
+		var centre := RoomDesign.cell_centre(index)
+		var ahead := Direction.to_vector(design.facing_at(index))
+		var side := ahead.orthogonal()
+		var tip := centre + ahead * SLIDER_ARROW_LENGTH
+		var back := centre - ahead * SLIDER_ARROW_LENGTH * 0.25
+		var points := PackedVector2Array([tip, back + side * 4.0, back - side * 4.0])
+		_overlay.draw_colored_polygon(points, SLIDER_ARROW)
+		_overlay.draw_polyline(points + PackedVector2Array([tip]), Color(0, 0, 0, 0.8), 1.0)
 
 func _refresh_objects() -> void:
 	_check_selection()
@@ -992,6 +1054,11 @@ func _refresh_info() -> void:
 			var area := "whole room" if server.whole_room else "%d px circle" % design.radius_at(_selected)
 			_info.text += "\nSelected server: %s, %s" \
 				% [(SERVER_BUFF_LABELS[server.buff] as String).to_lower(), area]
+		elif kind == "laser_spinner":
+			_info.text += "\nSelected laser spinner: bar %d px\n(drag the circle's edge)" \
+				% design.radius_at(_selected)
+		elif kind == "spike_slider":
+			_info.text += "\nSelected spike slider: sets off %s\n(the Facing buttons)" % design.facing_at(_selected)
 		elif RoomDesign.has_radius(kind):
 			_info.text += "\nSelected %s: detection %d px\n(drag the circle's edge)" \
 				% [kind, design.radius_at(_selected)]
@@ -1006,7 +1073,8 @@ func _refresh_info() -> void:
 	var can_face := design.objects.has(_selected) && RoomDesign.can_face(design.objects[_selected])
 	for facing: String in _facing_buttons:
 		var button: Button = _facing_buttons[facing]
-		button.disabled = !can_face
+		# A spike slider has no Auto.
+		button.disabled = !can_face || !RoomDesign.can_take_facing(design.objects[_selected], facing)
 		button.set_pressed_no_signal(can_face && facing == design.facing_at(_selected))
 	var can_carry := design.objects.has(_selected) && RoomDesign.can_carry_pilot(design.objects[_selected])
 	if _pilot_button != null:
@@ -1198,6 +1266,8 @@ func _tool_tab(i: int) -> String:
 		"cell":
 			return "Traps" if TOOLS[i][2] in TRAP_CELLS else "Tiles"
 		"object":
+			if TOOLS[i][2] in RoomDesign.TRAP_OBJECTS:
+				return "Traps"
 			return "Tiles" if TOOLS[i][2] == "switch" else "Enemies"
 	return ""
 
@@ -1216,6 +1286,10 @@ func _icon_button(grid: GridContainer, i: int) -> Button:
 	button.add_theme_constant_override("icon_max_width", TOOL_ICON_SIZE)
 	button.clip_text = true
 	button.tooltip_text = TOOLS[i][0]
+	if TOOLS[i][2] is String && TOOLS[i][2] == "laser_spinner":
+		button.tooltip_text = "Laser spinner: a laser bar sweeps round the post, hurting the player and enemies it crosses (roll through it). Select it and drag its circle to set the bar's length"
+	if TOOLS[i][2] is String && TOOLS[i][2] == "spike_slider":
+		button.tooltip_text = "Spike slider: a spiked block that slides back and forth in a line, turning round at walls, rocks and pits, and hurts whoever it touches (roll through it). Select it and use the Facing buttons to set which way it sets off"
 	if TOOLS[i][1] == "cell":
 		var kind: RoomDesign.Cell = TOOLS[i][2]
 		if SPECIAL_TIPS.has(kind):
@@ -1313,7 +1387,7 @@ func _facing_row() -> HBoxContainer:
 			button.tooltip_text = "Turns to face the player as they come into the room"
 		else:
 			button.tooltip_text = "Faces %s when the room starts" % facing
-		button.tooltip_text += " (select a goblin or knight first)"
+		button.tooltip_text += " (select a goblin, knight or spike slider first)"
 		_facing_buttons[facing] = button
 	return row
 

@@ -200,6 +200,7 @@ interact={
 2d_physics/layer_10="room"
 2d_physics/layer_11="room_detector"
 2d_physics/layer_12="room_transition"
+2d_physics/layer_13="bars"
 
 [logging]
 

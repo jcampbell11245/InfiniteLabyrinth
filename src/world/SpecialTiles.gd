@@ -34,6 +34,54 @@ extends TileMap
 #             catching, creaks when pulled against, and snaps as it pulls back.
 #   Slick, Slow, Fast   change how things move while on them; the player and enemies ask
 #             speed_factor() and is_slick() themselves.
+#   Conveyor  (one for each way) carries whoever stands on it that way at
+#             Tuning.conveyor_speed, on top of their own walking, unless paste holds them.
+#             Its chevrons scroll at the same speed (conveyor_frame).
+#   Simon     white tiles that, in a room cleared by switches (and so with no switches of its
+#             own: the room creator keeps them apart), are what opens it. As the player comes
+#             in they light up one at a time in a random order (each with its own note), and
+#             the player steps on them in that order; each one stepped on right stays lit.
+#             The wrong one hurts (Tuning.simon_damage), flashes red, and the same order is
+#             shown again from the start. Once all are done they turn green, simon_done is
+#             emitted and the room opens (Room.is_cleared asks is_simon_solved). Only the
+#             player presses them, by stepping onto one (not rolling over it); steps while the
+#             order is being shown, and onto a tile already stepped on right, don't count.
+#   Launcher  a hole in the wall behind a floor cell (the room creator only puts one against a
+#             wall, never in front of a door) that shoots an arrow straight out of the wall
+#             every Tuning.launcher_interval, starting Tuning.launcher_first_delay after the
+#             player comes in. Every launcher in the room shoots together. The arrow (a
+#             TrapArrow) hurts the player and breaks on walls and rocks; enemies aren't hit.
+#             The cell itself is plain floor to walk on.
+#   Poison    drains the player's level countdown by Tuning.poison_drain seconds every second
+#             their feet are on it, rolling or not (it's the floor they're over), with no
+#             flinch, knockback or invincibility (Player.drain_time). A bar over their head
+#             and green motes rising from their feet show it working, and a quiet bubble
+#             (slime_hit.wav pitched up) repeats while it does. Enemies aren't touched, so they
+#             don't walk round it; the surface bubbles faster while the player is on it.
+#   Quicksand slows whoever's on it (Tuning.quicksand_multiplier) and draws the player under:
+#             each second on it (not rolling) sinks them 1 / Tuning.quicksand_sink_time of the
+#             way, and all the way under they fall as down a pitfall (Player.sink_under). The
+#             moment their feet are off it they pop straight back up; a roll neither sinks
+#             nor lifts them. How far under they are is per body, not per cell, so a stretch
+#             of it sinks them as one. Enemies are only slowed (they walk round it when they can).
+#   Bumper    a round pinball bumper standing in its cell, solid like a rock (RoomNav finds it
+#             blocked, and projectiles break on it). Whoever runs into it, rolling or not, is
+#             knocked back the opposite way to the one they were going (both x and y turned
+#             round, so a diagonal run in goes back out diagonally; one not moving is knocked
+#             straight out from its middle): the player at Tuning.bumper_knockback
+#             through their usual knockback, with no damage, flinch or invincibility, and enemies
+#             that walk at Tuning.bumper_enemy_knockback. One touch is one bounce; touching it
+#             again once clear bounces again. It squashes the way it was hit, lights up for
+#             BUMPER_LIT_TIME and boings.
+#   Bars      metal bars: a group of bar cells is a cage, with bars only round its outside
+#             (bars_frame), so whatever frame of BARS a room was painted with, the bars are
+#             rejoined as it loads. The player and every enemy (flyers too) are stopped at
+#             those outside bars, from either side: an enemy placed on a bar cell stands
+#             inside the cage, free to move about in it but not out. Projectiles fly through
+#             and enemies see through them. Thin bodies on the BARS physics layer run along
+#             each outside edge (_add_bars_body): bodies' masks include it, projectiles' and
+#             RoomNav's sight checks don't. RoomNav keeps walkers outside from pathing in,
+#             and counts a caged enemy cut off from everything outside its cage.
 #   Teleport  sends whoever steps on it, and any projectile flying over it, to the next
 #             square of the same colour and symbol. It works from TELEPORT_GRACE pixels
 #             outside its square, so feet brushing its edge still go through. The square
@@ -45,9 +93,12 @@ extends TileMap
 # and rolling is the way out of paste. Enemies are hurt and moved the same way, but walk
 # round the dangerous tiles when they can (RoomNav reads avoided_cells()).
 
+signal simon_done # The last Simon says tile was stepped on in order; Room opens its doors
+
 # Atlas columns of assets/sprites/tiles/special_tiles.png. A tile is painted with the first
-# frame of its kind; frames after TELEPORT_4 are only ever shown by the rules, and go on the
-# end so the columns rooms are painted with never move.
+# frame of its kind: one of WIRES to TELEPORT_4, CONVEYOR_UP to CONVEYOR_RIGHT, or SIMON. The other
+# frames are only ever shown by the rules. New frames go on the end so the columns rooms are
+# painted with never move.
 enum Frame {
 	WIRES, WIRES_SPARK, WIRES_LIVE, WIRES_BROKEN,
 	SPIKES,
@@ -66,7 +117,58 @@ enum Frame {
 	PLATE_LIVE_2 = 31, # To 37
 	SLOW_2 = 38, # To 50
 	FAST_2 = 51, # To 61
+	CONVEYOR_UP = 62, CONVEYOR_DOWN, CONVEYOR_LEFT, CONVEYOR_RIGHT,
+	# The rest of each conveyor's scroll (CONVEYOR_FRAMES in all), shown by conveyor_frame.
+	CONVEYOR_UP_2 = 66, # To 68
+	CONVEYOR_DOWN_2 = 69, # To 71
+	CONVEYOR_LEFT_2 = 72, # To 74
+	CONVEYOR_RIGHT_2 = 75, # To 77
+	SIMON = 78, SIMON_LIT, SIMON_WRONG, SIMON_DONE,
+	LAUNCHER_UP = 82, LAUNCHER_DOWN, LAUNCHER_LEFT, LAUNCHER_RIGHT,
+	POISON = 102, POISON_2, # To 105: its surface's slow ripple (ANIMATIONS)
+	# Columns 118 to 129 are quicksand's: the still frame, then the rest of its ripple loop.
+	QUICKSAND = 118,
+	QUICKSAND_2 = 119, # To 125
+	BUMPER = 110, BUMPER_LIT, # Columns 112-117 are kept for more bumper art
+	# Metal bars, BARS_PIECES frames: BARS plus a mask of the sides with bars next door (1 up,
+	# 2 right, 4 down, 8 left), each drawn with bars along its other sides (bars_frame).
+	BARS = 86, # To 101
 }
+const BARS_PIECES := 16
+# Pixels thick the barrier along a cage's outside edge is, inside the edge cell. Thin, rather
+# than following the art (whose front and back fences are 8 px tall), so a one-cell cage
+# still has room in it for an enemy's feet.
+const BARS_WALL := 2.0
+const BARS_FRONT_HEIGHT := 8 # Pixels at the bottom of a bars frame its front fence takes up
+# The sides of a cell, in the order of the bars mask's bits.
+const SIDES: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+# Each arrow launcher's frame -> the way it shoots (a Direction).
+const LAUNCHERS := {
+	Frame.LAUNCHER_UP: Direction.UP,
+	Frame.LAUNCHER_DOWN: Direction.DOWN,
+	Frame.LAUNCHER_LEFT: Direction.LEFT,
+	Frame.LAUNCHER_RIGHT: Direction.RIGHT,
+}
+# Loaded when first needed, not preloaded: Projectile refers back to this script, and a
+# preload here would make the two depend on each other as they load.
+const TRAP_ARROW := "res://src/projectiles/TrapArrow.tscn"
+const LAUNCH_SOUND := preload("res://assets/sfx/shoot1.wav")
+const LAUNCH_DB := -8.0
+const LAUNCH_PITCH := 0.8
+# Pixels in from the wall a launcher's arrow appears, so it starts just out of its slot.
+const LAUNCH_INSET := 3.0
+# Pixels above a row's middle that arrows from the side walls fly, so they hit whoever stands
+# in that row (the player's hurtbox is above their feet). The slot art is drawn as high.
+const LAUNCH_LIFT := 4.0
+# Each conveyor's first frame -> the way it carries things.
+const CONVEYORS := {
+	Frame.CONVEYOR_UP: Vector2.UP,
+	Frame.CONVEYOR_DOWN: Vector2.DOWN,
+	Frame.CONVEYOR_LEFT: Vector2.LEFT,
+	Frame.CONVEYOR_RIGHT: Vector2.RIGHT,
+}
+const CONVEYOR_FRAMES := 4 # Frames in a conveyor's scroll, each its chevrons moved on CONVEYOR_STEP
+const CONVEYOR_STEP := 3.0 # Pixels its art moves from one frame to the next
 # Frames that loop while shown, ANIMATION_FPS a second: the first frame -> the whole loop.
 static var ANIMATIONS := {
 	Frame.WIRES_SPARK: [Frame.WIRES_SPARK, Frame.WIRES_SPARK_2, Frame.WIRES_SPARK_3,
@@ -75,7 +177,11 @@ static var ANIMATIONS := {
 	Frame.PLATE_LIVE: _loop(Frame.PLATE_LIVE, Frame.PLATE_LIVE_2, 8),
 	Frame.SLOW: _loop(Frame.SLOW, Frame.SLOW_2, 14),
 	Frame.FAST: _loop(Frame.FAST, Frame.FAST_2, 12),
+	# Each of poison's four frames held for three, so its ripple spreads slowly.
+	Frame.POISON: _held_loop(_loop(Frame.POISON, Frame.POISON_2, 4), 3),
+	Frame.QUICKSAND: _loop(Frame.QUICKSAND, Frame.QUICKSAND_2, QUICKSAND_FRAMES),
 }
+const QUICKSAND_FRAMES := 8 # Frames in quicksand's ripple loop
 const ANIMATION_FPS := 10.0
 # The pressure plate is drawn bigger than its cell (its rim and sparks spill onto the cells
 # round it), so in a room a sprite over the cell shows it from this strip: raised, pressed,
@@ -92,6 +198,23 @@ const TELEPORT_PAIRS := 4
 # Tile states.
 enum Phase { RESTING, WARNING, LIVE, BROKEN }
 
+# Where the room's Simon says tiles are up to (see the top of the script). OFF: not in play
+# (no tiles, a room not cleared by switches, or the player hasn't come in yet).
+enum Simon { OFF, SHOWING, WAITING, SOLVED }
+const SIMON_SOUND := preload("res://assets/sfx/countdown_tick.wav") # Each tile's note, pitched
+const SIMON_DB := -4.0
+const SIMON_LOWEST_PITCH := 0.8 # The note of the first tile in reading order
+const SIMON_PITCH_STEP := 0.15 # How much higher each next tile's note is
+const SIMON_WRONG_SOUND := preload("res://assets/sfx/clank_bad.wav")
+const SIMON_DONE_SOUND := preload("res://assets/sfx/switch1.wav")
+const POISON_SOUND := preload("res://assets/sfx/slime_hit.wav") # A wet squelch, pitched up into a bubble
+const POISON_DB := -14.0 # Quiet: it repeats all the while the player is on poison
+const POISON_PITCH := 2.2
+const POISON_SOUND_GAP := 0.45 # Seconds between bubbles while on poison
+const POISON_COLOR := Color(0.55, 0.95, 0.3)
+const SIMON_LIT_COLOR := Color(1.0, 0.95, 0.7)
+const SIMON_WRONG_COLOR := Color(0.9, 0.3, 0.3)
+
 # Sword clashes: points ahead of the player's feet, in pixels, whose cells the swing reaches.
 # 0 is the cell under their feet, so they can counter the plate they're standing on.
 const SWORD_REACH: Array[float] = [0.0, 6.0, 18.0]
@@ -101,6 +224,9 @@ const SPARK_COLOR := Color(1.0, 0.95, 0.6)
 const SPARK_CHANCE := 8.0 # Per second, per sparking tile: a few sparks fly as a warning
 const DUST := Color(0.6, 0.52, 0.45)
 const PASTE_COLOR := Color(0.85, 0.5, 0.17)
+const SAND_COLOR := Color(0.82, 0.68, 0.42)
+const SAND_CHANCE := 6.0 # Per second, while the player sinks: a puff of sand at their feet
+const QUICKSAND_STEP_PITCH := 0.6 # The paste's squelch, lower, on stepping into quicksand
 const MOVING_SPEED := 5.0 # Pixels/sec below which something caught in paste counts as still
 const SHOCK_SOUND := preload("res://assets/sfx/laser_unlock.wav")
 const SHOCK_DB := -10.0
@@ -142,6 +268,21 @@ const STRETCH_SHIFT := 2.0
 const SQUISH_IN_TIME := 0.06
 const SQUISH_HOLD := 0.05
 const SQUISH_TIME := 0.5
+# Bumpers: the solid circle in the middle of the cell (pixels), how near a body must come to
+# count as touching it, how long it stays lit after a bump, and the most bodies one bump check
+# finds at once.
+const BUMPER_RADIUS := 9.0
+const BUMPER_TOUCH_SLACK := 1.0
+const BUMPER_LIT_TIME := 0.2
+const BUMPER_MAX_BODIES := 8
+const BUMPER_SPARK := Color(1.0, 0.85, 0.4)
+# Pixels a body's feet must have moved the frame before it hit a bumper for it to count as
+# going somewhere, and be knocked back the opposite way (_bump).
+const BUMP_MIN_STEP := 0.2
+const BUMP_SOUND := preload("res://assets/sfx/bumper_boing.wav")
+const BUMP_DB := -6.0
+# Physics layers whose bodies bounce off bumpers: the player's and the enemies'.
+const BUMPER_BOUNCE_MASK := (1 << (Constants.Layer.PLAYER - 1)) | (1 << (Constants.Layer.ENEMY - 1))
 
 var _room: Room
 # Cell -> {frame: Frame it was painted with, phase: Phase, left: seconds in the phase,
@@ -155,9 +296,24 @@ var _sounds := {}
 var _glow: Sprite2D # Brightens the teleporter the player would be sent to
 var _occupied := {} # Cells someone's feet are on this frame
 var _held := {} # Paste cells holding someone this frame
+var _poisoning := {} # Poison cells under the player's feet this frame
 var _squishes := {} # Teleporter cell -> the Sprite2D springing back on it (_squish)
 var _fx: SpecialTilesFx # Draws the tiles' little animations over them
 var _plates := {} # Plate cell -> the Sprite2D drawing it full size (PLATE_ART)
+var _player_here := false # The player was in this room last physics frame
+var _simon := Simon.OFF
+var _simon_order: Array[Vector2i] = [] # The Simon says tiles in the order to step on them
+var _simon_done := 0 # How many of _simon_order have been stepped on right
+var _simon_clock := 0.0 # Seconds since the order began to be shown (from minus the lead-in)
+var _simon_shown := -1 # The place in _simon_order lit last while showing, so each note plays once
+var _simon_wrong: Variant = null # The tile stepped on wrongly, shown red until _simon_wrong_left runs out
+var _simon_wrong_left := 0.0
+var _launchers: Array[Vector2i] = [] # Cells with an arrow launcher behind them
+var _cage_fronts := {} # Copy of a cage's front fences (Node2D) -> the caged enemy it's drawn over
+var _launch_left := 0.0 # Seconds until the launchers next shoot
+var _simon_glows := {} # Simon says cell -> its copy drawn above the darkness while lit in the show (_add_simon_glow)
+var _bumpers: Array[Vector2i] = [] # Cells with a bumper standing in them
+var _bump_query: PhysicsShapeQueryParameters2D # Finds the bodies touching a bumper (_bodies_against)
 
 # `first`, then the `count` - 1 frames from `rest_from` on: a loop for ANIMATIONS.
 static func _loop(first: int, rest_from: int, count: int) -> Array:
@@ -165,6 +321,14 @@ static func _loop(first: int, rest_from: int, count: int) -> Array:
 	for k in count - 1:
 		loop.append(rest_from + k)
 	return loop
+
+# Each frame of `loop` repeated `hold` times: the same loop played `hold` times slower.
+static func _held_loop(loop: Array, hold: int) -> Array:
+	var held := []
+	for frame: int in loop:
+		for k in hold:
+			held.append(frame)
+	return held
 
 # --- Looking things up (any body, room or not) ---
 
@@ -191,10 +355,52 @@ static func speed_factor(frame: int) -> float:
 	match frame:
 		Frame.SLOW: return Tuning.slow_tile_multiplier
 		Frame.FAST: return Tuning.fast_tile_multiplier
+		Frame.QUICKSAND: return Tuning.quicksand_multiplier
 	return 1.0
 
 static func is_slick(frame: int) -> bool:
 	return frame == Frame.SLICK
+
+static func is_quicksand(frame: int) -> bool:
+	return frame == Frame.QUICKSAND
+
+static func is_conveyor(frame: int) -> bool:
+	return CONVEYORS.has(frame)
+
+# The way the conveyor painted with `frame` carries things, or zero if it isn't one.
+static func conveyor_direction(frame: int) -> Vector2:
+	return CONVEYORS.get(frame, Vector2.ZERO)
+
+# The frame a conveyor painted with `first` shows `time` seconds in: its chevrons scroll at
+# Tuning.conveyor_speed, so the belt looks to move as fast as it carries things.
+static func conveyor_frame(first: int, time: float) -> int:
+	var step := floori(time * Tuning.conveyor_speed / CONVEYOR_STEP) % CONVEYOR_FRAMES
+	if step == 0:
+		return first
+	var rest_from: int = Frame.CONVEYOR_UP_2 + (first - Frame.CONVEYOR_UP) * (CONVEYOR_FRAMES - 1)
+	return rest_from + step - 1
+
+static func is_poison(frame: int) -> bool:
+	return frame == Frame.POISON
+
+static func is_launcher(frame: int) -> bool:
+	return LAUNCHERS.has(frame)
+
+static func is_bumper(frame: int) -> bool:
+	return frame == Frame.BUMPER
+
+# Any of the metal bars' frames.
+static func is_bars(frame: int) -> bool:
+	return frame >= Frame.BARS && frame < Frame.BARS + BARS_PIECES
+
+# The bars frame for a cell whose sides `is_bars` (Vector2i -> bool) says have bars next door:
+# bars are drawn only where a side doesn't, so a group shows them round its outside.
+static func bars_frame(cell: Vector2i, has_bars: Callable) -> int:
+	var mask := 0
+	for i in SIDES.size():
+		if has_bars.call(cell + SIDES[i]):
+			mask |= 1 << i
+	return Frame.BARS + mask
 
 static func is_teleport(frame: int) -> bool:
 	return frame >= Frame.TELEPORT_1 && frame <= Frame.TELEPORT_4
@@ -237,6 +443,10 @@ func tile_state(cell: Vector2i) -> Dictionary:
 func is_holding_at(cell: Vector2i) -> bool:
 	return _held.has(cell)
 
+# True if the player's feet are on the poison on `cell` this frame.
+func is_poisoning_at(cell: Vector2i) -> bool:
+	return _poisoning.has(cell)
+
 # Seconds the rules have run for, which the animations are timed by.
 func clock() -> float:
 	return _time
@@ -249,10 +459,18 @@ func avoided_cells() -> Array[Vector2i]:
 			cells.append(cell)
 	return cells
 
+# Cells with metal bars on: cages, which nothing walks into or out of (RoomNav).
+func bar_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for cell: Vector2i in painted_cells():
+		if is_bars(painted(cell)):
+			cells.append(cell)
+	return cells
+
 # Cells the player shouldn't respawn on after a fall: anything but plain floor, slick,
-# slow and fast tiles.
+# slow and fast tiles, and the floor in front of an arrow launcher (so never quicksand).
 func is_safe(cell: Vector2i) -> bool:
-	return painted(cell) in [-1, Frame.SLICK, Frame.SLOW, Frame.FAST]
+	return painted(cell) in [-1, Frame.SLICK, Frame.SLOW, Frame.FAST] || is_launcher(painted(cell))
 
 # The cell is an open hole (cracked floor that gave way).
 func is_hole(cell: Vector2i) -> bool:
@@ -260,7 +478,7 @@ func is_hole(cell: Vector2i) -> bool:
 
 func _is_avoided(cell: Vector2i) -> bool:
 	var frame := painted(cell)
-	if !(frame in [Frame.WIRES, Frame.SPIKES, Frame.CRACKED, Frame.PLATE, Frame.PASTE]):
+	if !(frame in [Frame.WIRES, Frame.SPIKES, Frame.CRACKED, Frame.PLATE, Frame.PASTE, Frame.QUICKSAND]):
 		return false
 	return !_tiles.has(cell) || _tiles[cell].phase != Phase.BROKEN || frame == Frame.CRACKED
 
@@ -329,6 +547,8 @@ func _ready() -> void:
 		return
 	for cell: Vector2i in get_used_cells(0):
 		var frame := get_cell_atlas_coords(0, cell).x
+		if is_bars(frame):
+			frame = Frame.BARS # The kind; it's drawn joined below
 		var tile := {frame = frame, phase = Phase.RESTING, left = 0.0, cycle = 0}
 		if frame == Frame.WIRES: # Out of step with each other
 			tile.left = randf_range(0.0, Tuning.wire_idle_time)
@@ -337,26 +557,66 @@ func _ready() -> void:
 			_add_hole_body(cell)
 		elif frame == Frame.PLATE:
 			_add_plate_sprite(cell)
+		elif frame == Frame.SIMON:
+			_simon_order.append(cell)
+			_simon_glows[cell] = _add_simon_glow()
+		elif is_launcher(frame):
+			_launchers.append(cell)
+		elif frame == Frame.BUMPER:
+			_bumpers.append(cell)
+			_add_bumper_body(cell)
+	for cell: Vector2i in bar_cells():
+		_show_frame(cell, bars_frame(cell, func(next: Vector2i) -> bool: return painted(next) == Frame.BARS))
+		_add_bars_body(cell)
+	if !bar_cells().is_empty():
+		_add_cage_fronts.call_deferred() # The room's enemies come after this layer, and aren't ready yet
+	_simon_order.shuffle()
 	_sounds = {
+		"launch": _add_sound(LAUNCH_SOUND, LAUNCH_DB),
+		"simon": _add_sound(SIMON_SOUND, SIMON_DB),
+		"simon_wrong": _add_sound(SIMON_WRONG_SOUND, SIMON_DB),
+		"simon_done": _add_sound(SIMON_DONE_SOUND, SIMON_DB),
 		"shock": _add_sound(SHOCK_SOUND, SHOCK_DB),
 		"crumble": _add_sound(CRUMBLE_SOUND, CRUMBLE_DB),
 		"teleport": _add_sound(TELEPORT_SOUND, TELEPORT_DB),
 		"stick": _add_sound(PASTE_STICK_SOUND, PASTE_DB),
 		"stretch": _add_sound(PASTE_STRETCH_SOUND, PASTE_DB),
 		"snap": _add_sound(PASTE_SNAP_SOUND, PASTE_DB),
+		"poison": _add_sound(POISON_SOUND, POISON_DB),
+		"bump": _add_sound(BUMP_SOUND, BUMP_DB),
 	}
-	_glow = Sprite2D.new()
-	_glow.texture = TEXTURE
-	_glow.region_enabled = true
-	_glow.z_index = 1 # Over the tiles, under the player
-	var additive := CanvasItemMaterial.new()
-	additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD # Brightens towards white
-	_glow.material = additive
-	_glow.visible = false
-	add_child(_glow)
+	_glow = _add_glow_sprite()
 	_fx = SpecialTilesFx.new()
 	_fx.layer = self
 	add_child(_fx)
+
+# A hidden copy of a lit Simon says tile drawn above the cave's darkness (as GlowMask
+# does), so the order being shown can be seen however dark the room is.
+func _add_simon_glow() -> Sprite2D:
+	var sprite := Sprite2D.new()
+	sprite.texture = TEXTURE
+	sprite.region_enabled = true
+	sprite.region_rect = Rect2(Frame.SIMON_LIT * Room.CELL_SIZE, 0, Room.CELL_SIZE, Room.CELL_SIZE)
+	sprite.light_mask = 0
+	sprite.z_as_relative = false
+	sprite.z_index = RenderingServer.CANVAS_ITEM_Z_MAX # Above CaveLighting's overlay
+	sprite.visible = false
+	add_child(sprite)
+	return sprite
+
+# A hidden sprite of a tile's art added on top of it, so showing it brightens the tile
+# towards white: the teleporter destination glow.
+func _add_glow_sprite() -> Sprite2D:
+	var sprite := Sprite2D.new()
+	sprite.texture = TEXTURE
+	sprite.region_enabled = true
+	sprite.z_index = 1 # Over the tiles, under the player
+	var additive := CanvasItemMaterial.new()
+	additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD # Brightens towards white
+	sprite.material = additive
+	sprite.visible = false
+	add_child(sprite)
+	return sprite
 
 func _add_sound(stream: AudioStream, volume_db: float) -> AudioStreamPlayer:
 	var sound := AudioStreamPlayer.new()
@@ -385,17 +645,127 @@ func _add_hole_body(cell: Vector2i) -> void:
 	add_child(body)
 	_holes[cell] = collision
 
+# A solid circle in the middle of a bumper's cell, on the walls' and rocks' layer, so bodies
+# stop against it, projectiles break on it and RoomNav finds the cell blocked.
+func _add_bumper_body(cell: Vector2i) -> void:
+	var shape := CircleShape2D.new()
+	shape.radius = BUMPER_RADIUS
+	var collision := CollisionShape2D.new()
+	collision.shape = shape
+	var body := StaticBody2D.new()
+	body.collision_layer = 1 << (Constants.Layer.GENERAL - 1)
+	body.collision_mask = 0
+	body.position = map_to_local(cell)
+	body.add_child(collision)
+	add_child(body)
+	if _bump_query == null:
+		var reach := CircleShape2D.new()
+		reach.radius = BUMPER_RADIUS + BUMPER_TOUCH_SLACK
+		_bump_query = PhysicsShapeQueryParameters2D.new()
+		_bump_query.shape = reach
+		_bump_query.collision_mask = BUMPER_BOUNCE_MASK
+		_bump_query.collide_with_bodies = true
+		_bump_query.collide_with_areas = false
+
+# Each enemy placed inside a cage gets a copy of its cage's front (bottom) fences drawn over
+# it, so it stands inside the cage rather than in front of it. Enemies set their own draw
+# levels as they move (MeleeEnemy, Wizard, Wyrm), so the copy follows its enemy's level each
+# frame (_raise_cage_fronts) and goes on the room after the enemies, which puts it over its
+# enemy at the same level; it sits wherever the enemy does against the player. Called once
+# the room's enemies are ready.
+func _add_cage_fronts() -> void:
+	for child in _room.get_children():
+		var enemy := child as Enemy
+		if enemy == null || enemy.is_queued_for_deletion():
+			continue
+		var cell := _cell_of(enemy.feet_position())
+		if painted(cell) != Frame.BARS:
+			continue
+		var front := Node2D.new()
+		front.name = "CageFront"
+		front.z_as_relative = false # Set to its enemy's own level (_raise_cage_fronts)
+		for caged: Vector2i in _cage_of(cell):
+			if painted(caged + Vector2i.DOWN) == Frame.BARS:
+				continue # Inside the cage: no fence along its bottom
+			var fence := Sprite2D.new()
+			fence.texture = TEXTURE
+			fence.region_enabled = true
+			var frame := get_cell_atlas_coords(0, caged).x
+			fence.region_rect = Rect2(frame * Room.CELL_SIZE, Room.CELL_SIZE - BARS_FRONT_HEIGHT,
+				Room.CELL_SIZE, BARS_FRONT_HEIGHT)
+			fence.position = _room.to_local(to_global(map_to_local(caged))) \
+				+ Vector2(0, (Room.CELL_SIZE - BARS_FRONT_HEIGHT) / 2.0)
+			front.add_child(fence)
+		_room.add_child(front)
+		_cage_fronts[front] = enemy
+	_raise_cage_fronts()
+
+# Keeps each caged enemy's copy of its cage's front fences at the level its sprite is drawn
+# at, and drops the copy once the enemy is gone.
+func _raise_cage_fronts() -> void:
+	for front: Node2D in _cage_fronts.keys():
+		var enemy: Enemy = _cage_fronts[front]
+		if !is_instance_valid(enemy) || enemy.is_queued_for_deletion():
+			_cage_fronts.erase(front)
+			front.queue_free()
+			continue
+		var sprite := enemy.get_node_or_null("AnimatedSprite2D") as CanvasItem
+		front.z_index = enemy.z_index + (sprite.z_index if sprite != null else 0)
+
+# The bar cells joined to `cell`: the whole of its cage.
+func _cage_of(cell: Vector2i) -> Array[Vector2i]:
+	var cage: Array[Vector2i] = [cell]
+	var i := 0
+	while i < cage.size():
+		for side: Vector2i in SIDES:
+			var next := cage[i] + side
+			if painted(next) == Frame.BARS && !cage.has(next):
+				cage.append(next)
+		i += 1
+	return cage
+
+# A thin body on the bars layer along each side of `cell` with no bars next door: the cage's
+# outside. They stop the player and enemies from either side, not shots, and leave the
+# cage's inside free to walk in.
+func _add_bars_body(cell: Vector2i) -> void:
+	var body := StaticBody2D.new()
+	body.collision_layer = 1 << (Constants.Layer.BARS - 1)
+	body.collision_mask = 0
+	body.position = map_to_local(cell)
+	var half := Room.CELL_SIZE / 2.0
+	for side: Vector2i in SIDES:
+		if painted(cell + side) == Frame.BARS:
+			continue
+		var shape := RectangleShape2D.new()
+		# Along the side, the full width of the cell; across it, BARS_WALL thick, inside it.
+		shape.size = Vector2(absi(side.y), absi(side.x)) * Room.CELL_SIZE \
+			+ Vector2(absi(side.x), absi(side.y)) * BARS_WALL
+		var collision := CollisionShape2D.new()
+		collision.shape = shape
+		collision.position = Vector2(side) * (half - BARS_WALL / 2.0)
+		body.add_child(collision)
+	add_child(body)
+
 func _physics_process(delta: float) -> void:
 	var player := Game.player
 	if player == null || player.current_room != _room.room_id || player.in_transition:
+		_player_here = false
 		return
+	if !_player_here:
+		_player_here = true
+		_start_simon(Tuning.simon_start_delay)
+		_launch_left = Tuning.launcher_first_delay
 	_time += delta
+	_update_simon(delta)
+	_update_launchers(delta)
+	_raise_cage_fronts()
 	_check_clash(player)
 	for cell: Vector2i in _tiles:
 		_update_tile(cell, delta)
 	var seen := {}
 	_occupied.clear()
 	_held.clear()
+	_poisoning.clear()
 	if player.visible:
 		_affect(player, player.global_position + Player.FEET, delta)
 		seen[player.get_instance_id()] = true
@@ -404,6 +774,7 @@ func _physics_process(delta: float) -> void:
 		if _affects(enemy):
 			_affect(enemy, enemy.feet_position(), delta)
 			seen[enemy.get_instance_id()] = true
+	_update_bumpers()
 	_show_plates()
 	_fx.step(delta)
 	# Projectiles live on the room or the overworld; only those over this room's floor count.
@@ -449,8 +820,8 @@ func _update_tile(cell: Vector2i, delta: float) -> void:
 		Frame.CRACKED: _update_cracked(cell, tile, delta)
 		Frame.SPIKES: _update_spikes(cell, tile, delta)
 	# Their frames change with time (a plate's only while live: otherwise _show_plates).
-	if tile.frame in [Frame.WIRES, Frame.CRACKED, Frame.SPIKES, Frame.SLOW, Frame.FAST] \
-			|| (tile.frame == Frame.PLATE && tile.phase == Phase.LIVE):
+	if tile.frame in [Frame.WIRES, Frame.CRACKED, Frame.SPIKES, Frame.SLOW, Frame.FAST, Frame.POISON, Frame.QUICKSAND] \
+			|| is_conveyor(tile.frame) || (tile.frame == Frame.PLATE && tile.phase == Phase.LIVE):
 		var frame := _frame_for(tile)
 		if get_cell_atlas_coords(0, cell).x != frame:
 			_show_frame(cell, frame)
@@ -605,6 +976,8 @@ func _frame_for(tile: Dictionary) -> int:
 	if ANIMATIONS.has(frame):
 		var loop: Array = ANIMATIONS[frame]
 		frame = loop[floori(_time * ANIMATION_FPS) % loop.size()]
+	elif is_conveyor(frame):
+		frame = conveyor_frame(frame, _time)
 	return frame
 
 func _show_frame(cell: Vector2i, frame: int) -> void:
@@ -638,15 +1011,17 @@ static func _plate_art_index(frame: int) -> int:
 
 # A body's own state: the cell its feet were on, when its spikes next hurt, the spikes
 # cycle (cell -> times they've come up) that last hurt it, the wire or
-# plate cycle that last shocked it, the paste holding it, and the teleporter it arrived on
-# (it has to step off before that one works again).
+# plate cycle that last shocked it, the paste holding it, the teleporter it arrived on
+# (it has to step off before that one works again), seconds to its next poison bubble, and
+# how far quicksand has drawn it under.
 func _record(body: Node2D) -> Dictionary:
 	var id := body.get_instance_id()
 	if !_bodies.has(id):
 		_bodies[id] = {cell = Vector2i(-1, -1), spike_next = 0.0, spiked = {}, shocked = {}, stuck = null,
 			paste_free_until = 0.0, arrived = null,
 			stretching = false, snapped = false, snaps = 0, rolls = 0, was_rolling = false,
-			strain = 0.0, hauling = false, edges = 0}
+			strain = 0.0, hauling = false, edges = 0, on_simon = null, poison_sound = 0.0, sunk = 0.0,
+			in_quicksand = false, bumping = {}}
 	return _bodies[id]
 
 # --- Paste, asked about from outside (Player, Enemy and tests) ---
@@ -714,6 +1089,11 @@ func _affect(body: CharacterBody2D, feet: Vector2, delta: float) -> void:
 		return
 	var player := body as Player
 	var rolling := player != null && player.rolling.time_left > 0
+	if player != null:
+		_press_simon(player, record, cell, rolling)
+		_drain_poison(player, record, cell, delta)
+		if _sink_in_quicksand(player, record, cell, feet, rolling, delta):
+			return
 	if body is Enemy:
 		(body as Enemy).animator.speed_scale = (body as Enemy).ground_factor() # With any server speed boost
 		_drift_on_ice(body as Enemy, feet, delta)
@@ -721,6 +1101,31 @@ func _affect(body: CharacterBody2D, feet: Vector2, delta: float) -> void:
 	if _tiles.has(cell):
 		_step_on(body, record, cell, feet, entered, rolling)
 	_hold_in_paste(body, record, feet, delta)
+	_carry_on_conveyor(body, record, cell, delta)
+
+# Poison under the player's feet drains their clock (see the top of the script), rolling or
+# not. The first bubble comes as they step on, then one every POISON_SOUND_GAP.
+func _drain_poison(player: Player, record: Dictionary, cell: Vector2i, delta: float) -> void:
+	if !is_poison(painted(cell)):
+		record.poison_sound = 0.0
+		return
+	_poisoning[cell] = true
+	player.drain_time(Tuning.poison_drain * delta)
+	record.poison_sound -= delta
+	if record.poison_sound > 0:
+		return
+	record.poison_sound = POISON_SOUND_GAP
+	Juice.play(_sounds.poison, 0.15, POISON_PITCH)
+	Juice.burst(self, player.global_position + Player.FEET, POISON_COLOR, 3, 18.0, Vector2.UP, 1.0, 0.5)
+
+# A conveyor under `body`'s feet moves it Tuning.conveyor_speed its way, walls stopping it as
+# they would a walk (the player's FeetBox still falls into a pit they're carried onto). Paste
+# holds it in place instead, and a frozen enemy is out of the physics world.
+func _carry_on_conveyor(body: CharacterBody2D, record: Dictionary, cell: Vector2i, delta: float) -> void:
+	var direction := conveyor_direction(painted(cell))
+	if direction == Vector2.ZERO || record.stuck != null || !body.can_process():
+		return
+	body.move_and_collide(direction * Tuning.conveyor_speed * delta)
 
 # What the tile on `cell` does to `body`, whose feet are on it (just `entered`, or still).
 # A roll keeps the player from spikes, shocks and paste.
@@ -819,6 +1224,79 @@ func _check_clash(player: Player) -> void:
 			Juice.shake(Juice.SHAKE_MEDIUM)
 			return
 
+# --- Bumpers ---
+
+# Bounces whoever has just come up against a bumper. A body pressed against one stays
+# touching it, so it bounces only on the frame it first touches (its record's `bumping`
+# holds the bumpers it touched last frame); once clear, the next touch bounces it again.
+func _update_bumpers() -> void:
+	if _bumpers.is_empty():
+		return
+	var touching := {} # Instance id -> {bumper cell: true}
+	for cell in _bumpers:
+		for body in _bodies_against(cell):
+			var record := _record(body)
+			if !record.bumping.has(cell):
+				_bump(body, cell)
+			var cells: Dictionary = touching.get_or_add(body.get_instance_id(), {})
+			cells[cell] = true
+	for id: int in _bodies:
+		_bodies[id].bumping = touching.get(id, {})
+		_note_step(id)
+
+# Keeps how far each body's feet moved this frame (its record's `step`), so a bump next
+# frame knows which way it was going before the bumper stopped it.
+func _note_step(id: int) -> void:
+	var record: Dictionary = _bodies[id]
+	var body := instance_from_id(id) as CharacterBody2D
+	if body == null || body is Projectile:
+		return
+	var feet := body.global_position + Player.FEET if body is Player else (body as Enemy).feet_position()
+	record.step = feet - (record.get("feet_was", feet) as Vector2)
+	record.feet_was = feet
+
+# The player (unless hidden, as after a fall) and the walking enemies touching the bumper on
+# `cell`. Flying enemies pass over it, as over every floor tile (_affects).
+func _bodies_against(cell: Vector2i) -> Array[CharacterBody2D]:
+	var bodies: Array[CharacterBody2D] = []
+	_bump_query.transform = Transform2D(0, _centre(cell))
+	for hit in get_world_2d().direct_space_state.intersect_shape(_bump_query, BUMPER_MAX_BODIES):
+		var player := hit.collider as Player
+		if (player != null && player.visible) || _affects(hit.collider as Enemy):
+			bodies.append(hit.collider)
+	return bodies
+
+# Knocks `body` back the opposite way to the one it was going as it hit the bumper on `cell`
+# (both its x and its y turned round), through its own knockback (so the player isn't hurt,
+# doesn't flinch and isn't made invincible), and the bumper springs. One that wasn't moving
+# (pushed into it, say) is knocked straight out from the bumper's middle instead.
+func _bump(body: CharacterBody2D, cell: Vector2i) -> void:
+	var player := body as Player
+	var step: Vector2 = _record(body).get("step", Vector2.ZERO)
+	var away := -step.normalized()
+	if step.length() < BUMP_MIN_STEP:
+		var feet := body.global_position + Player.FEET if player != null else (body as Enemy).feet_position()
+		away = (feet - _centre(cell)).normalized()
+	if away == Vector2.ZERO: # Dead centre, which a solid bumper shouldn't allow: out the front
+		away = Vector2.DOWN
+	if player != null:
+		player.knockback = away * Tuning.bumper_knockback
+	else:
+		(body as Enemy).knockback = away * Tuning.bumper_enemy_knockback
+	_squish(cell, -away, true, Frame.BUMPER_LIT)
+	var lit: Sprite2D = _squishes[cell]
+	lit.create_tween().tween_callback(_unlight.bind(lit)).set_delay(BUMPER_LIT_TIME)
+	Juice.burst(self, _centre(cell) + away * BUMPER_RADIUS, BUMPER_SPARK, 6, 50.0, away, 1.0, 0.25)
+	Juice.play(_sounds.bump, 0.1)
+
+# A bumper's springing sprite goes back to its resting art.
+func _unlight(sprite: Sprite2D) -> void:
+	sprite.region_rect = Rect2(Frame.BUMPER * Room.CELL_SIZE, 0, Room.CELL_SIZE, Room.CELL_SIZE)
+
+# The bumpers' cells, for the tests.
+func bumper_cells() -> Array[Vector2i]:
+	return _bumpers.duplicate()
+
 # Moves `body` so that `feet` (the point of it that stands on tiles) lands in the middle of
 # where `cell` sends things. False if `cell` has no partner, so nothing happened.
 func _teleport(body: Node2D, record: Dictionary, cell: Vector2i, feet: Vector2) -> bool:
@@ -856,12 +1334,14 @@ func _travel_direction(body: Node2D, cell: Vector2i, feet: Vector2) -> Vector2:
 
 # The teleporter on `cell` squashes along `travel`, pushed the way it was entered, and
 # springs back; the square it sends to (`entered` false) stretches out the same way, as
-# if pushed out of. Shown on a sprite over the cell, which isn't drawn meanwhile.
-func _squish(cell: Vector2i, travel: Vector2, entered: bool) -> void:
+# if pushed out of. Shown on a sprite over the cell, which isn't drawn meanwhile, drawn with
+# `frame` (a bumper lights up) or, if it's -1, with what the cell is painted.
+func _squish(cell: Vector2i, travel: Vector2, entered: bool, frame := -1) -> void:
 	if _squishes.has(cell): # Still springing back from the last one
 		var old: Sprite2D = _squishes[cell]
 		old.queue_free()
-	var frame := painted(cell)
+	if frame < 0:
+		frame = painted(cell)
 	var sprite := Sprite2D.new()
 	sprite.texture = TEXTURE
 	sprite.region_enabled = true
@@ -1030,6 +1510,184 @@ func _affects(node: Node) -> bool:
 	var enemy := node as Enemy
 	return enemy != null && enemy.scene_file_path != Room.BOSS_SCENE && !enemy.flies() \
 		&& !enemy.is_queued_for_deletion()
+
+# --- Quicksand ---
+
+# How far quicksand has drawn `body` under: 0 not at all (or not the player) to 1 gone under.
+# The player is drawn lowered into the sand this far, and its status bar counts down what's
+# left (Player).
+func sunk(body: Node) -> float:
+	return _bodies.get(body.get_instance_id(), {}).get("sunk", 0.0)
+
+static func sunk_in(room: Node, body: Node) -> float:
+	var layer := _layer_in(room)
+	return layer.sunk(body) if layer != null else 0.0
+
+# The player sinks while on quicksand (not rolling) and pops back up the moment they're off
+# it; all the way under, they fall as down a pitfall. True if they went under this frame.
+func _sink_in_quicksand(player: Player, record: Dictionary, cell: Vector2i, feet: Vector2,
+		rolling: bool, delta: float) -> bool:
+	var on := is_quicksand(painted(cell))
+	if on && !record.in_quicksand:
+		Juice.burst(self, feet, SAND_COLOR, 6, 25.0, Vector2.ZERO, 1.5, 0.3)
+		Juice.play(_sounds.stick, 0.08, QUICKSAND_STEP_PITCH)
+	record.in_quicksand = on
+	if !on:
+		record.sunk = 0.0 # Out of it, they pop straight back up
+		return false
+	if rolling:
+		return false
+	record.sunk += delta / maxf(Tuning.quicksand_sink_time, 0.01)
+	if randf() < SAND_CHANCE * delta:
+		Juice.burst(self, feet, SAND_COLOR, 3, 20.0, Vector2.UP, 1.0, 0.3)
+	if record.sunk < 1.0:
+		return false
+	record.sunk = 0.0
+	record.in_quicksand = false
+	Juice.burst(self, feet, SAND_COLOR, 12, 40.0, Vector2.UP, 2.0, 0.5)
+	player.sink_under()
+	return true
+
+# --- Simon says ---
+
+# True once the Simon says tiles have all been stepped on in order, or if there are none
+# (so a room cleared by switches with neither opens as before). Room.is_cleared asks it.
+func is_simon_solved() -> bool:
+	return _simon_order.is_empty() || _simon == Simon.SOLVED
+
+# The tiles in the order they're to be stepped on. Only the tests use it.
+func simon_order() -> Array[Vector2i]:
+	return _simon_order.duplicate()
+
+# Where the sequence is up to (a Simon). Only the tests use it.
+func simon_state() -> int:
+	return _simon
+
+# Shows the order from the start, after `lead_in` seconds, if the tiles are in play.
+func _start_simon(lead_in: float) -> void:
+	if _simon_order.is_empty() || _simon == Simon.SOLVED || _room.completion_criteria != "switches":
+		return
+	_simon = Simon.SHOWING
+	_simon_done = 0
+	_simon_clock = -lead_in
+	_simon_shown = -1
+
+func _update_simon(delta: float) -> void:
+	if _simon == Simon.OFF:
+		return
+	_simon_wrong_left -= delta
+	if _simon_wrong_left <= 0:
+		_simon_wrong = null
+	if _simon == Simon.SHOWING:
+		_simon_clock += delta
+		var step := Tuning.simon_flash_time + Tuning.simon_gap
+		var place := floori(_simon_clock / step) if _simon_clock >= 0 else -1
+		if place >= _simon_order.size():
+			_simon = Simon.WAITING
+		elif place >= 0 && place != _simon_shown && _simon_clock - place * step < Tuning.simon_flash_time:
+			_simon_shown = place
+			_play_note(_simon_order[place])
+	for i in _simon_order.size():
+		var cell := _simon_order[i]
+		var frame := _simon_frame(cell, i)
+		if get_cell_atlas_coords(0, cell).x != frame:
+			_show_frame(cell, frame)
+		# While the order is shown, the lit tile is drawn above the darkness so it can't be
+		# missed. Only then: drawn up there it would cover the feet of a player standing on it.
+		var glow: Sprite2D = _simon_glows[cell]
+		glow.visible = _simon == Simon.SHOWING && frame == Frame.SIMON_LIT
+		glow.position = map_to_local(cell)
+
+# What the Simon says tile `cell`, `i`th in the order, shows now.
+func _simon_frame(cell: Vector2i, i: int) -> int:
+	match _simon:
+		Simon.SOLVED:
+			return Frame.SIMON_DONE
+		Simon.SHOWING:
+			if _simon_wrong == cell:
+				return Frame.SIMON_WRONG
+			var step := Tuning.simon_flash_time + Tuning.simon_gap
+			var into := _simon_clock - i * step
+			return Frame.SIMON_LIT if into >= 0 && into < Tuning.simon_flash_time else Frame.SIMON
+		Simon.WAITING:
+			return Frame.SIMON_LIT if i < _simon_done else Frame.SIMON
+	return Frame.SIMON
+
+# The player's feet are on `cell`: stepping onto a Simon says tile presses it, once, unless
+# they're rolling over it. A press before the order has finished being shown, or on a tile
+# already stepped on right, does nothing.
+func _press_simon(player: Player, record: Dictionary, cell: Vector2i, rolling: bool) -> void:
+	if painted(cell) != Frame.SIMON:
+		record.on_simon = null
+		return
+	if rolling || record.on_simon == cell:
+		return
+	record.on_simon = cell
+	# A tile already stepped on right this time through is lit, and stepping on it again
+	# (crossing back over it) counts for nothing.
+	if _simon != Simon.WAITING || _simon_order.slice(0, _simon_done).has(cell):
+		return
+	if _simon_order[_simon_done] != cell:
+		_simon_mistake(player, cell)
+		return
+	_simon_done += 1
+	_play_note(cell)
+	Juice.burst(self, _centre(cell), SIMON_LIT_COLOR, 6, 30.0, Vector2.ZERO, 1.0, 0.25)
+	if _simon_done == _simon_order.size():
+		_simon = Simon.SOLVED
+		for other: Vector2i in _simon_order:
+			Juice.burst(self, _centre(other), Color.WHITE, 8, 40.0, Vector2.ZERO, 1.5, 0.3)
+		Juice.play(_sounds.simon_done, 0.05)
+		simon_done.emit()
+
+# Stepped on the wrong tile: it hurts, shows red, and the order is shown again from the start.
+func _simon_mistake(player: Player, cell: Vector2i) -> void:
+	_hurt(player, Tuning.simon_damage)
+	Juice.burst(self, _centre(cell), SIMON_WRONG_COLOR, 10, 50.0, Vector2.ZERO, 1.5, 0.3)
+	Juice.play(_sounds.simon_wrong, 0.05)
+	_simon_wrong = cell
+	_simon_wrong_left = Tuning.simon_retry_delay
+	_start_simon(Tuning.simon_retry_delay)
+
+# Each tile has its own note, higher the later it comes in reading order.
+func _play_note(cell: Vector2i) -> void:
+	var cells := _simon_order.duplicate()
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y || (a.y == b.y && a.x < b.x))
+	Juice.play(_sounds.simon, 0.0, SIMON_LOWEST_PITCH + SIMON_PITCH_STEP * cells.find(cell))
+
+# --- Arrow launchers ---
+
+# Counts down to the next volley; every launcher in the room shoots at once.
+func _update_launchers(delta: float) -> void:
+	if _launchers.is_empty():
+		return
+	_launch_left -= delta
+	if _launch_left > 0:
+		return
+	# A short interval set in the debug menu mustn't shoot every frame.
+	_launch_left = maxf(_launch_left + Tuning.launcher_interval, delta)
+	for cell: Vector2i in _launchers:
+		_launch(cell)
+	Juice.play(_sounds.launch, 0.05, LAUNCH_PITCH)
+
+# Shoots an arrow out of the wall behind `cell`, the way its launcher faces.
+func _launch(cell: Vector2i) -> void:
+	var direction: String = LAUNCHERS[painted(cell)]
+	var ahead := Direction.to_vector(direction)
+	var arrow: Projectile = (load(TRAP_ARROW) as PackedScene).instantiate()
+	arrow.direction = direction
+	arrow.damage = Tuning.launcher_damage
+	arrow.speed = Tuning.launcher_arrow_speed
+	var start := _centre(cell) - ahead * (Room.CELL_SIZE / 2.0 - LAUNCH_INSET)
+	if ahead.y == 0:
+		start.y -= LAUNCH_LIFT
+	arrow.position = _room.to_local(start)
+	_room.add_child(arrow)
+	Juice.burst(self, start, DUST, 3, 20.0, ahead, 1.0, 0.2)
+
+# The cells with launchers, for the tests.
+func launcher_cells() -> Array[Vector2i]:
+	return _launchers.duplicate()
 
 # --- Geometry ---
 

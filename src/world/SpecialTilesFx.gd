@@ -2,7 +2,8 @@ class_name SpecialTilesFx
 extends Node2D
 
 # The little animations over a room's special tiles: sparks running round teleporters,
-# glints over ice and paste bubbling (faster while it holds someone); plus dust falling
+# glints over ice, paste bubbling (faster while it holds someone) and poison bubbling up
+# and popping (faster, with a green haze, while the player stands in it); plus dust falling
 # into cracked floor. Wires, spikes, cracked floor, a live plate and the slow and fast tiles have
 # hand-drawn animation frames instead (SpecialTiles.ANIMATIONS and _frame_for). Drawn in
 # code, on whole pixels, each tile's timing offset by its own seed so a room of them
@@ -13,6 +14,10 @@ extends Node2D
 
 const AMBIENT_DUST_CHANCE := 3.0 # Per second, per hole or cracking floor: dust falling in
 const BUBBLE := Color("f7b866")
+const POISON_BUBBLE := Color("b6f25a")
+const POISON_POP := Color(0.85, 1.0, 0.6, 0.85)
+const POISON_HAZE := Color(0.45, 0.9, 0.2, 0.18) # Over a poison tile the player is in, pulsing
+const POISON_BUBBLES := 3
 
 var layer: SpecialTiles
 var _time := 0.0
@@ -37,6 +42,7 @@ func _draw() -> void:
 				_teleport(origin, seed, SpecialTiles.teleport_colour(tile.frame))
 			SpecialTiles.Frame.SLICK: _glint(origin, seed)
 			SpecialTiles.Frame.PASTE: _bubbles(origin, seed, cell)
+			SpecialTiles.Frame.POISON: _poison(origin, seed, cell)
 
 func _pixel(at: Vector2, colour: Color) -> void:
 	draw_rect(Rect2(at.floor(), Vector2.ONE), colour)
@@ -72,6 +78,25 @@ func _bubbles(origin: Vector2, seed: float, cell: Vector2i) -> void:
 		else:
 			for d: Vector2 in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2)]:
 				_pixel(at + d, Color(1, 0.85, 0.6, 0.8))
+
+# Bubbles rising through the poison and popping at the top, each in its own place; faster,
+# and with the tile glowing, while the player stands in it.
+func _poison(origin: Vector2, seed: float, cell: Vector2i) -> void:
+	var active := layer.is_poisoning_at(cell)
+	if active:
+		var pulse := (sin(_time * 6.0) + 1.0) / 2.0
+		draw_rect(Rect2(origin + Vector2.ONE * 2, Vector2.ONE * 20),
+			Color(POISON_HAZE, POISON_HAZE.a * (0.6 + 0.4 * pulse)))
+	var speed := 1.5 if active else 0.6
+	for k in POISON_BUBBLES:
+		var t := fmod(_time * speed + seed + float(k) / POISON_BUBBLES, 1.0)
+		var x := 5 + fmod(seed * 37.0 + k * 7.0, 14.0)
+		var at := origin + Vector2(x, 19 - t * 11.0)
+		if t < 0.8:
+			draw_circle(at.floor() + Vector2.ONE * 0.5, 0.6 + t * 1.2, POISON_BUBBLE)
+		else:
+			for d: Vector2 in [Vector2(-2, -1), Vector2(2, -1), Vector2(0, -2)]:
+				_pixel(at + d, POISON_POP)
 
 # Dust trickling into holes and floor that's giving way.
 func _ambient_effects(delta: float) -> void:

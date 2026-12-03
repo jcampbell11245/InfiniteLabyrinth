@@ -284,6 +284,27 @@ var paste_enemy_escape_edges := 3 # The time an enemy reaches paste's edge that 
 var trap_avoid_weight := 3.0
 var slow_tile_multiplier := 0.6 # Walk, roll and attack speed on a slow tile
 var fast_tile_multiplier := 1.4 # Walk, roll and attack speed on a speed tile
+var conveyor_speed := 60.0 # Pixels/sec a conveyor belt carries whoever stands on it, on top of their walk
+var simon_start_delay := 0.8 # Seconds after coming into a room before its Simon says tiles start showing their order
+var simon_flash_time := 0.45 # Seconds each Simon says tile stays lit while the order is shown
+var simon_gap := 0.2 # Seconds between one Simon says tile going out and the next lighting up
+var simon_damage := 1.0 # Damage for stepping on the wrong Simon says tile
+var simon_retry_delay := 1.2 # Seconds after a wrong step before the order is shown again
+var launcher_interval := 2.0 # Seconds between the arrows an arrow launcher shoots
+var launcher_first_delay := 1.0 # Seconds after coming into a room before its launchers first shoot
+var launcher_damage := 0.5 # Damage from a launcher's arrow
+var launcher_arrow_speed := 160.0 # Pixels/sec a launcher's arrow flies
+var spinner_speed := 1.6 # Radians/sec a laser spinner's bar turns (about one turn every 4 s)
+var spinner_damage := 1.0 # Damage to the player from a laser spinner's bar
+var spinner_enemy_damage := 1.0 # Damage to an enemy from a laser spinner's bar
+var poison_drain := 2.0 # Seconds of the level countdown poison drains per second the player stands on it
+var quicksand_multiplier := 0.5 # Walk, roll and attack speed on quicksand
+var quicksand_sink_time := 2.5 # Seconds on quicksand (not rolling) before the player goes under and falls
+var bumper_knockback := 300.0 # Pixels/sec a bumper knocks the player back (their knockback slows by 300 px/s each second)
+var bumper_enemy_knockback := 200.0 # Pixels/sec a bumper knocks a walking enemy back
+var slider_speed := 60.0 # Pixels/sec a spike slider slides (about two and a half cells a second)
+var slider_damage := 1.0 # Damage to the player from touching a spike slider
+var slider_enemy_damage := 1.0 # Damage to an enemy from touching a spike slider
 var teleport_glow_range := 20.0 # Pixels from a teleporter's edge at which its destination lights up
 
 # --- Items ---
@@ -559,6 +580,27 @@ const FIELDS := [
 	["Tiles", "trap_avoid_weight", "Enemy trap avoidance (path cost)", 1, 20, 0.5, "new (RoomNav.set_avoided)"],
 	["Tiles", "slow_tile_multiplier", "Slow tile speed x", 0.1, 1, 0.05, "new (SpecialTiles.speed_factor)"],
 	["Tiles", "fast_tile_multiplier", "Speed tile speed x", 1, 3, 0.05, "new (SpecialTiles.speed_factor)"],
+	["Tiles", "conveyor_speed", "Conveyor belt speed (px/s)", 0, 300, 5, "new (SpecialTiles._carry_on_conveyor)"],
+	["Tiles", "simon_start_delay", "Simon says lead-in on entering (s)", 0, 5, 0.05, "new (SpecialTiles._start_simon)"],
+	["Tiles", "simon_flash_time", "Simon says tile lit (s)", 0.05, 2, 0.05, "new (SpecialTiles._update_simon)"],
+	["Tiles", "simon_gap", "Simon says gap between tiles (s)", 0, 2, 0.05, "new (SpecialTiles._update_simon)"],
+	["Tiles", "simon_damage", "Simon says wrong step damage", 0, 5, 0.25, "new (SpecialTiles._simon_mistake)"],
+	["Tiles", "simon_retry_delay", "Simon says reshow after mistake (s)", 0, 5, 0.05, "new (SpecialTiles._simon_mistake)"],
+	["Tiles", "launcher_interval", "Arrow launcher interval (s)", 0.1, 10, 0.1, "new (SpecialTiles._update_launchers)"],
+	["Tiles", "launcher_first_delay", "Arrow launcher first shot after entering (s)", 0, 5, 0.1, "new (SpecialTiles._update_launchers)"],
+	["Tiles", "launcher_damage", "Arrow launcher damage", 0, 5, 0.25, "new (SpecialTiles._launch)"],
+	["Tiles", "launcher_arrow_speed", "Arrow launcher arrow speed (px/s)", 20, 600, 10, "new (SpecialTiles._launch)"],
+	["Tiles", "spinner_speed", "Laser spinner turn speed (rad/s)", 0, 10, 0.1, "new (LaserSpinner)"],
+	["Tiles", "spinner_damage", "Laser spinner damage to player", 0, 5, 0.25, "new (LaserSpinner)"],
+	["Tiles", "spinner_enemy_damage", "Laser spinner damage to enemies", 0, 20, 0.25, "new (LaserSpinner)"],
+	["Tiles", "poison_drain", "Poison time drain (s per s)", 0, 20, 0.25, "new (SpecialTiles._drain_poison)"],
+	["Tiles", "quicksand_multiplier", "Quicksand speed x", 0.1, 1, 0.05, "new (SpecialTiles.speed_factor)"],
+	["Tiles", "quicksand_sink_time", "Quicksand time to go under (s)", 0.25, 10, 0.25, "new (SpecialTiles._sink_in_quicksand)"],
+	["Tiles", "bumper_knockback", "Bumper knockback on player (px/s)", 0, 800, 10, "new (SpecialTiles._bump)"],
+	["Tiles", "bumper_enemy_knockback", "Bumper knockback on enemies (px/s)", 0, 800, 10, "new (SpecialTiles._bump)"],
+	["Tiles", "slider_speed", "Spike slider speed (px/s)", 0, 300, 5, "new (SpikeSlider)"],
+	["Tiles", "slider_damage", "Spike slider damage to player", 0, 5, 0.25, "new (SpikeSlider)"],
+	["Tiles", "slider_enemy_damage", "Spike slider damage to enemies", 0, 20, 0.25, "new (SpikeSlider)"],
 	["Tiles", "teleport_glow_range", "Teleporter destination glow range (px)", 0, 200, 4, "new (SpecialTiles._update_glow)"],
 
 	["Goblins", "hobgoblin_contact_reach", "Hobgoblin glint gap to the player (px)", 0, 60, 1, "new (Hobgoblin._run_in)"],

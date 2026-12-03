@@ -45,6 +45,10 @@ a tank slime's cannon charging.
 tank_fire.wav: synthesized for this project (noise crack, then low-passed noise over a sine
 falling from 90 to 35 Hz): a tank slime firing.
 slime_hit.wav: synthesized for this project (heavily low-passed noise over a sine falling from
-420 to 140 Hz): a wet squelch when a slime is hit.
+420 to 140 Hz): a wet squelch when a slime is hit. Also played pitched up (x2.2, quiet) as
+the bubble that repeats while the player stands on poison (SpecialTiles).
 slime_death.wav: synthesized for this project (low-passed noise over a sine falling from 300
 to 60 Hz): a slime dying.
+bumper_boing.wav: movement/roll3.wav (Jump__006 from the CC0 "SFX: The Ultimate 2017 8 bit Mini
+pack" by phoenix1291) run through ffmpeg for this project (pitched to 1.2x, 16 Hz vibrato,
+short double echo, 4500 Hz low-pass, faded out): the boing when something bounces off a bumper.

@@ -17,6 +17,13 @@ static func to_vector(direction: String) -> Vector2:
 		DOWN: return Vector2.DOWN
 	return Vector2.ZERO
 
+# The one of the four nearest to `vector` (horizontal on a tie), for a push or a hit that
+# can come from any angle.
+static func from_vector(vector: Vector2) -> String:
+	if absf(vector.x) >= absf(vector.y):
+		return RIGHT if vector.x >= 0 else LEFT
+	return DOWN if vector.y > 0 else UP
+
 # Rotation for a pivot whose child points right by default (hitboxes).
 static func to_rotation_degrees(direction: String) -> float:
 	match direction:
