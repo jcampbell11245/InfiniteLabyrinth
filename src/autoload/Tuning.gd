@@ -303,6 +303,9 @@ var quicksand_sink_time := 2.5 # Seconds on quicksand (not rolling) before the p
 var quicksand_recover_time := 1.5 # Seconds off quicksand to climb all the way back out from nearly under
 var bumper_knockback := 300.0 # Pixels/sec a bumper knocks the player back (their knockback slows by 300 px/s each second)
 var bumper_enemy_knockback := 200.0 # Pixels/sec a bumper knocks a walking enemy back
+var slider_speed := 60.0 # Pixels/sec a spike slider slides (about two and a half cells a second)
+var slider_damage := 1.0 # Damage to the player from touching a spike slider
+var slider_enemy_damage := 1.0 # Damage to an enemy from touching a spike slider
 var teleport_glow_range := 20.0 # Pixels from a teleporter's edge at which its destination lights up
 
 # --- Items ---
@@ -597,6 +600,9 @@ const FIELDS := [
 	["Tiles", "quicksand_recover_time", "Quicksand climb back out (s)", 0.1, 10, 0.1, "new (SpecialTiles._sink_in_quicksand)"],
 	["Tiles", "bumper_knockback", "Bumper knockback on player (px/s)", 0, 800, 10, "new (SpecialTiles._bump)"],
 	["Tiles", "bumper_enemy_knockback", "Bumper knockback on enemies (px/s)", 0, 800, 10, "new (SpecialTiles._bump)"],
+	["Tiles", "slider_speed", "Spike slider speed (px/s)", 0, 300, 5, "new (SpikeSlider)"],
+	["Tiles", "slider_damage", "Spike slider damage to player", 0, 5, 0.25, "new (SpikeSlider)"],
+	["Tiles", "slider_enemy_damage", "Spike slider damage to enemies", 0, 20, 0.25, "new (SpikeSlider)"],
 	["Tiles", "teleport_glow_range", "Teleporter destination glow range (px)", 0, 200, 4, "new (SpecialTiles._update_glow)"],
 
 	["Goblins", "hobgoblin_contact_reach", "Hobgoblin glint gap to the player (px)", 0, 60, 1, "new (Hobgoblin._run_in)"],
