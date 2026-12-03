@@ -91,11 +91,12 @@ const ARROW_BAR := Color(1, 0.7, 0.25)
 const DAZE_BAR := Color(0.75, 0.5, 1)
 const SPIN_BAR := Color(1, 0.85, 0.3)
 const CURSE_BAR := Color(0.55, 0.85, 0.3) # A warlock's curses (see Curses)
-# Special tiles (see SpecialTiles): a speed or slow tile shows a full bar while stood on;
-# thermal paste counts down the rolls left to break free.
+# Special tiles (see SpecialTiles): a speed or slow tile, or poison, shows a full bar while
+# stood on; thermal paste counts down the rolls left to break free.
 const FAST_TILE_BAR := Color(1.0, 0.7, 0.2)
 const SLOW_TILE_BAR := Color(0.5, 0.45, 1.0)
 const PASTE_BAR := Color(0.85, 0.5, 0.17)
+const POISON_BAR := Color(0.55, 0.95, 0.3)
 const SPEED_UP_SOUND := preload("res://assets/sfx/tile_speed_up.wav")
 const SLOW_DOWN_SOUND := preload("res://assets/sfx/tile_slow_down.wav")
 const GROUND_SOUND_DB := -8.0
@@ -264,6 +265,7 @@ func _add_status_bars() -> void:
 		func() -> float: return SpecialTiles.paste_left_in(Game.room_by_id(current_room), self))
 	bars.add_bar(StatusBars.Icon.FAST, FAST_TILE_BAR, func() -> float: return 1.0 if _ground_factor > 1.0 else 0.0)
 	bars.add_bar(StatusBars.Icon.SLOW, SLOW_TILE_BAR, func() -> float: return 1.0 if _ground_factor < 1.0 else 0.0)
+	bars.add_bar(StatusBars.Icon.POISON, POISON_BAR, func() -> float: return 1.0 if _on_poison() else 0.0)
 	add_child(bars)
 
 func _physics_process(delta: float) -> void:
@@ -454,6 +456,10 @@ func _apply_ground() -> void:
 	if SpecialTiles.is_slick(frame) && rolling.time_left == 0:
 		velocity = _slide.move_toward(velocity, Tuning.slick_grip * get_physics_process_delta_time())
 	_slide = velocity
+
+# True while the player's feet are on poison (SpecialTiles), which drains their clock.
+func _on_poison() -> bool:
+	return visible && SpecialTiles.is_poison(SpecialTiles.frame_at(Game.room_by_id(current_room), global_position + FEET))
 
 # A shot can start only while the player can act, isn't flinching and isn't invincible
 # (a roll-through hit mustn't be free damage).
@@ -783,6 +789,19 @@ func lose_time(seconds: float) -> void:
 	level_countdown.stop()
 	Game.fatal_countdown_finished.connect(_finish_dying, CONNECT_ONE_SHOT)
 	get_tree().create_timer(FATAL_FALLBACK, true, false, true).timeout.connect(_finish_dying)
+
+# Takes `seconds` off the level timer as they are, fractions and all, with none of a hit's
+# flinch, flash or floating time lost: a steady drain (poison, SpecialTiles), which the timer
+# shows simply running faster. Running it out is a killing hit (lose_time), as usual. Nothing
+# drains while the clock is held (god mode, a broken watch, the start and end rooms).
+func drain_time(seconds: float) -> void:
+	if _dying || seconds <= 0 || Tuning.god_mode || level_countdown.is_stopped() 			|| level_countdown.paused || ItemEffects.clock_stopped():
+		return
+	var left := level_countdown.time_left - seconds
+	if left > 0:
+		level_countdown.start(left)
+	else:
+		lose_time(level_countdown.time_left) # All that's left: the killing hit
 
 # The timer has landed on 0:00 (or it took too long): normal speed, and game over.
 func _finish_dying() -> void:

@@ -52,6 +52,12 @@ extends TileMap
 #             player comes in. Every launcher in the room shoots together. The arrow (a
 #             TrapArrow) hurts the player and breaks on walls and rocks; enemies aren't hit.
 #             The cell itself is plain floor to walk on.
+#   Poison    drains the player's level countdown by Tuning.poison_drain seconds every second
+#             their feet are on it, rolling or not (it's the floor they're over), with no
+#             flinch, knockback or invincibility (Player.drain_time). A bar over their head
+#             and green motes rising from their feet show it working, and a quiet bubble
+#             (slime_hit.wav pitched up) repeats while it does. Enemies aren't touched, so they
+#             don't walk round it; the surface bubbles faster while the player is on it.
 #   Teleport  sends whoever steps on it, and any projectile flying over it, to the next
 #             square of the same colour and symbol. It works from TELEPORT_GRACE pixels
 #             outside its square, so feet brushing its edge still go through. The square
@@ -95,6 +101,7 @@ enum Frame {
 	CONVEYOR_RIGHT_2 = 75, # To 77
 	SIMON = 78, SIMON_LIT, SIMON_WRONG, SIMON_DONE,
 	LAUNCHER_UP = 82, LAUNCHER_DOWN, LAUNCHER_LEFT, LAUNCHER_RIGHT,
+	POISON = 102, POISON_2, # To 105: its surface's slow ripple (ANIMATIONS)
 }
 # Each arrow launcher's frame -> the way it shoots (a Direction).
 const LAUNCHERS := {
@@ -131,6 +138,8 @@ static var ANIMATIONS := {
 	Frame.PLATE_LIVE: _loop(Frame.PLATE_LIVE, Frame.PLATE_LIVE_2, 8),
 	Frame.SLOW: _loop(Frame.SLOW, Frame.SLOW_2, 14),
 	Frame.FAST: _loop(Frame.FAST, Frame.FAST_2, 12),
+	# Each of poison's four frames held for three, so its ripple spreads slowly.
+	Frame.POISON: _held_loop(_loop(Frame.POISON, Frame.POISON_2, 4), 3),
 }
 const ANIMATION_FPS := 10.0
 # The pressure plate is drawn bigger than its cell (its rim and sparks spill onto the cells
@@ -157,6 +166,11 @@ const SIMON_LOWEST_PITCH := 0.8 # The note of the first tile in reading order
 const SIMON_PITCH_STEP := 0.15 # How much higher each next tile's note is
 const SIMON_WRONG_SOUND := preload("res://assets/sfx/clank_bad.wav")
 const SIMON_DONE_SOUND := preload("res://assets/sfx/switch1.wav")
+const POISON_SOUND := preload("res://assets/sfx/slime_hit.wav") # A wet squelch, pitched up into a bubble
+const POISON_DB := -14.0 # Quiet: it repeats all the while the player is on poison
+const POISON_PITCH := 2.2
+const POISON_SOUND_GAP := 0.45 # Seconds between bubbles while on poison
+const POISON_COLOR := Color(0.55, 0.95, 0.3)
 const SIMON_LIT_COLOR := Color(1.0, 0.95, 0.7)
 const SIMON_WRONG_COLOR := Color(0.9, 0.3, 0.3)
 
@@ -223,6 +237,7 @@ var _sounds := {}
 var _glow: Sprite2D # Brightens the teleporter the player would be sent to
 var _occupied := {} # Cells someone's feet are on this frame
 var _held := {} # Paste cells holding someone this frame
+var _poisoning := {} # Poison cells under the player's feet this frame
 var _squishes := {} # Teleporter cell -> the Sprite2D springing back on it (_squish)
 var _fx: SpecialTilesFx # Draws the tiles' little animations over them
 var _plates := {} # Plate cell -> the Sprite2D drawing it full size (PLATE_ART)
@@ -244,6 +259,14 @@ static func _loop(first: int, rest_from: int, count: int) -> Array:
 	for k in count - 1:
 		loop.append(rest_from + k)
 	return loop
+
+# Each frame of `loop` repeated `hold` times: the same loop played `hold` times slower.
+static func _held_loop(loop: Array, hold: int) -> Array:
+	var held := []
+	for frame: int in loop:
+		for k in hold:
+			held.append(frame)
+	return held
 
 # --- Looking things up (any body, room or not) ---
 
@@ -291,6 +314,9 @@ static func conveyor_frame(first: int, time: float) -> int:
 	var rest_from: int = Frame.CONVEYOR_UP_2 + (first - Frame.CONVEYOR_UP) * (CONVEYOR_FRAMES - 1)
 	return rest_from + step - 1
 
+static func is_poison(frame: int) -> bool:
+	return frame == Frame.POISON
+
 static func is_launcher(frame: int) -> bool:
 	return LAUNCHERS.has(frame)
 
@@ -334,6 +360,10 @@ func tile_state(cell: Vector2i) -> Dictionary:
 # True if the paste on `cell` is holding someone this frame.
 func is_holding_at(cell: Vector2i) -> bool:
 	return _held.has(cell)
+
+# True if the player's feet are on the poison on `cell` this frame.
+func is_poisoning_at(cell: Vector2i) -> bool:
+	return _poisoning.has(cell)
 
 # Seconds the rules have run for, which the animations are timed by.
 func clock() -> float:
@@ -452,6 +482,7 @@ func _ready() -> void:
 		"stick": _add_sound(PASTE_STICK_SOUND, PASTE_DB),
 		"stretch": _add_sound(PASTE_STRETCH_SOUND, PASTE_DB),
 		"snap": _add_sound(PASTE_SNAP_SOUND, PASTE_DB),
+		"poison": _add_sound(POISON_SOUND, POISON_DB),
 	}
 	_glow = _add_glow_sprite()
 	_fx = SpecialTilesFx.new()
@@ -531,6 +562,7 @@ func _physics_process(delta: float) -> void:
 	var seen := {}
 	_occupied.clear()
 	_held.clear()
+	_poisoning.clear()
 	if player.visible:
 		_affect(player, player.global_position + Player.FEET, delta)
 		seen[player.get_instance_id()] = true
@@ -584,7 +616,7 @@ func _update_tile(cell: Vector2i, delta: float) -> void:
 		Frame.CRACKED: _update_cracked(cell, tile, delta)
 		Frame.SPIKES: _update_spikes(cell, tile, delta)
 	# Their frames change with time (a plate's only while live: otherwise _show_plates).
-	if tile.frame in [Frame.WIRES, Frame.CRACKED, Frame.SPIKES, Frame.SLOW, Frame.FAST] \
+	if tile.frame in [Frame.WIRES, Frame.CRACKED, Frame.SPIKES, Frame.SLOW, Frame.FAST, Frame.POISON] \
 			|| is_conveyor(tile.frame) || (tile.frame == Frame.PLATE && tile.phase == Phase.LIVE):
 		var frame := _frame_for(tile)
 		if get_cell_atlas_coords(0, cell).x != frame:
@@ -775,15 +807,15 @@ static func _plate_art_index(frame: int) -> int:
 
 # A body's own state: the cell its feet were on, when its spikes next hurt, the spikes
 # cycle (cell -> times they've come up) that last hurt it, the wire or
-# plate cycle that last shocked it, the paste holding it, and the teleporter it arrived on
-# (it has to step off before that one works again).
+# plate cycle that last shocked it, the paste holding it, the teleporter it arrived on
+# (it has to step off before that one works again), and seconds to its next poison bubble.
 func _record(body: Node2D) -> Dictionary:
 	var id := body.get_instance_id()
 	if !_bodies.has(id):
 		_bodies[id] = {cell = Vector2i(-1, -1), spike_next = 0.0, spiked = {}, shocked = {}, stuck = null,
 			paste_free_until = 0.0, arrived = null,
 			stretching = false, snapped = false, snaps = 0, rolls = 0, was_rolling = false,
-			strain = 0.0, hauling = false, edges = 0, on_simon = null}
+			strain = 0.0, hauling = false, edges = 0, on_simon = null, poison_sound = 0.0}
 	return _bodies[id]
 
 # --- Paste, asked about from outside (Player, Enemy and tests) ---
@@ -853,6 +885,7 @@ func _affect(body: CharacterBody2D, feet: Vector2, delta: float) -> void:
 	var rolling := player != null && player.rolling.time_left > 0
 	if player != null:
 		_press_simon(player, record, cell, rolling)
+		_drain_poison(player, record, cell, delta)
 	if body is Enemy:
 		(body as Enemy).animator.speed_scale = (body as Enemy).ground_factor() # With any server speed boost
 		_drift_on_ice(body as Enemy, feet, delta)
@@ -861,6 +894,21 @@ func _affect(body: CharacterBody2D, feet: Vector2, delta: float) -> void:
 		_step_on(body, record, cell, feet, entered, rolling)
 	_hold_in_paste(body, record, feet, delta)
 	_carry_on_conveyor(body, record, cell, delta)
+
+# Poison under the player's feet drains their clock (see the top of the script), rolling or
+# not. The first bubble comes as they step on, then one every POISON_SOUND_GAP.
+func _drain_poison(player: Player, record: Dictionary, cell: Vector2i, delta: float) -> void:
+	if !is_poison(painted(cell)):
+		record.poison_sound = 0.0
+		return
+	_poisoning[cell] = true
+	player.drain_time(Tuning.poison_drain * delta)
+	record.poison_sound -= delta
+	if record.poison_sound > 0:
+		return
+	record.poison_sound = POISON_SOUND_GAP
+	Juice.play(_sounds.poison, 0.15, POISON_PITCH)
+	Juice.burst(self, player.global_position + Player.FEET, POISON_COLOR, 3, 18.0, Vector2.UP, 1.0, 0.5)
 
 # A conveyor under `body`'s feet moves it Tuning.conveyor_speed its way, walls stopping it as
 # they would a walk (the player's FeetBox still falls into a pit they're carried onto). Paste

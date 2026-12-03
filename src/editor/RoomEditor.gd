@@ -79,7 +79,8 @@ const SELECT_TOOL := 1 # Index of Select in TOOLS
 const TOOL_TAB_NAMES: Array[String] = ["Tiles", "Traps", "Enemies"]
 # Special tiles that go in the Traps tab; the rest of the cells go in Tiles.
 const TRAP_CELLS: Array[RoomDesign.Cell] = [RoomDesign.Cell.WIRES, RoomDesign.Cell.SPIKES,
-	RoomDesign.Cell.CRACKED, RoomDesign.Cell.PLATE, RoomDesign.Cell.PASTE, RoomDesign.Cell.LAUNCHER_RIGHT]
+	RoomDesign.Cell.CRACKED, RoomDesign.Cell.PLATE, RoomDesign.Cell.PASTE, RoomDesign.Cell.LAUNCHER_RIGHT,
+	RoomDesign.Cell.POISON]
 # What each special tile does, shown when hovering its tool.
 const SPECIAL_TIPS := {
 	RoomDesign.Cell.WIRES: "Exposed wires: spark, then shock whoever's on them. Swing into them while live to break them",
@@ -95,6 +96,7 @@ const SPECIAL_TIPS := {
 	RoomDesign.Cell.CONVEYOR_LEFT: "Conveyor belt: carries whoever stands on it left",
 	RoomDesign.Cell.CONVEYOR_RIGHT: "Conveyor belt: carries whoever stands on it right",
 	RoomDesign.Cell.LAUNCHER_RIGHT: "Arrow launcher: a hole in the wall that shoots an arrow straight out across the room every couple of seconds. Goes against a wall, facing out of it; click one in a corner to turn it to the other wall",
+	RoomDesign.Cell.POISON: "Poison: drains your time while you stand on it (rolling too). Enemies don't mind it",
 	RoomDesign.Cell.SIMON: "Simon says tile: in a room cleared by switches, they light up in a random order as you come in; step on them in that order to open the doors. A wrong step hurts and shows the order again. Not in a room with switches",
 }
 const TOOL_TABS_HEIGHT := 250.0 # Screen pixels, tabs included; each tab scrolls inside it
@@ -154,6 +156,7 @@ const TOOLS := [
 	["Paste", "cell", RoomDesign.Cell.PASTE],
 	# Stands for all four launchers: which one goes down depends on the wall (_apply).
 	["Arrow Launcher", "cell", RoomDesign.Cell.LAUNCHER_RIGHT],
+	["Poison", "cell", RoomDesign.Cell.POISON],
 	["Laser Spinner", "object", "laser_spinner"],
 	["Goblin", "object", "goblin"],
 	["Troll", "object", "troll"],
