@@ -52,6 +52,12 @@ extends TileMap
 #             player comes in. Every launcher in the room shoots together. The arrow (a
 #             TrapArrow) hurts the player and breaks on walls and rocks; enemies aren't hit.
 #             The cell itself is plain floor to walk on.
+#   Quicksand slows whoever's on it (Tuning.quicksand_multiplier) and draws the player under:
+#             each second on it (not rolling) sinks them 1 / Tuning.quicksand_sink_time of the
+#             way, and all the way under they fall as down a pitfall (Player.sink_under). Off
+#             it they climb back out over Tuning.quicksand_recover_time; a roll neither sinks
+#             nor lifts them. How far under they are is per body, not per cell, so a stretch
+#             of it sinks them as one. Enemies are only slowed (they walk round it when they can).
 #   Teleport  sends whoever steps on it, and any projectile flying over it, to the next
 #             square of the same colour and symbol. It works from TELEPORT_GRACE pixels
 #             outside its square, so feet brushing its edge still go through. The square
@@ -95,6 +101,9 @@ enum Frame {
 	CONVEYOR_RIGHT_2 = 75, # To 77
 	SIMON = 78, SIMON_LIT, SIMON_WRONG, SIMON_DONE,
 	LAUNCHER_UP = 82, LAUNCHER_DOWN, LAUNCHER_LEFT, LAUNCHER_RIGHT,
+	# Columns 118 to 129 are quicksand's: the still frame, then the rest of its ripple loop.
+	QUICKSAND = 118,
+	QUICKSAND_2 = 119, # To 125
 }
 # Each arrow launcher's frame -> the way it shoots (a Direction).
 const LAUNCHERS := {
@@ -131,7 +140,9 @@ static var ANIMATIONS := {
 	Frame.PLATE_LIVE: _loop(Frame.PLATE_LIVE, Frame.PLATE_LIVE_2, 8),
 	Frame.SLOW: _loop(Frame.SLOW, Frame.SLOW_2, 14),
 	Frame.FAST: _loop(Frame.FAST, Frame.FAST_2, 12),
+	Frame.QUICKSAND: _loop(Frame.QUICKSAND, Frame.QUICKSAND_2, QUICKSAND_FRAMES),
 }
+const QUICKSAND_FRAMES := 8 # Frames in quicksand's ripple loop
 const ANIMATION_FPS := 10.0
 # The pressure plate is drawn bigger than its cell (its rim and sparks spill onto the cells
 # round it), so in a room a sprite over the cell shows it from this strip: raised, pressed,
@@ -169,6 +180,9 @@ const SPARK_COLOR := Color(1.0, 0.95, 0.6)
 const SPARK_CHANCE := 8.0 # Per second, per sparking tile: a few sparks fly as a warning
 const DUST := Color(0.6, 0.52, 0.45)
 const PASTE_COLOR := Color(0.85, 0.5, 0.17)
+const SAND_COLOR := Color(0.82, 0.68, 0.42)
+const SAND_CHANCE := 6.0 # Per second, while the player sinks: a puff of sand at their feet
+const QUICKSAND_STEP_PITCH := 0.6 # The paste's squelch, lower, on stepping into quicksand
 const MOVING_SPEED := 5.0 # Pixels/sec below which something caught in paste counts as still
 const SHOCK_SOUND := preload("res://assets/sfx/laser_unlock.wav")
 const SHOCK_DB := -10.0
@@ -270,10 +284,14 @@ static func speed_factor(frame: int) -> float:
 	match frame:
 		Frame.SLOW: return Tuning.slow_tile_multiplier
 		Frame.FAST: return Tuning.fast_tile_multiplier
+		Frame.QUICKSAND: return Tuning.quicksand_multiplier
 	return 1.0
 
 static func is_slick(frame: int) -> bool:
 	return frame == Frame.SLICK
+
+static func is_quicksand(frame: int) -> bool:
+	return frame == Frame.QUICKSAND
 
 static func is_conveyor(frame: int) -> bool:
 	return CONVEYORS.has(frame)
@@ -348,7 +366,7 @@ func avoided_cells() -> Array[Vector2i]:
 	return cells
 
 # Cells the player shouldn't respawn on after a fall: anything but plain floor, slick,
-# slow and fast tiles, and the floor in front of an arrow launcher.
+# slow and fast tiles, and the floor in front of an arrow launcher (so never quicksand).
 func is_safe(cell: Vector2i) -> bool:
 	return painted(cell) in [-1, Frame.SLICK, Frame.SLOW, Frame.FAST] || is_launcher(painted(cell))
 
@@ -358,7 +376,7 @@ func is_hole(cell: Vector2i) -> bool:
 
 func _is_avoided(cell: Vector2i) -> bool:
 	var frame := painted(cell)
-	if !(frame in [Frame.WIRES, Frame.SPIKES, Frame.CRACKED, Frame.PLATE, Frame.PASTE]):
+	if !(frame in [Frame.WIRES, Frame.SPIKES, Frame.CRACKED, Frame.PLATE, Frame.PASTE, Frame.QUICKSAND]):
 		return false
 	return !_tiles.has(cell) || _tiles[cell].phase != Phase.BROKEN || frame == Frame.CRACKED
 
@@ -584,7 +602,7 @@ func _update_tile(cell: Vector2i, delta: float) -> void:
 		Frame.CRACKED: _update_cracked(cell, tile, delta)
 		Frame.SPIKES: _update_spikes(cell, tile, delta)
 	# Their frames change with time (a plate's only while live: otherwise _show_plates).
-	if tile.frame in [Frame.WIRES, Frame.CRACKED, Frame.SPIKES, Frame.SLOW, Frame.FAST] \
+	if tile.frame in [Frame.WIRES, Frame.CRACKED, Frame.SPIKES, Frame.SLOW, Frame.FAST, Frame.QUICKSAND] \
 			|| is_conveyor(tile.frame) || (tile.frame == Frame.PLATE && tile.phase == Phase.LIVE):
 		var frame := _frame_for(tile)
 		if get_cell_atlas_coords(0, cell).x != frame:
@@ -775,15 +793,15 @@ static func _plate_art_index(frame: int) -> int:
 
 # A body's own state: the cell its feet were on, when its spikes next hurt, the spikes
 # cycle (cell -> times they've come up) that last hurt it, the wire or
-# plate cycle that last shocked it, the paste holding it, and the teleporter it arrived on
-# (it has to step off before that one works again).
+# plate cycle that last shocked it, the paste holding it, the teleporter it arrived on
+# (it has to step off before that one works again), and how far quicksand has drawn it under.
 func _record(body: Node2D) -> Dictionary:
 	var id := body.get_instance_id()
 	if !_bodies.has(id):
 		_bodies[id] = {cell = Vector2i(-1, -1), spike_next = 0.0, spiked = {}, shocked = {}, stuck = null,
 			paste_free_until = 0.0, arrived = null,
 			stretching = false, snapped = false, snaps = 0, rolls = 0, was_rolling = false,
-			strain = 0.0, hauling = false, edges = 0, on_simon = null}
+			strain = 0.0, hauling = false, edges = 0, on_simon = null, sunk = 0.0, in_quicksand = false}
 	return _bodies[id]
 
 # --- Paste, asked about from outside (Player, Enemy and tests) ---
@@ -853,6 +871,8 @@ func _affect(body: CharacterBody2D, feet: Vector2, delta: float) -> void:
 	var rolling := player != null && player.rolling.time_left > 0
 	if player != null:
 		_press_simon(player, record, cell, rolling)
+		if _sink_in_quicksand(player, record, cell, feet, rolling, delta):
+			return
 	if body is Enemy:
 		(body as Enemy).animator.speed_scale = (body as Enemy).ground_factor() # With any server speed boost
 		_drift_on_ice(body as Enemy, feet, delta)
@@ -1179,6 +1199,43 @@ func _affects(node: Node) -> bool:
 	var enemy := node as Enemy
 	return enemy != null && enemy.scene_file_path != Room.BOSS_SCENE && !enemy.flies() \
 		&& !enemy.is_queued_for_deletion()
+
+# --- Quicksand ---
+
+# How far quicksand has drawn `body` under: 0 not at all (or not the player) to 1 gone under.
+# The player is drawn lowered into the sand this far, and its status bar counts down what's
+# left (Player).
+func sunk(body: Node) -> float:
+	return _bodies.get(body.get_instance_id(), {}).get("sunk", 0.0)
+
+static func sunk_in(room: Node, body: Node) -> float:
+	var layer := _layer_in(room)
+	return layer.sunk(body) if layer != null else 0.0
+
+# The player sinks while on quicksand (not rolling) and climbs back out off it; all the way
+# under, they fall as down a pitfall. True if they went under this frame.
+func _sink_in_quicksand(player: Player, record: Dictionary, cell: Vector2i, feet: Vector2,
+		rolling: bool, delta: float) -> bool:
+	var on := is_quicksand(painted(cell))
+	if on && !record.in_quicksand:
+		Juice.burst(self, feet, SAND_COLOR, 6, 25.0, Vector2.ZERO, 1.5, 0.3)
+		Juice.play(_sounds.stick, 0.08, QUICKSAND_STEP_PITCH)
+	record.in_quicksand = on
+	if !on:
+		record.sunk = maxf(record.sunk - delta / maxf(Tuning.quicksand_recover_time, 0.01), 0.0)
+		return false
+	if rolling:
+		return false
+	record.sunk += delta / maxf(Tuning.quicksand_sink_time, 0.01)
+	if randf() < SAND_CHANCE * delta:
+		Juice.burst(self, feet, SAND_COLOR, 3, 20.0, Vector2.UP, 1.0, 0.3)
+	if record.sunk < 1.0:
+		return false
+	record.sunk = 0.0
+	record.in_quicksand = false
+	Juice.burst(self, feet, SAND_COLOR, 12, 40.0, Vector2.UP, 2.0, 0.5)
+	player.sink_under()
+	return true
 
 # --- Simon says ---
 

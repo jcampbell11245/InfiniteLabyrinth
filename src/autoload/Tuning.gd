@@ -297,6 +297,9 @@ var launcher_arrow_speed := 160.0 # Pixels/sec a launcher's arrow flies
 var spinner_speed := 1.6 # Radians/sec a laser spinner's bar turns (about one turn every 4 s)
 var spinner_damage := 1.0 # Damage to the player from a laser spinner's bar
 var spinner_enemy_damage := 1.0 # Damage to an enemy from a laser spinner's bar
+var quicksand_multiplier := 0.5 # Walk, roll and attack speed on quicksand
+var quicksand_sink_time := 2.5 # Seconds on quicksand (not rolling) before the player goes under and falls
+var quicksand_recover_time := 1.5 # Seconds off quicksand to climb all the way back out from nearly under
 var teleport_glow_range := 20.0 # Pixels from a teleporter's edge at which its destination lights up
 
 # --- Items ---
@@ -585,6 +588,9 @@ const FIELDS := [
 	["Tiles", "spinner_speed", "Laser spinner turn speed (rad/s)", 0, 10, 0.1, "new (LaserSpinner)"],
 	["Tiles", "spinner_damage", "Laser spinner damage to player", 0, 5, 0.25, "new (LaserSpinner)"],
 	["Tiles", "spinner_enemy_damage", "Laser spinner damage to enemies", 0, 20, 0.25, "new (LaserSpinner)"],
+	["Tiles", "quicksand_multiplier", "Quicksand speed x", 0.1, 1, 0.05, "new (SpecialTiles.speed_factor)"],
+	["Tiles", "quicksand_sink_time", "Quicksand time to go under (s)", 0.25, 10, 0.25, "new (SpecialTiles._sink_in_quicksand)"],
+	["Tiles", "quicksand_recover_time", "Quicksand climb back out (s)", 0.1, 10, 0.1, "new (SpecialTiles._sink_in_quicksand)"],
 	["Tiles", "teleport_glow_range", "Teleporter destination glow range (px)", 0, 200, 4, "new (SpecialTiles._update_glow)"],
 
 	["Goblins", "hobgoblin_contact_reach", "Hobgoblin glint gap to the player (px)", 0, 60, 1, "new (Hobgoblin._run_in)"],

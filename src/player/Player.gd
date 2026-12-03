@@ -96,6 +96,13 @@ const CURSE_BAR := Color(0.55, 0.85, 0.3) # A warlock's curses (see Curses)
 const FAST_TILE_BAR := Color(1.0, 0.7, 0.2)
 const SLOW_TILE_BAR := Color(0.5, 0.45, 1.0)
 const PASTE_BAR := Color(0.85, 0.5, 0.17)
+const QUICKSAND_BAR := Color(0.82, 0.68, 0.42) # Counts down to going under in quicksand
+# Drawn this many pixels lower when quicksand has all but drawn them under (scaled by how far
+# under they are), with everything below SINK_LINE (from the origin, about where the feet
+# meet the floor) cut off, so they look to stand in the sand.
+const SINK_DEPTH := 16.0
+const SINK_LINE := 14.0
+const NO_CUT := 1e6 # A cut line nothing is drawn below, for the flash shader's cut_below
 const SPEED_UP_SOUND := preload("res://assets/sfx/tile_speed_up.wav")
 const SLOW_DOWN_SOUND := preload("res://assets/sfx/tile_slow_down.wav")
 const GROUND_SOUND_DB := -8.0
@@ -262,6 +269,7 @@ func _add_status_bars() -> void:
 		bars.add_bar(curse_icons[effect], CURSE_BAR, curses.left.bind(effect))
 	bars.add_bar(StatusBars.Icon.PASTE, PASTE_BAR,
 		func() -> float: return SpecialTiles.paste_left_in(Game.room_by_id(current_room), self))
+	bars.add_bar(StatusBars.Icon.QUICKSAND, QUICKSAND_BAR, func() -> float: return 1.0 - _sunk() if _sunk() > 0.0 else 0.0)
 	bars.add_bar(StatusBars.Icon.FAST, FAST_TILE_BAR, func() -> float: return 1.0 if _ground_factor > 1.0 else 0.0)
 	bars.add_bar(StatusBars.Icon.SLOW, SLOW_TILE_BAR, func() -> float: return 1.0 if _ground_factor < 1.0 else 0.0)
 	add_child(bars)
@@ -291,6 +299,7 @@ func _physics_process(delta: float) -> void:
 	velocity = move_velocity
 
 	_update_respawn_point()
+	_show_sinking()
 	_update_roll_ghosts(delta)
 	_update_sword_cooldown()
 
@@ -1061,6 +1070,23 @@ func _show_dizzy(on: bool) -> void:
 
 func _on_invincibility_cooldown_timeout() -> void:
 	animator.modulate.a = 1
+
+# How far quicksand has drawn the player under, 0 to 1 (see SpecialTiles).
+func _sunk() -> float:
+	return SpecialTiles.sunk_in(Game.room_by_id(current_room), self)
+
+# Lowers the sprite into the sand as quicksand draws the player under, hiding what's below
+# the floor (the flash shader's cut_below, in the sprite's own pixels).
+func _show_sinking() -> void:
+	var depth := _sunk() * SINK_DEPTH
+	animator.offset.y = depth / animator.scale.y
+	var material := animator.material as ShaderMaterial
+	if material != null:
+		material.set_shader_parameter("cut_below", SINK_LINE / animator.scale.y if depth > 0.0 else NO_CUT)
+
+# Gone all the way under in quicksand (SpecialTiles): down as if into a pitfall.
+func sink_under() -> void:
+	_fall()
 
 # Stepped onto a pitfall. A roll carries the player over it; they only fall if the roll
 # ends with their feet still over a pit (see _on_rolling_timeout).
