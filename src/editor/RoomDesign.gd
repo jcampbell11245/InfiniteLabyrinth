@@ -23,6 +23,7 @@ enum Cell {
 	POISON,
 	QUICKSAND,
 	BUMPER,
+	BARS,
 }
 # The SpecialTiles frame each special cell is painted with.
 const SPECIAL_FRAMES := {
@@ -50,6 +51,7 @@ const SPECIAL_FRAMES := {
 	Cell.POISON: SpecialTiles.Frame.POISON,
 	Cell.QUICKSAND: SpecialTiles.Frame.QUICKSAND,
 	Cell.BUMPER: SpecialTiles.Frame.BUMPER,
+	Cell.BARS: SpecialTiles.Frame.BARS, # Joined with its neighbours as it's painted (_paint_special)
 }
 # Arrow launchers, by the way each shoots: out of the wall behind its cell, into the room.
 # The order is the order a click on a corner cell turns one round in (launcher_for).
@@ -66,8 +68,9 @@ const ENEMY_GROUND: Array[Cell] = [Cell.SLICK, Cell.SLOW, Cell.FAST, Cell.PASTE,
 	Cell.CONVEYOR_UP, Cell.CONVEYOR_DOWN, Cell.CONVEYOR_LEFT, Cell.CONVEYOR_RIGHT,
 	Cell.LAUNCHER_UP, Cell.LAUNCHER_DOWN, Cell.LAUNCHER_LEFT, Cell.LAUNCHER_RIGHT, Cell.POISON,
 	Cell.QUICKSAND]
-# Enemies that fly (Enemy.flies), so they can also be placed over a pit or any special tile:
-# tiles and traps don't touch them (SpecialTiles._affects).
+# Enemies that fly (Enemy.flies), so they can also be placed over a pit or any special tile
+# but the solid ones, bumpers and metal bars: tiles and traps don't touch them
+# (SpecialTiles._affects), but bumpers and bars stop them.
 const FLYING_KINDS: Array[String] = ["wyrm", "wyvern"]
 # Names of the ground an enemy can stand on, in the export's ground: section (one word each).
 const GROUND_NAMES := {Cell.SLICK: "slick", Cell.SLOW: "slow", Cell.FAST: "speed", Cell.PASTE: "paste",
@@ -126,6 +129,7 @@ const CELL_CHARS := {
 	Cell.POISON: "p",
 	Cell.QUICKSAND: "~",
 	Cell.BUMPER: "*",
+	Cell.BARS: "|",
 }
 const OBJECT_CHARS := {"goblin": "G", "knight": "K", "wizard": "W", "switch": "O", "troll": "T", "orc": "R", "dual_knight": "D", "warlock": "L", "necromancer": "N", "wyrm": "Y", "wyvern": "V", "centaur": "C", "bucentaur": "B", "taurtaur": "U", "server": "Z", "hobgoblin": "H", "pilot": "I", "rocket_slime": "M", "tank_slime": "A", "laser_spinner": "Q"}
 # Enemies with a detection radius (MeleeEnemy.detection_radius, Wyrm.detection_radius), which
@@ -215,16 +219,16 @@ func get_cell(index: Vector2i) -> Cell:
 static func is_special(kind: Cell) -> bool:
 	return SPECIAL_FRAMES.has(kind)
 
-# Ground something can walk on: floor and every special tile, but not a pit, rock, wall or
-# bumper (solid, though it's a special tile).
+# Ground something can walk on: floor and every special tile, but not a pit, rock, wall,
+# bumper or bars (solid, though they're special tiles).
 static func is_walkable(kind: Cell) -> bool:
-	return kind != Cell.PIT && kind != Cell.STALAGMITE && kind != Cell.INNER_WALL && kind != Cell.BUMPER
+	return !(kind in [Cell.PIT, Cell.STALAGMITE, Cell.INNER_WALL, Cell.BUMPER, Cell.BARS])
 
 # Whether an object of `kind` can stand on ground of `cell` (see ENEMY_GROUND), or hover
 # over it, for a flying enemy over a pit or any special tile but a bumper, which is solid.
 static func can_stand_on(kind: String, cell: Cell) -> bool:
 	return cell == Cell.FLOOR || (kind != "switch" && !(kind in TRAP_OBJECTS) && cell in ENEMY_GROUND) \
-		|| (kind in FLYING_KINDS && (cell == Cell.PIT || (is_special(cell) && cell != Cell.BUMPER)))
+		|| (kind in FLYING_KINDS && (cell == Cell.PIT || (is_special(cell) && !(cell in [Cell.BUMPER, Cell.BARS]))))
 
 # Sets the ground on `index`. Ground the object standing there can't stand on knocks it off.
 # Simon says tiles aren't put in a room with switches (placement_problem).
@@ -703,9 +707,15 @@ func _paint_special(room: Node, index: Vector2i) -> void:
 	var special := room.get_node_or_null(SpecialTiles.NODE_NAME) as SpecialTiles
 	if is_special(kind):
 		special = SpecialTiles.of(room)
-		special.set_cell(0, tile_cell(index), 0, Vector2i(SPECIAL_FRAMES[kind], 0))
+		var frame: int = SPECIAL_FRAMES[kind]
+		if kind == Cell.BARS: # Bars only round the outside of a group (paint repaints the sides)
+			frame = SpecialTiles.bars_frame(index, _is_bars)
+		special.set_cell(0, tile_cell(index), 0, Vector2i(frame, 0))
 	elif special != null:
 		special.erase_cell(0, tile_cell(index))
+
+func _is_bars(index: Vector2i) -> bool:
+	return in_floor(index) && get_cell(index) == Cell.BARS
 
 func _is_stalagmite(index: Vector2i) -> bool:
 	return in_floor(index) && get_cell(index) == Cell.STALAGMITE
@@ -824,6 +834,9 @@ func to_text() -> String:
 		"#   p  poison (drains the player's time while they stand on it; enemies don't mind it)",
 		"#   ~  quicksand (slows whoever's on it; the player sinks and falls if they stay too long)",
 		"#   *  bumper (solid; knocks back whoever runs into it)",
+		"#   |  metal bars: block the player and enemies, not shots or sight. Painted with frame",
+		"#      BARS + a mask of its sides with bars next door (1 up, 2 right, 4 down, 8 left), so a",
+		"#      group shows bars round its outside; a room rejoins them as it loads anyway",
 		"# Switches stand on floor. Enemies stand on floor, or on the tile or pit listed under ground: below.",
 		"grid:",
 	]

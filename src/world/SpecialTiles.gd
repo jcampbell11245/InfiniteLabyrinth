@@ -71,6 +71,12 @@ extends TileMap
 #             that walk at Tuning.bumper_enemy_knockback. One touch is one bounce; touching it
 #             again once clear bounces again. It squashes the way it was hit, lights up for
 #             BUMPER_LIT_TIME and boings.
+#   Bars      metal bars: the player and every enemy (flyers too) are stopped by them as by a
+#             wall, but projectiles fly through and enemies see through them. A body on the
+#             BARS physics layer fills each cell: bodies' masks include it, projectiles' and
+#             RoomNav's sight checks don't, and RoomNav counts the cells blocked. A group of
+#             bar cells is drawn with bars only round its outside (bars_frame), so whatever
+#             frame of BARS a room was painted with, the bars are rejoined as it loads.
 #   Teleport  sends whoever steps on it, and any projectile flying over it, to the next
 #             square of the same colour and symbol. It works from TELEPORT_GRACE pixels
 #             outside its square, so feet brushing its edge still go through. The square
@@ -119,7 +125,13 @@ enum Frame {
 	QUICKSAND = 118,
 	QUICKSAND_2 = 119, # To 125
 	BUMPER = 110, BUMPER_LIT, # Columns 112-117 are kept for more bumper art
+	# Metal bars, BARS_PIECES frames: BARS plus a mask of the sides with bars next door (1 up,
+	# 2 right, 4 down, 8 left), each drawn with bars along its other sides (bars_frame).
+	BARS = 86, # To 101
 }
+const BARS_PIECES := 16
+# The sides of a cell, in the order of the bars mask's bits.
+const SIDES: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 # Each arrow launcher's frame -> the way it shoots (a Direction).
 const LAUNCHERS := {
 	Frame.LAUNCHER_UP: Direction.UP,
@@ -363,6 +375,19 @@ static func is_launcher(frame: int) -> bool:
 static func is_bumper(frame: int) -> bool:
 	return frame == Frame.BUMPER
 
+# Any of the metal bars' frames.
+static func is_bars(frame: int) -> bool:
+	return frame >= Frame.BARS && frame < Frame.BARS + BARS_PIECES
+
+# The bars frame for a cell whose sides `is_bars` (Vector2i -> bool) says have bars next door:
+# bars are drawn only where a side doesn't, so a group shows them round its outside.
+static func bars_frame(cell: Vector2i, has_bars: Callable) -> int:
+	var mask := 0
+	for i in SIDES.size():
+		if has_bars.call(cell + SIDES[i]):
+			mask |= 1 << i
+	return Frame.BARS + mask
+
 static func is_teleport(frame: int) -> bool:
 	return frame >= Frame.TELEPORT_1 && frame <= Frame.TELEPORT_4
 
@@ -417,6 +442,14 @@ func avoided_cells() -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
 	for cell: Vector2i in painted_cells():
 		if _is_avoided(cell):
+			cells.append(cell)
+	return cells
+
+# Cells with metal bars on, which nothing walks through (RoomNav blocks them).
+func bar_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for cell: Vector2i in painted_cells():
+		if is_bars(painted(cell)):
 			cells.append(cell)
 	return cells
 
@@ -500,6 +533,8 @@ func _ready() -> void:
 		return
 	for cell: Vector2i in get_used_cells(0):
 		var frame := get_cell_atlas_coords(0, cell).x
+		if is_bars(frame):
+			frame = Frame.BARS # The kind; it's drawn joined below
 		var tile := {frame = frame, phase = Phase.RESTING, left = 0.0, cycle = 0}
 		if frame == Frame.WIRES: # Out of step with each other
 			tile.left = randf_range(0.0, Tuning.wire_idle_time)
@@ -516,6 +551,9 @@ func _ready() -> void:
 		elif frame == Frame.BUMPER:
 			_bumpers.append(cell)
 			_add_bumper_body(cell)
+	for cell: Vector2i in bar_cells():
+		_show_frame(cell, bars_frame(cell, func(next: Vector2i) -> bool: return painted(next) == Frame.BARS))
+		_add_bars_body(cell)
 	_simon_order.shuffle()
 	_sounds = {
 		"launch": _add_sound(LAUNCH_SOUND, LAUNCH_DB),
@@ -612,6 +650,19 @@ func _add_bumper_body(cell: Vector2i) -> void:
 		_bump_query.collision_mask = BUMPER_BOUNCE_MASK
 		_bump_query.collide_with_bodies = true
 		_bump_query.collide_with_areas = false
+
+# A body on the bars layer filling `cell`: it stops the player and enemies, not shots.
+func _add_bars_body(cell: Vector2i) -> void:
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2.ONE * Room.CELL_SIZE
+	var collision := CollisionShape2D.new()
+	collision.shape = shape
+	var body := StaticBody2D.new()
+	body.collision_layer = 1 << (Constants.Layer.BARS - 1)
+	body.collision_mask = 0
+	body.position = map_to_local(cell)
+	body.add_child(collision)
+	add_child(body)
 
 func _physics_process(delta: float) -> void:
 	var player := Game.player

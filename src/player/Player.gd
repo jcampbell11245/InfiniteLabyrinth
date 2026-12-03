@@ -218,6 +218,7 @@ var _dying := false
 
 func _ready() -> void:
 	z_index = 2
+	set_collision_mask_value(Constants.Layer.BARS, true) # Metal bars stop them (SpecialTiles)
 	Tuning.changed.connect(_on_tuning_changed)
 	Game.secondary_equipped.connect(_on_secondary_equipped)
 	Juice.add_flash(animator)

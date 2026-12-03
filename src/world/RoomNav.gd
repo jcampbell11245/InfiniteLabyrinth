@@ -16,16 +16,19 @@ extends RefCounted
 # round is much longer, then cut across. Cracked floor that gives way is blocked while it's a hole.
 #
 # It also answers what enemies can see and reach, for noticing the player (MeleeEnemy, Wyrm):
-# walls and stalagmites block sight but pits don't (has_line_of_sight), and floor cut off by
-# pits all round is an island of its own that walkers can't get off (same_island).
+# walls and stalagmites block sight but pits and metal bars don't (has_line_of_sight), and
+# floor cut off by pits, walls or bars all round is an island of its own that walkers can't
+# get off (same_island). Flyers cross pits but not walls or bars, so they have islands of
+# their own, cut off only by those.
 
-# Physics layers that stop an enemy's feet: general walls and rocks, pitfalls, wall tops.
+# Physics layers that stop an enemy's feet: general walls and rocks, pitfalls, wall tops,
+# metal bars.
 const SOLID_MASK := (1 << (Constants.Layer.GENERAL - 1)) | (1 << (Constants.Layer.PITFALL - 1)) \
-	| (1 << (Constants.Layer.TOP_TILES - 1))
+	| (1 << (Constants.Layer.TOP_TILES - 1)) | (1 << (Constants.Layer.BARS - 1))
 const PROBE_SIZE := Vector2(16, 16) # Pixels; a cell is blocked if this much of its middle hits something
 const LINE_STEP := 4.0 # Pixels between the checks along a straight walk
 const FEET_HALF_WIDTH := 6.0 # Pixels either side of a walk's line that must be clear too
-# Physics layers that block sight: walls, wall tops, stalagmites. Not pits.
+# Physics layers that block sight: walls, wall tops, stalagmites. Not pits or bars.
 const SIGHT_MASK := (1 << (Constants.Layer.GENERAL - 1)) | (1 << (Constants.Layer.TOP_TILES - 1))
 const SIGHT_STEP := 6.0 # Pixels between the checks along a line of sight
 
@@ -33,7 +36,9 @@ var _grid := AStarGrid2D.new()
 var _region: Rect2i
 var _avoided := {} # Cell -> true for special tiles enemies keep off
 var _sight_blocked := {} # Cell -> true for blocked cells that also block sight (not pits)
+var _bars := {} # Cell -> true for metal bars, which block flyers as well as walkers but not sight
 var _islands := {} # Open cell -> island number; built when first asked, cleared when a cell opens or closes
+var _air_islands := {} # The same for flyers: cells not walled or barred off -> island number
 
 func _init(room: Room) -> void:
 	var cell := Room.CELL_SIZE
@@ -70,6 +75,11 @@ func _init(room: Room) -> void:
 			set_avoided(avoided, true)
 			if special.is_hole(avoided):
 				set_blocked(avoided, true)
+		# Read from the tiles too, so they count even before their bodies are in the physics world.
+		for barred in special.bar_cells():
+			if _region.has_point(barred):
+				_bars[barred] = true
+				_grid.set_point_solid(barred)
 	# The avoided cells' path cost follows Tuning.trap_avoid_weight as it changes (the debug
 	# menu), rather than keeping the value it had when the grid was built.
 	Tuning.changed.connect(_on_tuning_changed)
@@ -153,36 +163,53 @@ func has_line_of_sight(from: Vector2, to: Vector2) -> bool:
 	return true
 
 # True when feet at `a` could walk to `b` (room-local pixels): both on the same stretch of
-# floor, not cut apart by pits, walls or rocks. A point over a pit edge or a rock counts as
-# the open cell nearest it; one with no open floor near it is never on the same island.
+# floor, not cut apart by pits, walls, rocks or bars. A point over a pit edge or a rock counts
+# as the open cell nearest it; one with no open floor near it is never on the same island.
 func same_island(a: Vector2, b: Vector2) -> bool:
 	var cell_a: Variant = _open_near(_cell_of(a))
 	var cell_b: Variant = _open_near(_cell_of(b))
 	if cell_a == null || cell_b == null:
 		return false
 	if _islands.is_empty():
-		_find_islands()
+		_islands = _find_islands(_grid.is_point_solid)
 	return _islands.get(cell_a, -1) == _islands.get(cell_b, -2)
 
-# Numbers every open cell by the stretch of floor it's on, flooding out across the four
-# sides of each (the paths never cut a corner between two blocked cells either).
-func _find_islands() -> void:
+# The same for something flying from `a` to `b`: only walls, rocks and bars cut it off, not
+# pits. A point in a wall or bars counts as the nearest cell it could fly in.
+func same_air_island(a: Vector2, b: Vector2) -> bool:
+	var cell_a: Variant = _near(_cell_of(a), _blocks_flyers)
+	var cell_b: Variant = _near(_cell_of(b), _blocks_flyers)
+	if cell_a == null || cell_b == null:
+		return false
+	if _air_islands.is_empty():
+		_air_islands = _find_islands(_blocks_flyers)
+	return _air_islands.get(cell_a, -1) == _air_islands.get(cell_b, -2)
+
+func _blocks_flyers(cell: Vector2i) -> bool:
+	return _sight_blocked.has(cell) || _bars.has(cell)
+
+# Numbers every cell `blocked` (Vector2i -> bool) doesn't block by the stretch it's on,
+# flooding out across the four sides of each (the paths never cut a corner between two
+# blocked cells either).
+func _find_islands(blocked: Callable) -> Dictionary:
+	var islands := {}
 	var island := 0
 	for y in range(_region.position.y, _region.end.y):
 		for x in range(_region.position.x, _region.end.x):
 			var seed_cell := Vector2i(x, y)
-			if _grid.is_point_solid(seed_cell) || _islands.has(seed_cell):
+			if blocked.call(seed_cell) || islands.has(seed_cell):
 				continue
-			_islands[seed_cell] = island
+			islands[seed_cell] = island
 			var stack: Array[Vector2i] = [seed_cell]
 			while !stack.is_empty():
 				var cell: Vector2i = stack.pop_back()
 				for side: Vector2i in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
 					var next := cell + side
-					if _region.has_point(next) && !_grid.is_point_solid(next) && !_islands.has(next):
-						_islands[next] = island
+					if _region.has_point(next) && !blocked.call(next) && !islands.has(next):
+						islands[next] = island
 						stack.append(next)
 			island += 1
+	return islands
 
 # `point` if it's on open floor, otherwise the centre of the nearest unblocked cell, or
 # null if the whole floor is blocked.
@@ -201,6 +228,11 @@ func _cell_centre(cell: Vector2i) -> Vector2:
 # `cell` if it's open floor, otherwise the nearest open cell (an enemy brushing a pit edge,
 # or a target over a rock), or null if there's none close by.
 func _open_near(cell: Vector2i, max_radius := 3) -> Variant:
+	return _near(cell, _grid.is_point_solid, max_radius)
+
+# `cell` if `blocked` (Vector2i -> bool) doesn't block it, otherwise the nearest cell it
+# doesn't, or null if there's none within `max_radius` cells.
+func _near(cell: Vector2i, blocked: Callable, max_radius := 3) -> Variant:
 	for radius in range(0, max_radius + 1):
 		var best: Variant = null
 		var best_distance := INF
@@ -209,7 +241,7 @@ func _open_near(cell: Vector2i, max_radius := 3) -> Variant:
 				var c := Vector2i(x, y)
 				if maxi(absi(x - cell.x), absi(y - cell.y)) != radius:
 					continue
-				if !_region.has_point(c) || _grid.is_point_solid(c):
+				if !_region.has_point(c) || blocked.call(c):
 					continue
 				var distance := Vector2(c - cell).length()
 				if distance < best_distance:

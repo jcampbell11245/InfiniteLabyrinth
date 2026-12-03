@@ -27,4 +27,7 @@ enum Layer {
 	ROOM = 10,
 	ROOM_DETECTOR = 11,
 	ROOM_TRANSITION = 12,
+	# Metal bars (SpecialTiles): the player and enemies' bodies collide with it, but no
+	# projectile looks for it, so shots fly through.
+	BARS = 13,
 }
