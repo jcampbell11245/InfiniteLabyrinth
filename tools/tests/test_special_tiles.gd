@@ -769,8 +769,8 @@ func test_switches_and_simon_tiles_never_share_a_room() -> void:
 	expect_equal(copy.read_text(design.to_text()), "", "exports and reads back")
 	expect_equal(copy.get_cell(Vector2i(4, 4)), RoomDesign.Cell.SIMON, "with the Simon tile")
 
-# Launchers only go against a wall, facing out of it, never in a doorway, and go when the
-# inner wall they're in does.
+# Launchers only go against a wall, facing out of it, never where a doorway opens (but in
+# the side doors' upper cells), and go when the inner wall they're in does.
 func test_launchers_go_only_against_walls() -> void:
 	var design := RoomDesign.new()
 	design.set_cell(Vector2i(0, 2), RoomDesign.Cell.LAUNCHER_RIGHT)
@@ -779,8 +779,18 @@ func test_launchers_go_only_against_walls() -> void:
 	expect_equal(design.get_cell(Vector2i(0, 3)), RoomDesign.Cell.FLOOR, "not facing into the wall")
 	design.set_cell(Vector2i(5, 5), RoomDesign.Cell.LAUNCHER_RIGHT)
 	expect_equal(design.get_cell(Vector2i(5, 5)), RoomDesign.Cell.FLOOR, "not out in the room")
-	design.set_cell(Vector2i(0, 5), RoomDesign.Cell.LAUNCHER_RIGHT)
-	expect_equal(design.get_cell(Vector2i(0, 5)), RoomDesign.Cell.FLOOR, "not in the side doorway")
+	design.set_cell(Vector2i(0, 6), RoomDesign.Cell.LAUNCHER_RIGHT)
+	expect_equal(design.get_cell(Vector2i(0, 6)), RoomDesign.Cell.FLOOR, "not in the side doorway")
+	for row in [4, 5]: # The side door's art above its doorway
+		design.set_cell(Vector2i(0, row), RoomDesign.Cell.LAUNCHER_RIGHT)
+		expect_equal(design.get_cell(Vector2i(0, row)), RoomDesign.Cell.LAUNCHER_RIGHT,
+			"but in the door's upper cell on row %d" % row)
+		design.set_cell(Vector2i(RoomDesign.SIZE - 1, row), RoomDesign.Cell.LAUNCHER_LEFT)
+		expect_equal(design.get_cell(Vector2i(RoomDesign.SIZE - 1, row)), RoomDesign.Cell.LAUNCHER_LEFT,
+			"on the right side's too, row %d" % row)
+	design.set_cell(Vector2i(RoomDesign.SIZE - 1, 6), RoomDesign.Cell.LAUNCHER_LEFT)
+	expect_equal(design.get_cell(Vector2i(RoomDesign.SIZE - 1, 6)), RoomDesign.Cell.FLOOR,
+		"nor the right side's doorway")
 	design.set_cell(Vector2i(6, 0), RoomDesign.Cell.LAUNCHER_DOWN)
 	expect_equal(design.get_cell(Vector2i(6, 0)), RoomDesign.Cell.FLOOR, "nor the top one")
 	design.set_cell(Vector2i(8, 8), RoomDesign.Cell.INNER_WALL)

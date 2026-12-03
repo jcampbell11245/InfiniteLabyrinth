@@ -613,16 +613,18 @@ func placement_problem(kind: Variant, index := NO_INDEX) -> String:
 	return ""
 
 # True when a launcher on `index` shooting `ahead` has a wall behind it: the room's own wall
-# (but not a doorway) or an inner wall.
+# (but not where a doorway opens) or an inner wall.
 func has_wall_behind(index: Vector2i, ahead: Vector2i) -> bool:
 	var behind := index - ahead
 	if in_floor(behind):
 		return get_cell(behind) == Cell.INNER_WALL
 	@warning_ignore("integer_division")
 	var middle := SIZE / 2
-	# A side door's art covers the doorway's row and the two above it (Room._side_door_cells).
+	# A side door's art covers the doorway's row and the two above it (Room._side_door_cells),
+	# but only its bottom cell, the doorway's row, opens: a launcher can sit in the two above.
+	# The top and bottom doors are a cell wide.
 	if ahead.x != 0:
-		return index.y < middle - 2 || index.y > middle
+		return index.y != middle
 	return index.x != middle
 
 # The launcher a click on `index` puts down: shooting out of a wall behind it, or -1 if it
