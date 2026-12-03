@@ -97,10 +97,11 @@ const OBJECT_SCENES := {
 	"tank_slime": "res://src/enemies/TankSlime.tscn",
 	"switch": "res://src/objects/Switch.tscn",
 	"laser_spinner": "res://src/objects/LaserSpinner.tscn",
+	"spike_slider": "res://src/objects/SpikeSlider.tscn",
 }
 # Objects that are traps, not enemies: they don't count towards clearing the room, stay
 # when the enemies are cleared, go when the tiles are, and stand on plain floor.
-const TRAP_OBJECTS: Array[String] = ["laser_spinner"]
+const TRAP_OBJECTS: Array[String] = ["laser_spinner", "spike_slider"]
 const SPINNER_DEFAULT_RADIUS := 48.0 # Pixels: a new laser spinner's bar reaches two cells
 const ENEMY_FEET := Vector2(0, 8) # Enemies stand this far below their origin (Enemy.FEET_OFFSET)
 const SWITCH_CENTRE := Vector2(324, 322) # Switch.tscn draws its art here, relative to its origin
@@ -115,7 +116,7 @@ const CELL_CHARS := {
 	Cell.SIMON: "s",
 	Cell.LAUNCHER_UP: "n", Cell.LAUNCHER_DOWN: "v", Cell.LAUNCHER_LEFT: "<", Cell.LAUNCHER_RIGHT: ">",
 }
-const OBJECT_CHARS := {"goblin": "G", "knight": "K", "wizard": "W", "switch": "O", "troll": "T", "orc": "R", "dual_knight": "D", "warlock": "L", "necromancer": "N", "wyrm": "Y", "wyvern": "V", "centaur": "C", "bucentaur": "B", "taurtaur": "U", "server": "Z", "hobgoblin": "H", "pilot": "I", "rocket_slime": "M", "tank_slime": "A", "laser_spinner": "Q"}
+const OBJECT_CHARS := {"goblin": "G", "knight": "K", "wizard": "W", "switch": "O", "troll": "T", "orc": "R", "dual_knight": "D", "warlock": "L", "necromancer": "N", "wyrm": "Y", "wyvern": "V", "centaur": "C", "bucentaur": "B", "taurtaur": "U", "server": "Z", "hobgoblin": "H", "pilot": "I", "rocket_slime": "M", "tank_slime": "A", "laser_spinner": "Q", "spike_slider": "F"}
 # Enemies with a detection radius (MeleeEnemy.detection_radius, Wyrm.detection_radius), which
 # also set which way they face at the start. Wizards engage anywhere in the room, so they
 # have none.
@@ -194,7 +195,7 @@ static func object_origin(kind: String, index: Vector2i) -> Vector2:
 	if kind == "switch":
 		return centre - SWITCH_CENTRE
 	if kind in TRAP_OBJECTS:
-		return centre # A laser spinner turns round the middle of its cell
+		return centre # A laser spinner turns round the middle of its cell; a spike slider starts there
 	return centre - ENEMY_FEET
 
 func get_cell(index: Vector2i) -> Cell:
@@ -306,14 +307,14 @@ func clear() -> void:
 	pilots.clear()
 	servers.clear()
 
-# Removes every enemy and server; switches and traps (laser spinners) stay.
+# Removes every enemy and server; switches and traps (laser spinners, spike sliders) stay.
 func clear_enemies() -> void:
 	for index: Vector2i in objects.keys():
 		if objects[index] != "switch" && !(objects[index] in TRAP_OBJECTS):
 			_forget(index)
 
 # Turns every pitfall, stalagmite, inner wall and special tile back to floor, and takes the
-# laser spinners away with the other traps; enemies and switches stay.
+# laser spinners and spike sliders away with the other traps; enemies and switches stay.
 func clear_tiles() -> void:
 	cells.fill(Cell.FLOOR)
 	for index: Vector2i in objects.keys():
@@ -323,14 +324,20 @@ func clear_tiles() -> void:
 # --- Facing ---
 
 static func can_face(kind: String) -> bool:
-	return has_radius(kind)
+	return has_radius(kind) || kind == "spike_slider"
 
-# Which way the goblin or knight on `index` faces when the room starts (one of FACINGS).
+# Whether `facing` (one of FACINGS) suits an object of `kind`. A spike slider sets off one
+# way from the start, so it can't wait to turn to the player ("auto").
+static func can_take_facing(kind: String, facing: String) -> bool:
+	return can_face(kind) && facing in FACINGS && !(kind == "spike_slider" && facing == MeleeEnemy.AUTO_FACING)
+
+# Which way the goblin or knight on `index` faces when the room starts (one of FACINGS), or
+# which way the spike slider there sets off.
 func facing_at(index: Vector2i) -> String:
 	return facings.get(index, DEFAULT_FACING)
 
 func set_facing(index: Vector2i, facing: String) -> void:
-	if !objects.has(index) || !can_face(objects[index]) || !(facing in FACINGS):
+	if !objects.has(index) || !can_take_facing(objects[index], facing):
 		return
 	if facing == DEFAULT_FACING:
 		facings.erase(index)
@@ -796,6 +803,7 @@ func to_text() -> String:
 		"#   H  hobgoblin  I  pilot     (goblin family: Hobgoblin.tscn, Pilot.tscn)",
 		"#   Z  server (Server.tscn; boosts the enemies round it, see servers: below)",
 		"#   Q  laser spinner (LaserSpinner.tscn; a trap, not an enemy: see spinners: below)",
+		"#   F  spike slider (SpikeSlider.tscn; a trap, not an enemy: which way it sets off is under facing: below)",
 		"#   M  rocket slime   A  tank slime  (slimes: RocketSlime.tscn, TankSlime.tscn)",
 		"# Special tiles, on a SpecialTiles layer (src/world/tiles/SpecialTiles.tscn) over plain",
 		"# floor, each the SpecialTiles.Frame of the same name as its atlas column:",
@@ -842,6 +850,8 @@ func to_text() -> String:
 	lines.append("# Which way each goblin, knight and dragon faces when the room starts (starting_direction),")
 	lines.append("# by floor cell as column,row: up, down, left, right, or auto (turns to face the player as")
 	lines.append("# they come into the room). Any not listed face %s." % DEFAULT_FACING)
+	lines.append("# Spike sliders are listed here too: the way each sets off (SpikeSlider.starting_direction),")
+	lines.append("# never auto. Any not listed set off %s." % DEFAULT_FACING)
 	lines.append("facing:")
 	for index: Vector2i in _sorted(facings.keys()):
 		lines.append("%d,%d %s" % [index.x, index.y, facings[index]])
