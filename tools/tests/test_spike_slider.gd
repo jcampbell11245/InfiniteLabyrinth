@@ -124,6 +124,26 @@ func test_spike_slider_turns_at_rocks_and_pits() -> void:
 	expect(highest <= RoomDesign.cell_centre(Vector2i(8, 4)).x + 0.5, "never into the rock (%s)" % highest)
 	expect(lowest >= RoomDesign.cell_centre(Vector2i(4, 4)).x - 0.5, "nor over the pit (%s)" % lowest)
 
+# Standing just below it, the player's body is over the block though their feet aren't on
+# it: that's a hit too, as an enemy's swing would be. Clear of it, it isn't.
+func test_spike_slider_hits_the_body_from_below() -> void:
+	var tuning := autoload("Tuning")
+	tuning.slider_speed = 0.0
+	tuning.slider_damage = 1.0 # 10 s off the clock: far more than it ticks down
+	var design := RoomDesign.new()
+	design.set_object(Vector2i(6, 6), "spike_slider")
+	var room: Room = await boot_design(design)
+	var slider := slider_in(room)
+	player().global_position = slider.global_position + Vector2(0, 50) - Player.FEET # Well clear below
+	await physics_frames(3)
+	var before := player().level_countdown.time_left
+	await physics_frames(5)
+	expect(before - player().level_countdown.time_left < 1.0, "clear of it, no hit")
+	# Feet 20 px below its middle (off the block), body up over it.
+	player().global_position = slider.global_position + Vector2(0, 20) - Player.FEET
+	await physics_frames(3)
+	expect(before - player().level_countdown.time_left > 8.0, "body over it from below: hit")
+
 # Touching it hurts and knocks the player away from it; rolling through it doesn't.
 func test_spike_slider_hurts_unless_rolling() -> void:
 	var tuning := autoload("Tuning")

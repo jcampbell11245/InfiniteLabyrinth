@@ -7,7 +7,8 @@ extends Node2D
 # pit (or of cracked floor that has given way) the same, so it never falls in. Its art
 # doesn't change as it turns.
 #
-# Touching it hurts the player (Tuning.slider_damage), unless they're rolling, which carries
+# Touching it (anywhere their hurtbox meets it, as with an enemy's swing, not just their
+# feet) hurts the player (Tuning.slider_damage), unless they're rolling, which carries
 # them through it: they flinch and are knocked away from it, as from an enemy's hit, then
 # have the usual invincibility. It hurts enemies that walk into it too
 # (Tuning.slider_enemy_damage); flying ones pass over it, as over every floor trap. It isn't
@@ -19,7 +20,9 @@ extends Node2D
 # only run then.
 
 const HALF := 11.0 # Pixels from its middle to the tips of its spikes (the sprite is 22 square)
-const HIT_HALF := 10.0 # Pixels from its middle, each way, a body's feet must be within to be hit
+# Pixels from its middle, each way, that it hurts: the player's hurtbox overlapping that
+# square, or an enemy's feet inside it.
+const HIT_HALF := 10.0
 # Physics layers that turn it: walls, rocks and posts, and wall tops. Pits are found from
 # the floor itself (Room.is_floor_at), so it turns at their edge rather than at their trimmed
 # collision.
@@ -50,7 +53,7 @@ func _physics_process(delta: float) -> void:
 	if _room == null || player == null || player.current_room != _room.room_id || player.in_transition:
 		return
 	_slide(delta)
-	if player.visible && player.rolling.time_left == 0 && touches(player.global_position + Player.FEET):
+	if player.visible && player.rolling.time_left == 0 && touches_box(_hurtbox_rect(player)):
 		# A hit like an enemy's: a flinch and a push away from the block, then the usual
 		# invincibility, so it hits once as it passes.
 		var away := player.global_position + Player.FEET - global_position
@@ -85,7 +88,19 @@ func blocked(centre: Vector2, way: Vector2) -> bool:
 	_probe.transform = Transform2D(0, lead + way * PROBE_DEPTH / 2.0)
 	return !get_world_2d().direct_space_state.intersect_shape(_probe, 1).is_empty()
 
-# True when `global_point` (someone's feet) is on the block.
+# True when `global_point` (an enemy's feet) is on the block.
 func touches(global_point: Vector2) -> bool:
 	var offset := (global_point - global_position).abs()
 	return offset.x <= HIT_HALF && offset.y <= HIT_HALF
+
+# True when `box` (global) overlaps the block. The player is hit wherever their hurtbox
+# meets it, as by an enemy's swing, not just at their feet: coming up from below, their body
+# is over the block well before their feet reach it.
+func touches_box(box: Rect2) -> bool:
+	return Rect2(global_position - Vector2.ONE * HIT_HALF, Vector2.ONE * HIT_HALF * 2.0).intersects(box)
+
+# The player's hurtbox in global pixels.
+func _hurtbox_rect(player: Player) -> Rect2:
+	var shape := player.hurtbox.shape as RectangleShape2D
+	var size := shape.size * player.hurtbox.global_transform.get_scale()
+	return Rect2(player.hurtbox.global_position - size / 2.0, size)
