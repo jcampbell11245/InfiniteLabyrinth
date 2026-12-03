@@ -143,6 +143,9 @@ var current_room := Constants.START_ROOM
 var direction := Direction.RIGHT # Direction the player is facing
 
 var knockback := Vector2.ZERO
+# The knockback under way can carry the player into a pit (a bumper's bounce), unlike a hit's
+# or a shot's recoil (_keep_knockback_safe). Cleared once it dies away or a hit knocks them back.
+var knockback_into_pits := false
 var _slide := Vector2.ZERO # Last frame's walking velocity, carried on slick floor
 var _ground_factor := 1.0 # Speed and attack speed from the tile underfoot (_apply_ground)
 var _ground_sound: AudioStreamPlayer # Speeding up or slowing down on a tile
@@ -300,6 +303,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	knockback = velocity
 	velocity = move_velocity
+	_drop_if_bounced_over_a_pit()
 
 	_update_respawn_point()
 	_show_sinking()
@@ -309,21 +313,37 @@ func _physics_process(delta: float) -> void:
 # Knockback (from hits and shot recoil) never carries the player into a pit or through a
 # doorway. Any axis of this frame's knockback that would newly touch a pit (the FeetBox's
 # trigger) or a doorway's transition detector (the RoomDetectionBox's) is dropped, so the
-# player slides along the edge instead.
+# player slides along the edge instead. A bumper's bounce (knockback_into_pits) can still
+# drop them into a pit, but not take them through a doorway.
 func _keep_knockback_safe(delta: float) -> void:
+	if knockback == Vector2.ZERO:
+		knockback_into_pits = false
 	if knockback == Vector2.ZERO || auto_walking || !visible:
 		return
 	var step := knockback * delta
-	if _would_trigger(Vector2(step.x, 0)):
+	var pits := !knockback_into_pits
+	if _would_trigger(Vector2(step.x, 0), pits):
 		knockback.x = 0
-	if _would_trigger(Vector2(knockback.x * delta, step.y)):
+	if _would_trigger(Vector2(knockback.x * delta, step.y), pits):
 		knockback.y = 0
 
-# True if moving by `motion` would bring the FeetBox onto a pit, or the RoomDetectionBox onto
-# a doorway detector, that it isn't already touching.
-func _would_trigger(motion: Vector2) -> bool:
+# A bumper's bounce (knockback_into_pits) that has carried the player's feet onto a pit drops
+# them down it, wherever in the pit they are, rather than across a one-row pit's middle.
+func _drop_if_bounced_over_a_pit() -> void:
+	if !knockback_into_pits || !visible || rolling.time_left > 0:
+		return
+	var room := Game.room_by_id(current_room)
+	if room != null && !room.is_floor_at(global_position + FEET):
+		drop_into_pit()
+
+# True if moving by `motion` would bring the FeetBox onto a pit (if `pits`), or the
+# RoomDetectionBox onto a doorway detector, that it isn't already touching.
+func _would_trigger(motion: Vector2, pits := true) -> bool:
 	var space := get_world_2d().direct_space_state
-	for area: Area2D in [$FeetBox, $RoomDetectionBox]:
+	var areas: Array[Area2D] = [$RoomDetectionBox]
+	if pits:
+		areas.append($FeetBox)
+	for area: Area2D in areas:
 		var shape: CollisionShape2D = area.get_node("CollisionShape2D")
 		var query := PhysicsShapeQueryParameters2D.new()
 		query.shape = shape.shape
@@ -763,6 +783,7 @@ func take_damage(damage: float, from_direction: String, mute: bool) -> bool:
 			_cancel_spin_charge()
 			_play(Action.DAMAGE, from_direction)
 			knockback = Direction.to_vector(from_direction) * Tuning.player_knockback
+			knockback_into_pits = false
 			Juice.hitstop(HURT_HITSTOP)
 			Juice.shake(Juice.SHAKE_MEDIUM)
 			Juice.burst(get_parent(), global_position, Color(0.8, 0.1, 0.1), 8, 70.0,
@@ -1106,6 +1127,11 @@ func _show_sinking() -> void:
 
 # Gone all the way under in quicksand (SpecialTiles): down as if into a pitfall.
 func sink_under() -> void:
+	_fall()
+
+# Carried onto a pit by a conveyor belt or a bumper's bounce: down it, wherever in the pit
+# their feet are (its collision only starts below its lip).
+func drop_into_pit() -> void:
 	_fall()
 
 # Stepped onto a pitfall. A roll carries the player over it; they only fall if the roll

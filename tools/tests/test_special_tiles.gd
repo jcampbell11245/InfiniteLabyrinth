@@ -897,3 +897,20 @@ func test_laser_spinner_hurts_enemies_it_sweeps() -> void:
 	await physics_frames(3)
 	expect(goblin.health < health, "the goblin under the bar is hurt")
 	expect_equal(room.enemy_count, 1, "and the spinner isn't counted as an enemy")
+
+# A belt that runs into a pit carries the player off its end and down.
+func test_conveyor_carries_the_player_into_a_pit() -> void:
+	var design := RoomDesign.new()
+	for x in range(2, 6):
+		design.set_cell(Vector2i(x, 3), RoomDesign.Cell.CONVEYOR_RIGHT)
+	design.set_cell(Vector2i(6, 3), RoomDesign.Cell.PIT)
+	design.set_cell(Vector2i(7, 3), RoomDesign.Cell.PIT)
+	var room: Room = await boot_design(design)
+	stand_on(room, Vector2i(4, 3))
+	var fell := false
+	for i in 120:
+		await tree.physics_frame
+		if !player().visible: # Down the pit
+			fell = true
+			break
+	expect(fell, "carried into the pit, and falls (feet ended on %s)" % feet_index(room))

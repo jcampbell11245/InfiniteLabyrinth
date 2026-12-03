@@ -1119,13 +1119,19 @@ func _drain_poison(player: Player, record: Dictionary, cell: Vector2i, delta: fl
 	Juice.burst(self, player.global_position + Player.FEET, POISON_COLOR, 3, 18.0, Vector2.UP, 1.0, 0.5)
 
 # A conveyor under `body`'s feet moves it Tuning.conveyor_speed its way, walls stopping it as
-# they would a walk (the player's FeetBox still falls into a pit they're carried onto). Paste
-# holds it in place instead, and a frozen enemy is out of the physics world.
+# they would a walk. Paste holds it in place instead, and a frozen enemy is out of the
+# physics world. A belt that carries the player's feet onto a pit drops them down it
+# (Player.drop_into_pit) unless they're rolling: a pit's collision starts below its lip, so
+# a belt running into a one-row pit would otherwise carry them across its middle.
 func _carry_on_conveyor(body: CharacterBody2D, record: Dictionary, cell: Vector2i, delta: float) -> void:
 	var direction := conveyor_direction(painted(cell))
 	if direction == Vector2.ZERO || record.stuck != null || !body.can_process():
 		return
 	body.move_and_collide(direction * Tuning.conveyor_speed * delta)
+	var player := body as Player
+	if player != null && player.rolling.time_left == 0 \
+			&& !_room.is_floor_at(player.global_position + Player.FEET):
+		player.drop_into_pit()
 
 # What the tile on `cell` does to `body`, whose feet are on it (just `entered`, or still).
 # A roll keeps the player from spikes, shocks and paste.
@@ -1281,6 +1287,7 @@ func _bump(body: CharacterBody2D, cell: Vector2i) -> void:
 		away = Vector2.DOWN
 	if player != null:
 		player.knockback = away * Tuning.bumper_knockback
+		player.knockback_into_pits = true # A bumper can bounce them into a pit
 	else:
 		(body as Enemy).knockback = away * Tuning.bumper_enemy_knockback
 	_squish(cell, -away, true, Frame.BUMPER_LIT)

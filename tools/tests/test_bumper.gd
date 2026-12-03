@@ -125,6 +125,26 @@ func test_a_diagonal_run_in_bounces_back_diagonally() -> void:
 	expect(bounce.x < 0.0 && bounce.y < 0.0, "back up and to the left (%s)" % bounce)
 	expect(bounce.normalized().dot(Vector2(-1, -1).normalized()) > 0.9, "the way they came")
 
+# A bounce can send the player into a pit behind them, unlike an enemy's hit.
+func test_a_bumper_can_bounce_the_player_into_a_pit() -> void:
+	var design := RoomDesign.new()
+	design.set_cell(BUMPER, RoomDesign.Cell.BUMPER)
+	design.set_cell(BUMPER + Vector2i(-3, 0), RoomDesign.Cell.PIT)
+	design.set_cell(BUMPER + Vector2i(-4, 0), RoomDesign.Cell.PIT)
+	var room: Room = await boot_design(design)
+	stand_on(room, BUMPER + Vector2i(-2, 0))
+	player().knockback = Vector2.ZERO
+	await physics_frames(2)
+	var bounce: Vector2 = await walk_until_bounced("right")
+	expect(bounce != Vector2.ZERO, "it bounces")
+	var fell := false
+	for i in 60:
+		await tree.physics_frame
+		if !player().visible: # Down the pit
+			fell = true
+			break
+	expect(fell, "back into the pit behind them")
+
 # Pressing on into the bumper bounces again each time the player comes back to it, but
 # staying against it doesn't bounce every frame.
 func test_one_touch_is_one_bounce() -> void:
