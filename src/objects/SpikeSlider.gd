@@ -23,7 +23,8 @@ const HIT_HALF := 10.0 # Pixels from its middle, each way, a body's feet must be
 # Physics layers that turn it: walls, rocks and posts, and wall tops. Pits are found from
 # the floor itself (Room.is_floor_at), so it turns at their edge rather than at their trimmed
 # collision.
-const SOLID_MASK := (1 << (Constants.Layer.GENERAL - 1)) | (1 << (Constants.Layer.TOP_TILES - 1))
+const SOLID_MASK := (1 << (Constants.Layer.GENERAL - 1)) | (1 << (Constants.Layer.TOP_TILES - 1)) \
+	| (1 << (Constants.Layer.BARS - 1)) # Metal bars stop it, as they stop the player and enemies
 const PROBE_DEPTH := 2.0 # Pixels; how far ahead of its spikes it looks for something solid
 const PROBE_WIDTH := 16.0 # Pixels across its path the look ahead covers
 const SPARK := Color(0.9, 0.9, 1.0)
