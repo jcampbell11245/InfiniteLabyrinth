@@ -66,7 +66,9 @@ extends TileMap
 #             of it sinks them as one. Enemies are only slowed (they walk round it when they can).
 #   Bumper    a round pinball bumper standing in its cell, solid like a rock (RoomNav finds it
 #             blocked, and projectiles break on it). Whoever runs into it, rolling or not, is
-#             knocked straight back out from its middle: the player at Tuning.bumper_knockback
+#             knocked back the opposite way to the one they were going (both x and y turned
+#             round, so a diagonal run in goes back out diagonally; one not moving is knocked
+#             straight out from its middle): the player at Tuning.bumper_knockback
 #             through their usual knockback, with no damage, flinch or invincibility, and enemies
 #             that walk at Tuning.bumper_enemy_knockback. One touch is one bounce; touching it
 #             again once clear bounces again. It squashes the way it was hit, lights up for
@@ -274,6 +276,9 @@ const BUMPER_TOUCH_SLACK := 1.0
 const BUMPER_LIT_TIME := 0.2
 const BUMPER_MAX_BODIES := 8
 const BUMPER_SPARK := Color(1.0, 0.85, 0.4)
+# Pixels a body's feet must have moved the frame before it hit a bumper for it to count as
+# going somewhere, and be knocked back the opposite way (_bump).
+const BUMP_MIN_STEP := 0.2
 const BUMP_SOUND := preload("res://assets/sfx/bumper_boing.wav")
 const BUMP_DB := -6.0
 # Physics layers whose bodies bounce off bumpers: the player's and the enemies'.
@@ -1237,6 +1242,18 @@ func _update_bumpers() -> void:
 			cells[cell] = true
 	for id: int in _bodies:
 		_bodies[id].bumping = touching.get(id, {})
+		_note_step(id)
+
+# Keeps how far each body's feet moved this frame (its record's `step`), so a bump next
+# frame knows which way it was going before the bumper stopped it.
+func _note_step(id: int) -> void:
+	var record: Dictionary = _bodies[id]
+	var body := instance_from_id(id) as CharacterBody2D
+	if body == null || body is Projectile:
+		return
+	var feet := body.global_position + Player.FEET if body is Player else (body as Enemy).feet_position()
+	record.step = feet - (record.get("feet_was", feet) as Vector2)
+	record.feet_was = feet
 
 # The player (unless hidden, as after a fall) and the walking enemies touching the bumper on
 # `cell`. Flying enemies pass over it, as over every floor tile (_affects).
@@ -1249,12 +1266,17 @@ func _bodies_against(cell: Vector2i) -> Array[CharacterBody2D]:
 			bodies.append(hit.collider)
 	return bodies
 
-# Knocks `body` straight out from the bumper on `cell`, through its own knockback (so the
-# player isn't hurt, doesn't flinch and isn't made invincible), and the bumper springs.
+# Knocks `body` back the opposite way to the one it was going as it hit the bumper on `cell`
+# (both its x and its y turned round), through its own knockback (so the player isn't hurt,
+# doesn't flinch and isn't made invincible), and the bumper springs. One that wasn't moving
+# (pushed into it, say) is knocked straight out from the bumper's middle instead.
 func _bump(body: CharacterBody2D, cell: Vector2i) -> void:
 	var player := body as Player
-	var feet := body.global_position + Player.FEET if player != null else (body as Enemy).feet_position()
-	var away := (feet - _centre(cell)).normalized()
+	var step: Vector2 = _record(body).get("step", Vector2.ZERO)
+	var away := -step.normalized()
+	if step.length() < BUMP_MIN_STEP:
+		var feet := body.global_position + Player.FEET if player != null else (body as Enemy).feet_position()
+		away = (feet - _centre(cell)).normalized()
 	if away == Vector2.ZERO: # Dead centre, which a solid bumper shouldn't allow: out the front
 		away = Vector2.DOWN
 	if player != null:

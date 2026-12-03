@@ -1,7 +1,7 @@
 extends "res://tools/tests/test_case.gd"
 
 # Bumpers (SpecialTiles, Frame.BUMPER): solid round bumpers that knock whoever runs into
-# them straight back out, with no damage. Each test builds a room from a RoomDesign, as the
+# them back the way they came, with no damage. Each test builds a room from a RoomDesign, as the
 # room creator's play-test does.
 
 const BUMPER := Vector2i(6, 6) # Where the tests put the bumper: the middle of the floor
@@ -99,6 +99,31 @@ func test_walking_into_a_bumper_knocks_the_player_straight_back() -> void:
 		expect(before - player().level_countdown.time_left < elapsed + 0.5, "no damage is taken")
 		expect(!player().is_invincible(), "and no invincibility is given")
 		await wait_real(0.6) # The knockback dies away before the next side
+
+# Hitting the bumper off its middle still sends the player back the way they came, not off
+# at an angle from its round edge.
+func test_an_off_centre_hit_bounces_straight_back() -> void:
+	var room: Room = await boot_bumper_room()
+	stand_on(room, BUMPER + Vector2i(-2, 0))
+	player().global_position.y -= 7.0 # Walking in along the bumper's upper edge
+	player().knockback = Vector2.ZERO
+	await physics_frames(2)
+	var bounce: Vector2 = await walk_until_bounced("right")
+	expect(bounce != Vector2.ZERO, "it bounces")
+	expect(bounce.normalized().dot(Vector2.LEFT) > 0.95, "straight back left, not up and away (%s)" % bounce)
+
+# Running in diagonally bounces back diagonally: both x and y turned round.
+func test_a_diagonal_run_in_bounces_back_diagonally() -> void:
+	var room: Room = await boot_bumper_room()
+	stand_on(room, BUMPER + Vector2i(-2, -2))
+	player().knockback = Vector2.ZERO
+	await physics_frames(2)
+	Input.action_press("down")
+	var bounce: Vector2 = await walk_until_bounced("right")
+	Input.action_release("down")
+	expect(bounce != Vector2.ZERO, "it bounces")
+	expect(bounce.x < 0.0 && bounce.y < 0.0, "back up and to the left (%s)" % bounce)
+	expect(bounce.normalized().dot(Vector2(-1, -1).normalized()) > 0.9, "the way they came")
 
 # Pressing on into the bumper bounces again each time the player comes back to it, but
 # staying against it doesn't bounce every frame.
