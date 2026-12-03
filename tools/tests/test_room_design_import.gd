@@ -105,6 +105,8 @@ func test_flying_enemies_hover_over_special_tiles() -> void:
 		var tile := tiles[i] as RoomDesign.Cell
 		if RoomDesign.LAUNCHER_WAYS.has(tile):
 			continue # They only go against a wall; test_special_tiles covers flyers over them
+		if tile == RoomDesign.Cell.BARS:
+			continue # Bars stop flyers, so none is put on them (test_bars)
 		for row in kinds:
 			var kind := RoomDesign.FLYING_KINDS[row]
 			# One tile a column; more tiles than columns carry on in the rows below.
