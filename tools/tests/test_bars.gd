@@ -1,9 +1,9 @@
 extends "res://tools/tests/test_case.gd"
 
-# Metal bars (SpecialTiles, RoomDesign.Cell.BARS): the player and enemies are stopped by them
-# like a wall, every kind of shot flies through, enemies see the player through them unless
-# the bars (with the walls) cut them off from the player, and a group of bar cells is drawn
-# with bars only round its outside.
+# Metal bars (SpecialTiles, RoomDesign.Cell.BARS): a group of bar cells is a cage, drawn with
+# bars only round its outside. The player and enemies are stopped by those bars like a wall,
+# from either side, so an enemy placed on bars is caged; every kind of shot flies through,
+# and enemies see the player through them unless the bars (with the walls) cut them off.
 
 const MIDDLE := 6 # Floor row and column through the middle of the room
 const PUSH := 200.0 # Pixels: far enough to cross the bars from a couple of cells away
@@ -62,8 +62,9 @@ func test_bars_export_and_import() -> void:
 	expect_equal(read.read_text(text), "", "the export reads back")
 	expect_equal(read.get_cell(Vector2i(1, 0)), RoomDesign.Cell.BARS, "as bars")
 	expect(!RoomDesign.is_walkable(RoomDesign.Cell.BARS), "bars aren't walkable")
-	expect(!RoomDesign.can_stand_on("goblin", RoomDesign.Cell.BARS), "a goblin can't be put on bars")
-	expect(!RoomDesign.can_stand_on("wyrm", RoomDesign.Cell.BARS), "nor can a wyrm")
+	expect(RoomDesign.can_stand_on("goblin", RoomDesign.Cell.BARS), "a goblin can be put on bars, inside the cage")
+	expect(RoomDesign.can_stand_on("wyrm", RoomDesign.Cell.BARS), "and so can a wyrm")
+	expect(!RoomDesign.can_stand_on("switch", RoomDesign.Cell.BARS), "but not a switch")
 
 func test_a_group_of_bars_shows_bars_round_its_outside() -> void:
 	var design := RoomDesign.new()
@@ -227,3 +228,77 @@ func test_a_flyer_sees_through_bars_it_could_fly_round() -> void:
 		return
 	await stand_player_on(enemy, Vector2i(8, MIDDLE))
 	expect(enemy.get("noticed"), "a wyrm notices a player through bars it could fly round")
+
+# --- Cages ---
+
+func caged_goblin(room: Room) -> Enemy:
+	for child in room.get_children():
+		if child is Enemy:
+			return child
+	return null
+
+# A goblin put on a 2x2 group of bars stands in the middle of its cell, can walk about its
+# cage but not out of it, and the player can't get in.
+func test_an_enemy_on_bars_is_caged() -> void:
+	var design := RoomDesign.new()
+	for index: Vector2i in [Vector2i(5, 3), Vector2i(6, 3), Vector2i(5, 4), Vector2i(6, 4)]:
+		design.set_cell(index, RoomDesign.Cell.BARS)
+	design.set_object(Vector2i(5, 3), "goblin")
+	design.set_radius(Vector2i(5, 3), WIDE_RADIUS)
+	expect_equal(design.get_cell(Vector2i(5, 3)), RoomDesign.Cell.BARS, "the bars stay under the goblin")
+	var copy := RoomDesign.new()
+	expect_equal(copy.read_text(design.to_text()), "", "exports and reads back")
+	expect_equal(copy.get_cell(Vector2i(5, 3)), RoomDesign.Cell.BARS, "still on bars")
+	var room: Room = await boot_design(design)
+	var goblin := caged_goblin(room)
+	expect(goblin != null, "goblin was made")
+	if goblin == null:
+		return
+	var centre := room.to_global(RoomDesign.cell_centre(Vector2i(5, 3)))
+	expect(goblin.feet_position().distance_to(centre) < 2.0, "it stands in the middle of its cell")
+	var hit := KinematicCollision2D.new()
+	expect(!goblin.test_move(goblin.global_transform, Vector2.RIGHT * Room.CELL_SIZE, hit),
+		"it can step to the next cell of its cage, with no bars between")
+	for way: Vector2 in [Vector2.LEFT, Vector2.UP]:
+		expect(goblin.test_move(goblin.global_transform, way * Room.CELL_SIZE, hit) && is_bars_body(hit),
+			"but the cage's outside bars stop it going %s" % way)
+	var nav := room.nav()
+	var inside := room.to_local(goblin.feet_position())
+	var other := RoomDesign.cell_centre(Vector2i(6, 4))
+	expect(nav.next_waypoint(inside, other).distance_to(other) < Room.CELL_SIZE * 1.5,
+		"it can find its way round its cage")
+	var outside := RoomDesign.cell_centre(Vector2i(9, 3))
+	expect(!nav.same_island(inside, outside), "it's cut off from everything outside")
+	stand_on_floor(room, Vector2i(9, 3)) # In plain sight, across open floor
+	await frames(5)
+	expect(!goblin.get("noticed"), "so it doesn't come for a player it can see")
+	stand_on_floor(room, Vector2i(5, 6))
+	var from := player().global_transform
+	expect(player().test_move(from, Vector2.UP * Room.CELL_SIZE * 2, hit) && is_bars_body(hit),
+		"the player can't get into the cage")
+
+# One bar cell on its own is a cage with room for an enemy's feet.
+func test_a_one_cell_cage_holds_an_enemy() -> void:
+	var design := RoomDesign.new()
+	design.set_cell(Vector2i(8, 8), RoomDesign.Cell.BARS)
+	design.set_object(Vector2i(8, 8), "goblin")
+	var room: Room = await boot_design(design)
+	var goblin := caged_goblin(room)
+	expect(goblin != null, "goblin was made")
+	if goblin == null:
+		return
+	var hit := KinematicCollision2D.new()
+	expect(!goblin.test_move(goblin.global_transform, Vector2.ZERO, hit), "it isn't stuck in the bars")
+	for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		expect(goblin.test_move(goblin.global_transform, way * Room.CELL_SIZE, hit) && is_bars_body(hit),
+			"bars on every side stop it going %s" % way)
+	await frames(2)
+	var front := room.get_node_or_null("CageFront") as Node2D
+	expect(front != null, "its cage's front fence is drawn again over it")
+	if front != null:
+		var sprite := goblin.get_node("AnimatedSprite2D") as CanvasItem
+		expect_equal(front.z_index, goblin.z_index + sprite.z_index, "at its level")
+		expect(front.get_index() > goblin.get_index(), "and after it, so on top")
+
+func stand_on_floor(room: Room, index: Vector2i) -> void:
+	player().global_position = room.to_global(RoomDesign.cell_centre(index)) - Player.FEET

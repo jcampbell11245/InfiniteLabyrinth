@@ -71,12 +71,15 @@ extends TileMap
 #             that walk at Tuning.bumper_enemy_knockback. One touch is one bounce; touching it
 #             again once clear bounces again. It squashes the way it was hit, lights up for
 #             BUMPER_LIT_TIME and boings.
-#   Bars      metal bars: the player and every enemy (flyers too) are stopped by them as by a
-#             wall, but projectiles fly through and enemies see through them. A body on the
-#             BARS physics layer fills each cell: bodies' masks include it, projectiles' and
-#             RoomNav's sight checks don't, and RoomNav counts the cells blocked. A group of
-#             bar cells is drawn with bars only round its outside (bars_frame), so whatever
-#             frame of BARS a room was painted with, the bars are rejoined as it loads.
+#   Bars      metal bars: a group of bar cells is a cage, with bars only round its outside
+#             (bars_frame), so whatever frame of BARS a room was painted with, the bars are
+#             rejoined as it loads. The player and every enemy (flyers too) are stopped at
+#             those outside bars, from either side: an enemy placed on a bar cell stands
+#             inside the cage, free to move about in it but not out. Projectiles fly through
+#             and enemies see through them. Thin bodies on the BARS physics layer run along
+#             each outside edge (_add_bars_body): bodies' masks include it, projectiles' and
+#             RoomNav's sight checks don't. RoomNav keeps walkers outside from pathing in,
+#             and counts a caged enemy cut off from everything outside its cage.
 #   Teleport  sends whoever steps on it, and any projectile flying over it, to the next
 #             square of the same colour and symbol. It works from TELEPORT_GRACE pixels
 #             outside its square, so feet brushing its edge still go through. The square
@@ -130,6 +133,11 @@ enum Frame {
 	BARS = 86, # To 101
 }
 const BARS_PIECES := 16
+# Pixels thick the barrier along a cage's outside edge is, inside the edge cell. Thin, rather
+# than following the art (whose front and back fences are 8 px tall), so a one-cell cage
+# still has room in it for an enemy's feet.
+const BARS_WALL := 2.0
+const BARS_FRONT_HEIGHT := 8 # Pixels at the bottom of a bars frame its front fence takes up
 # The sides of a cell, in the order of the bars mask's bits.
 const SIDES: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 # Each arrow launcher's frame -> the way it shoots (a Direction).
@@ -296,6 +304,7 @@ var _simon_shown := -1 # The place in _simon_order lit last while showing, so ea
 var _simon_wrong: Variant = null # The tile stepped on wrongly, shown red until _simon_wrong_left runs out
 var _simon_wrong_left := 0.0
 var _launchers: Array[Vector2i] = [] # Cells with an arrow launcher behind them
+var _cage_fronts := {} # Copy of a cage's front fences (Node2D) -> the caged enemy it's drawn over
 var _launch_left := 0.0 # Seconds until the launchers next shoot
 var _simon_glows := {} # Simon says cell -> its copy drawn above the darkness while lit in the show (_add_simon_glow)
 var _bumpers: Array[Vector2i] = [] # Cells with a bumper standing in them
@@ -445,7 +454,7 @@ func avoided_cells() -> Array[Vector2i]:
 			cells.append(cell)
 	return cells
 
-# Cells with metal bars on, which nothing walks through (RoomNav blocks them).
+# Cells with metal bars on: cages, which nothing walks into or out of (RoomNav).
 func bar_cells() -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
 	for cell: Vector2i in painted_cells():
@@ -554,6 +563,8 @@ func _ready() -> void:
 	for cell: Vector2i in bar_cells():
 		_show_frame(cell, bars_frame(cell, func(next: Vector2i) -> bool: return painted(next) == Frame.BARS))
 		_add_bars_body(cell)
+	if !bar_cells().is_empty():
+		_add_cage_fronts.call_deferred() # The room's enemies come after this layer, and aren't ready yet
 	_simon_order.shuffle()
 	_sounds = {
 		"launch": _add_sound(LAUNCH_SOUND, LAUNCH_DB),
@@ -651,17 +662,83 @@ func _add_bumper_body(cell: Vector2i) -> void:
 		_bump_query.collide_with_bodies = true
 		_bump_query.collide_with_areas = false
 
-# A body on the bars layer filling `cell`: it stops the player and enemies, not shots.
+# Each enemy placed inside a cage gets a copy of its cage's front (bottom) fences drawn over
+# it, so it stands inside the cage rather than in front of it. Enemies set their own draw
+# levels as they move (MeleeEnemy, Wizard, Wyrm), so the copy follows its enemy's level each
+# frame (_raise_cage_fronts) and goes on the room after the enemies, which puts it over its
+# enemy at the same level; it sits wherever the enemy does against the player. Called once
+# the room's enemies are ready.
+func _add_cage_fronts() -> void:
+	for child in _room.get_children():
+		var enemy := child as Enemy
+		if enemy == null || enemy.is_queued_for_deletion():
+			continue
+		var cell := _cell_of(enemy.feet_position())
+		if painted(cell) != Frame.BARS:
+			continue
+		var front := Node2D.new()
+		front.name = "CageFront"
+		front.z_as_relative = false # Set to its enemy's own level (_raise_cage_fronts)
+		for caged: Vector2i in _cage_of(cell):
+			if painted(caged + Vector2i.DOWN) == Frame.BARS:
+				continue # Inside the cage: no fence along its bottom
+			var fence := Sprite2D.new()
+			fence.texture = TEXTURE
+			fence.region_enabled = true
+			var frame := get_cell_atlas_coords(0, caged).x
+			fence.region_rect = Rect2(frame * Room.CELL_SIZE, Room.CELL_SIZE - BARS_FRONT_HEIGHT,
+				Room.CELL_SIZE, BARS_FRONT_HEIGHT)
+			fence.position = _room.to_local(to_global(map_to_local(caged))) \
+				+ Vector2(0, (Room.CELL_SIZE - BARS_FRONT_HEIGHT) / 2.0)
+			front.add_child(fence)
+		_room.add_child(front)
+		_cage_fronts[front] = enemy
+	_raise_cage_fronts()
+
+# Keeps each caged enemy's copy of its cage's front fences at the level its sprite is drawn
+# at, and drops the copy once the enemy is gone.
+func _raise_cage_fronts() -> void:
+	for front: Node2D in _cage_fronts.keys():
+		var enemy: Enemy = _cage_fronts[front]
+		if !is_instance_valid(enemy) || enemy.is_queued_for_deletion():
+			_cage_fronts.erase(front)
+			front.queue_free()
+			continue
+		var sprite := enemy.get_node_or_null("AnimatedSprite2D") as CanvasItem
+		front.z_index = enemy.z_index + (sprite.z_index if sprite != null else 0)
+
+# The bar cells joined to `cell`: the whole of its cage.
+func _cage_of(cell: Vector2i) -> Array[Vector2i]:
+	var cage: Array[Vector2i] = [cell]
+	var i := 0
+	while i < cage.size():
+		for side: Vector2i in SIDES:
+			var next := cage[i] + side
+			if painted(next) == Frame.BARS && !cage.has(next):
+				cage.append(next)
+		i += 1
+	return cage
+
+# A thin body on the bars layer along each side of `cell` with no bars next door: the cage's
+# outside. They stop the player and enemies from either side, not shots, and leave the
+# cage's inside free to walk in.
 func _add_bars_body(cell: Vector2i) -> void:
-	var shape := RectangleShape2D.new()
-	shape.size = Vector2.ONE * Room.CELL_SIZE
-	var collision := CollisionShape2D.new()
-	collision.shape = shape
 	var body := StaticBody2D.new()
 	body.collision_layer = 1 << (Constants.Layer.BARS - 1)
 	body.collision_mask = 0
 	body.position = map_to_local(cell)
-	body.add_child(collision)
+	var half := Room.CELL_SIZE / 2.0
+	for side: Vector2i in SIDES:
+		if painted(cell + side) == Frame.BARS:
+			continue
+		var shape := RectangleShape2D.new()
+		# Along the side, the full width of the cell; across it, BARS_WALL thick, inside it.
+		shape.size = Vector2(absi(side.y), absi(side.x)) * Room.CELL_SIZE \
+			+ Vector2(absi(side.x), absi(side.y)) * BARS_WALL
+		var collision := CollisionShape2D.new()
+		collision.shape = shape
+		collision.position = Vector2(side) * (half - BARS_WALL / 2.0)
+		body.add_child(collision)
 	add_child(body)
 
 func _physics_process(delta: float) -> void:
@@ -676,6 +753,7 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	_update_simon(delta)
 	_update_launchers(delta)
+	_raise_cage_fronts()
 	_check_clash(player)
 	for cell: Vector2i in _tiles:
 		_update_tile(cell, delta)

@@ -102,7 +102,7 @@ const SPECIAL_TIPS := {
 	RoomDesign.Cell.POISON: "Poison: drains your time while you stand on it (rolling too). Enemies don't mind it",
 	RoomDesign.Cell.QUICKSAND: "Quicksand: slower walking, rolling and attacking. Stay in it too long and you sink and fall as down a pit; step out to climb back up. Rolling doesn't sink you further. Enemies are only slowed",
 	RoomDesign.Cell.BUMPER: "Bumper: solid, like a rock; knocks whoever runs into it straight back, with no damage",
-	RoomDesign.Cell.BARS: "Metal bars: stop the player and enemies like a wall, but shots fly through and enemies see through them. A group shows bars round its outside",
+	RoomDesign.Cell.BARS: "Metal bars: a cage, with bars round the outside of a group. They stop the player and enemies like a wall, but shots fly through and enemies see through them. An enemy placed on bars stands inside the cage",
 	RoomDesign.Cell.SIMON: "Simon says tile: in a room cleared by switches, they light up in a random order as you come in; step on them in that order to open the doors. A wrong step hurts and shows the order again. Not in a room with switches",
 }
 const TOOL_TABS_HEIGHT := 250.0 # Screen pixels, tabs included; each tab scrolls inside it

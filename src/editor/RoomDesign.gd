@@ -62,15 +62,16 @@ const LAUNCHER_WAYS := {
 	Cell.LAUNCHER_UP: Vector2i.UP,
 }
 # Special tiles an enemy can be placed on: the ones that only change how it moves (and
-# paste, which holds it where it stands; poison, which only drains the player's time; and
-# quicksand, which only slows enemies). Switches still need plain floor.
+# paste, which holds it where it stands; poison, which only drains the player's time;
+# quicksand, which only slows enemies; and metal bars, a cage it stands inside, in the middle
+# of its cell). Switches still need plain floor.
 const ENEMY_GROUND: Array[Cell] = [Cell.SLICK, Cell.SLOW, Cell.FAST, Cell.PASTE,
 	Cell.CONVEYOR_UP, Cell.CONVEYOR_DOWN, Cell.CONVEYOR_LEFT, Cell.CONVEYOR_RIGHT,
 	Cell.LAUNCHER_UP, Cell.LAUNCHER_DOWN, Cell.LAUNCHER_LEFT, Cell.LAUNCHER_RIGHT, Cell.POISON,
-	Cell.QUICKSAND]
+	Cell.QUICKSAND, Cell.BARS]
 # Enemies that fly (Enemy.flies), so they can also be placed over a pit or any special tile
-# but the solid ones, bumpers and metal bars: tiles and traps don't touch them
-# (SpecialTiles._affects), but bumpers and bars stop them.
+# but a bumper, which is solid: tiles and traps don't touch them (SpecialTiles._affects).
+# One over metal bars is caged in them like a walker.
 const FLYING_KINDS: Array[String] = ["wyrm", "wyvern"]
 # Names of the ground an enemy can stand on, in the export's ground: section (one word each).
 const GROUND_NAMES := {Cell.SLICK: "slick", Cell.SLOW: "slow", Cell.FAST: "speed", Cell.PASTE: "paste",
@@ -81,7 +82,7 @@ const GROUND_NAMES := {Cell.SLICK: "slick", Cell.SLOW: "slow", Cell.FAST: "speed
 	Cell.CONVEYOR_LEFT: "conveyor_left", Cell.CONVEYOR_RIGHT: "conveyor_right", Cell.SIMON: "simon",
 	Cell.LAUNCHER_UP: "launcher_up", Cell.LAUNCHER_DOWN: "launcher_down",
 	Cell.LAUNCHER_LEFT: "launcher_left", Cell.LAUNCHER_RIGHT: "launcher_right", Cell.POISON: "poison",
-	Cell.QUICKSAND: "quicksand"}
+	Cell.QUICKSAND: "quicksand", Cell.BARS: "bars"}
 const TELEPORTS: Array[Cell] = [Cell.TELEPORT_1, Cell.TELEPORT_2, Cell.TELEPORT_3, Cell.TELEPORT_4]
 const TELEPORT_NAMES: Array[String] = ["red dot", "blue triangle", "green square", "yellow diamond"]
 
@@ -229,7 +230,7 @@ static func is_walkable(kind: Cell) -> bool:
 # over it, for a flying enemy over a pit or any special tile but a bumper, which is solid.
 static func can_stand_on(kind: String, cell: Cell) -> bool:
 	return cell == Cell.FLOOR || (kind != "switch" && !(kind in TRAP_OBJECTS) && cell in ENEMY_GROUND) \
-		|| (kind in FLYING_KINDS && (cell == Cell.PIT || (is_special(cell) && !(cell in [Cell.BUMPER, Cell.BARS]))))
+		|| (kind in FLYING_KINDS && (cell == Cell.PIT || (is_special(cell) && cell != Cell.BUMPER)))
 
 # Sets the ground on `index`. Ground the object standing there can't stand on knocks it off.
 # Simon says tiles aren't put in a room with switches (placement_problem).
@@ -855,7 +856,7 @@ func to_text() -> String:
 			row += OBJECT_CHARS[objects[index]] if objects.has(index) else CELL_CHARS[get_cell(index)]
 		lines.append(row)
 	lines.append("# The tile under each enemy not on plain floor, by floor cell as column,row: slick, slow,")
-	lines.append("# speed, paste, poison, quicksand or conveyor_up/down/left/right (painted on the SpecialTiles layer under the")
+	lines.append("# speed, paste, poison, quicksand, bars or conveyor_up/down/left/right (painted on the SpecialTiles layer under the")
 	lines.append("# enemy); or, under a wyrm or wyvern flying over it, pit (a pitfall with no floor tile)")
 	lines.append("# or any other special tile:")
 	lines.append("# wires, spikes, cracked, plate, teleporter1-4 or simon.")
