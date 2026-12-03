@@ -301,6 +301,8 @@ var poison_drain := 2.0 # Seconds of the level countdown poison drains per secon
 var quicksand_multiplier := 0.5 # Walk, roll and attack speed on quicksand
 var quicksand_sink_time := 2.5 # Seconds on quicksand (not rolling) before the player goes under and falls
 var quicksand_recover_time := 1.5 # Seconds off quicksand to climb all the way back out from nearly under
+var bumper_knockback := 300.0 # Pixels/sec a bumper knocks the player back (their knockback slows by 300 px/s each second)
+var bumper_enemy_knockback := 200.0 # Pixels/sec a bumper knocks a walking enemy back
 var teleport_glow_range := 20.0 # Pixels from a teleporter's edge at which its destination lights up
 
 # --- Items ---
@@ -593,6 +595,8 @@ const FIELDS := [
 	["Tiles", "quicksand_multiplier", "Quicksand speed x", 0.1, 1, 0.05, "new (SpecialTiles.speed_factor)"],
 	["Tiles", "quicksand_sink_time", "Quicksand time to go under (s)", 0.25, 10, 0.25, "new (SpecialTiles._sink_in_quicksand)"],
 	["Tiles", "quicksand_recover_time", "Quicksand climb back out (s)", 0.1, 10, 0.1, "new (SpecialTiles._sink_in_quicksand)"],
+	["Tiles", "bumper_knockback", "Bumper knockback on player (px/s)", 0, 800, 10, "new (SpecialTiles._bump)"],
+	["Tiles", "bumper_enemy_knockback", "Bumper knockback on enemies (px/s)", 0, 800, 10, "new (SpecialTiles._bump)"],
 	["Tiles", "teleport_glow_range", "Teleporter destination glow range (px)", 0, 200, 4, "new (SpecialTiles._update_glow)"],
 
 	["Goblins", "hobgoblin_contact_reach", "Hobgoblin glint gap to the player (px)", 0, 60, 1, "new (Hobgoblin._run_in)"],

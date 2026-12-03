@@ -351,7 +351,7 @@ versions of the room creator load too, with anything they didn't have left at it
 
 The room creator's **Tiles** tab has slick floor, slow and speed tiles, conveyor belts
 (one for each way), Simon says tiles and four pairs of teleporters; the **Traps** tab has exposed wires, spikes, cracked floor, pressure plates,
-thermal paste, poison, quicksand, arrow launchers and laser spinners. They affect the player and enemies alike. Enemies walk round a trap when the
+thermal paste, poison, quicksand, arrow launchers, laser spinners and bumpers. They affect the player and enemies alike. Enemies walk round a trap when the
 way round is short, but cut across rather than go far out of their way. A roll protects the
 player from spikes and shocks.
 
@@ -370,6 +370,7 @@ player from spikes and shocks.
 | Arrow launcher | A hole in the wall that shoots an arrow straight out across the room every two seconds, starting a second after you come in; every launcher in a room shoots together. The arrows hurt you (not enemies) and break on walls and rocks. It only goes against the room's wall or an inner wall, never in a doorway, facing out of the wall; in a corner, click it again to turn it to the other wall. Taking away the inner wall it's in takes it away too. The floor in front of it is ordinary floor. |
 | Poison | Drains your time while your feet are on it: the level timer runs down an extra two seconds every second (Tuning.poison_drain, F2 Tiles tab), rolling or not, with no flinch or knockback. A green bar over your head, motes rising from your feet, faster bubbling and a quiet repeating bubble sound show it's working. Enemies don't mind it (it's your time it drains), so they walk over it and can be placed on it. You're never put back on it after a fall. |
 | Laser spinner | A post with a laser bar sweeping round it (about one turn every four seconds) that hurts the player and walking enemies whose feet it crosses. A hit knocks you back the way the bar is sweeping and gives you the usual moment of invincibility, as an enemy's hit does. Roll through it to take no damage. The post is solid. In the room creator it's placed like an enemy (one per cell, on plain floor, not counted as an enemy): select it and drag its circle to set how long the bar is (48 px, two cells, to start). Clearing enemies leaves it; clearing tiles takes it away. |
+| Bumper | A round pinball bumper standing in its cell, solid like a rock: enemies path round it and arrows, fireballs and lasers break on it. Run (or roll) into it and it knocks you straight back out from its middle, with no damage, flinch or invincibility; it squashes, lights up and boings. Every touch bounces you, so pressing on into it bounces you again and again. Walking enemies that run into it bounce off too (flying ones pass over). |
 | Teleporter | Sends whoever steps on it, and any arrow, fireball or laser flying over it, to the other square of the same colour and symbol (the next one in reading order, if there are more than two). Step off before using it again. Standing right by one lights up the square it sends to. Going through squashes the square the way it was entered and stretches the far one out. |
 
 Their timings, damage and strengths are in the debug menu's **Tiles** tab (`Tuning.gd`). In a

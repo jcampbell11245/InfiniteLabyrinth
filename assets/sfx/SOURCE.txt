@@ -49,3 +49,6 @@ slime_hit.wav: synthesized for this project (heavily low-passed noise over a sin
 the bubble that repeats while the player stands on poison (SpecialTiles).
 slime_death.wav: synthesized for this project (low-passed noise over a sine falling from 300
 to 60 Hz): a slime dying.
+bumper_boing.wav: movement/roll3.wav (Jump__006 from the CC0 "SFX: The Ultimate 2017 8 bit Mini
+pack" by phoenix1291) run through ffmpeg for this project (pitched to 1.2x, 16 Hz vibrato,
+short double echo, 4500 Hz low-pass, faded out): the boing when something bounces off a bumper.

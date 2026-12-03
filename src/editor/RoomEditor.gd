@@ -80,7 +80,7 @@ const TOOL_TAB_NAMES: Array[String] = ["Tiles", "Traps", "Enemies"]
 # Special tiles that go in the Traps tab; the rest of the cells go in Tiles.
 const TRAP_CELLS: Array[RoomDesign.Cell] = [RoomDesign.Cell.WIRES, RoomDesign.Cell.SPIKES,
 	RoomDesign.Cell.CRACKED, RoomDesign.Cell.PLATE, RoomDesign.Cell.PASTE, RoomDesign.Cell.LAUNCHER_RIGHT,
-	RoomDesign.Cell.POISON, RoomDesign.Cell.QUICKSAND]
+	RoomDesign.Cell.POISON, RoomDesign.Cell.QUICKSAND, RoomDesign.Cell.BUMPER]
 # What each special tile does, shown when hovering its tool.
 const SPECIAL_TIPS := {
 	RoomDesign.Cell.WIRES: "Exposed wires: spark, then shock whoever's on them. Swing into them while live to break them",
@@ -98,6 +98,7 @@ const SPECIAL_TIPS := {
 	RoomDesign.Cell.LAUNCHER_RIGHT: "Arrow launcher: a hole in the wall that shoots an arrow straight out across the room every couple of seconds. Goes against a wall, facing out of it; click one in a corner to turn it to the other wall",
 	RoomDesign.Cell.POISON: "Poison: drains your time while you stand on it (rolling too). Enemies don't mind it",
 	RoomDesign.Cell.QUICKSAND: "Quicksand: slower walking, rolling and attacking. Stay in it too long and you sink and fall as down a pit; step out to climb back up. Rolling doesn't sink you further. Enemies are only slowed",
+	RoomDesign.Cell.BUMPER: "Bumper: solid, like a rock; knocks whoever runs into it straight back, with no damage",
 	RoomDesign.Cell.SIMON: "Simon says tile: in a room cleared by switches, they light up in a random order as you come in; step on them in that order to open the doors. A wrong step hurts and shows the order again. Not in a room with switches",
 }
 const TOOL_TABS_HEIGHT := 250.0 # Screen pixels, tabs included; each tab scrolls inside it
@@ -160,6 +161,7 @@ const TOOLS := [
 	["Poison", "cell", RoomDesign.Cell.POISON],
 	["Quicksand", "cell", RoomDesign.Cell.QUICKSAND],
 	["Laser Spinner", "object", "laser_spinner"],
+	["Bumper", "cell", RoomDesign.Cell.BUMPER],
 	["Goblin", "object", "goblin"],
 	["Troll", "object", "troll"],
 	["Orc", "object", "orc"],

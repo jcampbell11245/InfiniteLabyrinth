@@ -64,6 +64,13 @@ extends TileMap
 #             it they climb back out over Tuning.quicksand_recover_time; a roll neither sinks
 #             nor lifts them. How far under they are is per body, not per cell, so a stretch
 #             of it sinks them as one. Enemies are only slowed (they walk round it when they can).
+#   Bumper    a round pinball bumper standing in its cell, solid like a rock (RoomNav finds it
+#             blocked, and projectiles break on it). Whoever runs into it, rolling or not, is
+#             knocked straight back out from its middle: the player at Tuning.bumper_knockback
+#             through their usual knockback, with no damage, flinch or invincibility, and enemies
+#             that walk at Tuning.bumper_enemy_knockback. One touch is one bounce; touching it
+#             again once clear bounces again. It squashes the way it was hit, lights up for
+#             BUMPER_LIT_TIME and boings.
 #   Teleport  sends whoever steps on it, and any projectile flying over it, to the next
 #             square of the same colour and symbol. It works from TELEPORT_GRACE pixels
 #             outside its square, so feet brushing its edge still go through. The square
@@ -111,6 +118,7 @@ enum Frame {
 	# Columns 118 to 129 are quicksand's: the still frame, then the rest of its ripple loop.
 	QUICKSAND = 118,
 	QUICKSAND_2 = 119, # To 125
+	BUMPER = 110, BUMPER_LIT, # Columns 112-117 are kept for more bumper art
 }
 # Each arrow launcher's frame -> the way it shoots (a Direction).
 const LAUNCHERS := {
@@ -238,6 +246,18 @@ const STRETCH_SHIFT := 2.0
 const SQUISH_IN_TIME := 0.06
 const SQUISH_HOLD := 0.05
 const SQUISH_TIME := 0.5
+# Bumpers: the solid circle in the middle of the cell (pixels), how near a body must come to
+# count as touching it, how long it stays lit after a bump, and the most bodies one bump check
+# finds at once.
+const BUMPER_RADIUS := 9.0
+const BUMPER_TOUCH_SLACK := 1.0
+const BUMPER_LIT_TIME := 0.2
+const BUMPER_MAX_BODIES := 8
+const BUMPER_SPARK := Color(1.0, 0.85, 0.4)
+const BUMP_SOUND := preload("res://assets/sfx/bumper_boing.wav")
+const BUMP_DB := -6.0
+# Physics layers whose bodies bounce off bumpers: the player's and the enemies'.
+const BUMPER_BOUNCE_MASK := (1 << (Constants.Layer.PLAYER - 1)) | (1 << (Constants.Layer.ENEMY - 1))
 
 var _room: Room
 # Cell -> {frame: Frame it was painted with, phase: Phase, left: seconds in the phase,
@@ -266,6 +286,8 @@ var _simon_wrong_left := 0.0
 var _launchers: Array[Vector2i] = [] # Cells with an arrow launcher behind them
 var _launch_left := 0.0 # Seconds until the launchers next shoot
 var _simon_glows := {} # Simon says cell -> its copy drawn above the darkness while lit in the show (_add_simon_glow)
+var _bumpers: Array[Vector2i] = [] # Cells with a bumper standing in them
+var _bump_query: PhysicsShapeQueryParameters2D # Finds the bodies touching a bumper (_bodies_against)
 
 # `first`, then the `count` - 1 frames from `rest_from` on: a loop for ANIMATIONS.
 static func _loop(first: int, rest_from: int, count: int) -> Array:
@@ -337,6 +359,9 @@ static func is_poison(frame: int) -> bool:
 
 static func is_launcher(frame: int) -> bool:
 	return LAUNCHERS.has(frame)
+
+static func is_bumper(frame: int) -> bool:
+	return frame == Frame.BUMPER
 
 static func is_teleport(frame: int) -> bool:
 	return frame >= Frame.TELEPORT_1 && frame <= Frame.TELEPORT_4
@@ -488,6 +513,9 @@ func _ready() -> void:
 			_simon_glows[cell] = _add_simon_glow()
 		elif is_launcher(frame):
 			_launchers.append(cell)
+		elif frame == Frame.BUMPER:
+			_bumpers.append(cell)
+			_add_bumper_body(cell)
 	_simon_order.shuffle()
 	_sounds = {
 		"launch": _add_sound(LAUNCH_SOUND, LAUNCH_DB),
@@ -501,6 +529,7 @@ func _ready() -> void:
 		"stretch": _add_sound(PASTE_STRETCH_SOUND, PASTE_DB),
 		"snap": _add_sound(PASTE_SNAP_SOUND, PASTE_DB),
 		"poison": _add_sound(POISON_SOUND, POISON_DB),
+		"bump": _add_sound(BUMP_SOUND, BUMP_DB),
 	}
 	_glow = _add_glow_sprite()
 	_fx = SpecialTilesFx.new()
@@ -562,6 +591,28 @@ func _add_hole_body(cell: Vector2i) -> void:
 	add_child(body)
 	_holes[cell] = collision
 
+# A solid circle in the middle of a bumper's cell, on the walls' and rocks' layer, so bodies
+# stop against it, projectiles break on it and RoomNav finds the cell blocked.
+func _add_bumper_body(cell: Vector2i) -> void:
+	var shape := CircleShape2D.new()
+	shape.radius = BUMPER_RADIUS
+	var collision := CollisionShape2D.new()
+	collision.shape = shape
+	var body := StaticBody2D.new()
+	body.collision_layer = 1 << (Constants.Layer.GENERAL - 1)
+	body.collision_mask = 0
+	body.position = map_to_local(cell)
+	body.add_child(collision)
+	add_child(body)
+	if _bump_query == null:
+		var reach := CircleShape2D.new()
+		reach.radius = BUMPER_RADIUS + BUMPER_TOUCH_SLACK
+		_bump_query = PhysicsShapeQueryParameters2D.new()
+		_bump_query.shape = reach
+		_bump_query.collision_mask = BUMPER_BOUNCE_MASK
+		_bump_query.collide_with_bodies = true
+		_bump_query.collide_with_areas = false
+
 func _physics_process(delta: float) -> void:
 	var player := Game.player
 	if player == null || player.current_room != _room.room_id || player.in_transition:
@@ -589,6 +640,7 @@ func _physics_process(delta: float) -> void:
 		if _affects(enemy):
 			_affect(enemy, enemy.feet_position(), delta)
 			seen[enemy.get_instance_id()] = true
+	_update_bumpers()
 	_show_plates()
 	_fx.step(delta)
 	# Projectiles live on the room or the overworld; only those over this room's floor count.
@@ -835,7 +887,7 @@ func _record(body: Node2D) -> Dictionary:
 			paste_free_until = 0.0, arrived = null,
 			stretching = false, snapped = false, snaps = 0, rolls = 0, was_rolling = false,
 			strain = 0.0, hauling = false, edges = 0, on_simon = null, poison_sound = 0.0, sunk = 0.0,
-			in_quicksand = false}
+			in_quicksand = false, bumping = {}}
 	return _bodies[id]
 
 # --- Paste, asked about from outside (Player, Enemy and tests) ---
@@ -1038,6 +1090,62 @@ func _check_clash(player: Player) -> void:
 			Juice.shake(Juice.SHAKE_MEDIUM)
 			return
 
+# --- Bumpers ---
+
+# Bounces whoever has just come up against a bumper. A body pressed against one stays
+# touching it, so it bounces only on the frame it first touches (its record's `bumping`
+# holds the bumpers it touched last frame); once clear, the next touch bounces it again.
+func _update_bumpers() -> void:
+	if _bumpers.is_empty():
+		return
+	var touching := {} # Instance id -> {bumper cell: true}
+	for cell in _bumpers:
+		for body in _bodies_against(cell):
+			var record := _record(body)
+			if !record.bumping.has(cell):
+				_bump(body, cell)
+			var cells: Dictionary = touching.get_or_add(body.get_instance_id(), {})
+			cells[cell] = true
+	for id: int in _bodies:
+		_bodies[id].bumping = touching.get(id, {})
+
+# The player (unless hidden, as after a fall) and the walking enemies touching the bumper on
+# `cell`. Flying enemies pass over it, as over every floor tile (_affects).
+func _bodies_against(cell: Vector2i) -> Array[CharacterBody2D]:
+	var bodies: Array[CharacterBody2D] = []
+	_bump_query.transform = Transform2D(0, _centre(cell))
+	for hit in get_world_2d().direct_space_state.intersect_shape(_bump_query, BUMPER_MAX_BODIES):
+		var player := hit.collider as Player
+		if (player != null && player.visible) || _affects(hit.collider as Enemy):
+			bodies.append(hit.collider)
+	return bodies
+
+# Knocks `body` straight out from the bumper on `cell`, through its own knockback (so the
+# player isn't hurt, doesn't flinch and isn't made invincible), and the bumper springs.
+func _bump(body: CharacterBody2D, cell: Vector2i) -> void:
+	var player := body as Player
+	var feet := body.global_position + Player.FEET if player != null else (body as Enemy).feet_position()
+	var away := (feet - _centre(cell)).normalized()
+	if away == Vector2.ZERO: # Dead centre, which a solid bumper shouldn't allow: out the front
+		away = Vector2.DOWN
+	if player != null:
+		player.knockback = away * Tuning.bumper_knockback
+	else:
+		(body as Enemy).knockback = away * Tuning.bumper_enemy_knockback
+	_squish(cell, -away, true, Frame.BUMPER_LIT)
+	var lit: Sprite2D = _squishes[cell]
+	lit.create_tween().tween_callback(_unlight.bind(lit)).set_delay(BUMPER_LIT_TIME)
+	Juice.burst(self, _centre(cell) + away * BUMPER_RADIUS, BUMPER_SPARK, 6, 50.0, away, 1.0, 0.25)
+	Juice.play(_sounds.bump, 0.1)
+
+# A bumper's springing sprite goes back to its resting art.
+func _unlight(sprite: Sprite2D) -> void:
+	sprite.region_rect = Rect2(Frame.BUMPER * Room.CELL_SIZE, 0, Room.CELL_SIZE, Room.CELL_SIZE)
+
+# The bumpers' cells, for the tests.
+func bumper_cells() -> Array[Vector2i]:
+	return _bumpers.duplicate()
+
 # Moves `body` so that `feet` (the point of it that stands on tiles) lands in the middle of
 # where `cell` sends things. False if `cell` has no partner, so nothing happened.
 func _teleport(body: Node2D, record: Dictionary, cell: Vector2i, feet: Vector2) -> bool:
@@ -1075,12 +1183,14 @@ func _travel_direction(body: Node2D, cell: Vector2i, feet: Vector2) -> Vector2:
 
 # The teleporter on `cell` squashes along `travel`, pushed the way it was entered, and
 # springs back; the square it sends to (`entered` false) stretches out the same way, as
-# if pushed out of. Shown on a sprite over the cell, which isn't drawn meanwhile.
-func _squish(cell: Vector2i, travel: Vector2, entered: bool) -> void:
+# if pushed out of. Shown on a sprite over the cell, which isn't drawn meanwhile, drawn with
+# `frame` (a bumper lights up) or, if it's -1, with what the cell is painted.
+func _squish(cell: Vector2i, travel: Vector2, entered: bool, frame := -1) -> void:
 	if _squishes.has(cell): # Still springing back from the last one
 		var old: Sprite2D = _squishes[cell]
 		old.queue_free()
-	var frame := painted(cell)
+	if frame < 0:
+		frame = painted(cell)
 	var sprite := Sprite2D.new()
 	sprite.texture = TEXTURE
 	sprite.region_enabled = true
