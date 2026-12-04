@@ -423,6 +423,24 @@ menu and art changes without playing:
 "$GODOT" --path . -s res://tools/screenshot.gd -- /tmp/shot dialogue   # plus his greeting, typing and done
 ```
 
+### Exploratory playtests
+
+`tools/playtest/` has a bot that plays a floor through the normal controls (fighting,
+parrying, rolling, shooting, using items, walking room to room) while watching for things
+that should never happen: errors, softlocks, the player or enemies outside their room or
+inside walls, slow motion or pauses that never end. It records notable moments (hits,
+parries, kills, rooms unlocking, deaths) with screenshots when run in a window, and never
+writes your save file. Options are listed at the top of `playtest.gd`.
+
+```bash
+"$GODOT" --headless --path . -s res://tools/playtest/playtest.gd -- out=/tmp/pt seconds=120 floor=3
+tools/playtest/batch.sh /tmp/pt 1 120   # one round: four headless runs and one windowed, in parallel
+```
+
+Each run writes `summary.md`, `report.json` and `events.log` to its folder. The
+**playtest** skill (`.claude/skills/playtest/`) has an agent run rounds of these, judge
+the moments and screenshots against how the game should behave, and list what it found.
+
 ## Exporting builds
 
 `export_presets.cfg` has presets for Windows (64 and 32 bit), Linux (64 and 32 bit) and
@@ -497,8 +515,8 @@ src/editor/    room creator (RoomEditor), its design model and export (RoomDesig
 src/ui/        HUD widgets (timer, counters, minimap, item bar) and menus (title, boot,
                pause, shop, game over); OptionsPanel holds the audio and controls pages
 src/audio/     enemy death sound players
-tools/         smoke test, test runner and tests, check script, screenshot tool
+tools/         smoke test, test runner and tests, check script, screenshot tool, playtest bot
 .github/       pull request checks (workflows) and the Godot setup they share
-.claude/       the make-change skill agents follow
+.claude/       the skills agents follow (make-change, make-release, review-pr, playtest)
 room_designs/  room creator exports waiting to become room scenes
 ```
