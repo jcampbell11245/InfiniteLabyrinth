@@ -455,7 +455,9 @@ func _end_attack(lag: float, rooted := false, follow_up := true) -> void:
 	_dashing = false
 	_dash_left = 0.0
 	_breath_timer.stop()
-	_hitbox.disabled = true
+	# Deferred: a parried fireball handed to a pilot ends the attack from inside the sword's
+	# physics callback, where Godot won't switch a shape off.
+	_hitbox.set_deferred("disabled", true)
 	_play("idle")
 	_recover_rooted = rooted
 	if lag > 0:
