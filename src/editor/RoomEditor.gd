@@ -1289,7 +1289,7 @@ func _icon_button(grid: GridContainer, i: int) -> Button:
 	if TOOLS[i][2] is String && TOOLS[i][2] == "laser_spinner":
 		button.tooltip_text = "Laser spinner: a laser bar sweeps round the post, hurting the player and enemies it crosses (roll through it). Select it and drag its circle to set the bar's length"
 	if TOOLS[i][2] is String && TOOLS[i][2] == "spike_slider":
-		button.tooltip_text = "Spike slider: a spiked block that slides back and forth in a line, turning round at walls, rocks and pits, and hurts whoever it touches (roll through it). Select it and use the Facing buttons to set which way it sets off"
+		button.tooltip_text = "Spike slider: a spiked block that slides back and forth in a line, turning round at walls and rocks (it slides over pits, and can be placed on one), and hurts whoever it touches (roll through it). Select it and use the Facing buttons to set which way it sets off"
 	if TOOLS[i][1] == "cell":
 		var kind: RoomDesign.Cell = TOOLS[i][2]
 		if SPECIAL_TIPS.has(kind):

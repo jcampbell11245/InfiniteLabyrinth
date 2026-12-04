@@ -3,9 +3,9 @@ extends Node2D
 
 # A trap: a spiked block that slides back and forth along a straight line at
 # Tuning.slider_speed, turning straight round (180 degrees) when it runs into a wall, an
-# inner wall, a rock, a laser spinner's post or anything else solid. It treats the edge of a
-# pit (or of cracked floor that has given way) the same, so it never falls in. Its art
-# doesn't change as it turns.
+# inner wall, a rock, a laser spinner's post or anything else solid. Pits (and cracked floor
+# that has given way) don't stop it: it slides straight over them as if they were floor, so
+# it can sweep across a gap the player has to cross. Its art doesn't change as it turns.
 #
 # Touching it (anywhere their hurtbox meets it, as with an enemy's swing, not just their
 # feet) hurts the player (Tuning.slider_damage), unless they're rolling, which carries
@@ -15,7 +15,7 @@ extends Node2D
 # solid: it hurts rather than blocks.
 #
 # The room creator places it as an object (RoomDesign "spike_slider") in the middle of a
-# floor cell, and its Up/Down/Left/Right facing buttons set which way it sets off
+# floor or pit cell, and its Up/Down/Left/Right facing buttons set which way it sets off
 # (starting_direction). It only moves while the player is in its room, as the floor's traps
 # only run then.
 
@@ -23,9 +23,9 @@ const HALF := 11.0 # Pixels from its middle to the tips of its spikes (the sprit
 # Pixels from its middle, each way, that it hurts: the player's hurtbox overlapping that
 # square, or an enemy's feet inside it.
 const HIT_HALF := 10.0
-# Physics layers that turn it: walls, rocks and posts, and wall tops. Pits are found from
-# the floor itself (Room.is_floor_at), so it turns at their edge rather than at their trimmed
-# collision.
+# Physics layers that turn it: walls, rocks and posts, and wall tops. Pits aren't among
+# them, so it passes over pits; the floor's edge (Room.is_inside_floor) turns it at walls
+# and doorways.
 const SOLID_MASK := (1 << (Constants.Layer.GENERAL - 1)) | (1 << (Constants.Layer.TOP_TILES - 1)) \
 	| (1 << (Constants.Layer.BARS - 1)) # Metal bars stop it, as they stop the player and enemies
 const PROBE_DEPTH := 2.0 # Pixels; how far ahead of its spikes it looks for something solid
@@ -77,10 +77,10 @@ func _slide(delta: float) -> void:
 	global_position += step
 
 # True when a block with its middle at `centre`, sliding `way`, would have its leading
-# spikes off the floor (a wall, a doorway, a pit) or in something solid.
+# spikes off the floor's square (a wall, a doorway) or in something solid. A pit isn't either.
 func blocked(centre: Vector2, way: Vector2) -> bool:
 	var lead := centre + way * HALF
-	if !_room.is_floor_at(lead + way):
+	if !_room.is_inside_floor(lead + way):
 		return true
 	var shape := RectangleShape2D.new()
 	shape.size = Vector2(PROBE_DEPTH, PROBE_WIDTH) if way.x != 0 else Vector2(PROBE_WIDTH, PROBE_DEPTH)
