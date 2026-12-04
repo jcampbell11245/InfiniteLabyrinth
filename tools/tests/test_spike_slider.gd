@@ -1,7 +1,7 @@
 extends "res://tools/tests/test_case.gd"
 
 # Spike sliders (SpikeSlider): spiked blocks placed in the room creator that slide back and
-# forth in a line, turning round at walls, rocks and pits, and hurt what they touch. Each
+# forth in a line, turning round at walls and rocks (not pits), and hurt what they touch. Each
 # test builds a room from a RoomDesign, as the room creator's play-test does.
 
 # Plays `design` as a one-room floor, as the room creator's Play button does.
@@ -45,6 +45,10 @@ func test_spike_sliders_in_the_room_creator() -> void:
 	design.set_cell(Vector2i(3, 3), RoomDesign.Cell.SLICK)
 	design.set_object(Vector2i(3, 3), "spike_slider")
 	expect_equal(design.get_cell(Vector2i(3, 3)), RoomDesign.Cell.FLOOR, "it stands on plain floor")
+	design.set_cell(Vector2i(5, 5), RoomDesign.Cell.PIT)
+	design.set_object(Vector2i(5, 5), "spike_slider")
+	expect_equal(design.get_cell(Vector2i(5, 5)), RoomDesign.Cell.PIT, "or over a pit")
+	expect_equal(design.count("spike_slider"), 2, "placed there")
 	expect_equal(design.enemy_count(), 0, "it isn't an enemy to beat")
 	expect(!RoomDesign.has_circle("spike_slider"), "it has no circle to drag")
 	expect(RoomDesign.can_face("spike_slider"), "the facing buttons set its direction")
@@ -59,7 +63,8 @@ func test_spike_sliders_in_the_room_creator() -> void:
 	expect(text.contains("\n3,3 up\n") && text.contains("\n8,8 left\n"), "its facing goes in the export")
 	var copy := RoomDesign.new()
 	expect_equal(copy.read_text(text), "", "exports and reads back")
-	expect_equal(copy.count("spike_slider"), 3, "every slider comes back")
+	expect_equal(copy.count("spike_slider"), 4, "every slider comes back")
+	expect_equal(copy.get_cell(Vector2i(5, 5)), RoomDesign.Cell.PIT, "the one on a pit still over it")
 	expect_equal(copy.facing_at(Vector2i(3, 3)), Direction.UP, "facing up")
 	expect_equal(copy.facing_at(Vector2i(8, 8)), Direction.LEFT, "facing left")
 	expect_equal(copy.facing_at(Vector2i(10, 2)), Direction.RIGHT, "facing right")
@@ -67,7 +72,7 @@ func test_spike_sliders_in_the_room_creator() -> void:
 	auto.read_text(text.replace("\n3,3 up\n", "\n3,3 auto\n"))
 	expect_equal(auto.facing_at(Vector2i(3, 3)), Direction.RIGHT, "an auto in a file isn't accepted")
 	copy.clear_enemies()
-	expect_equal(copy.count("spike_slider"), 3, "clearing enemies leaves it")
+	expect_equal(copy.count("spike_slider"), 4, "clearing enemies leaves it")
 	copy.clear_tiles()
 	expect_equal(copy.count("spike_slider"), 0, "clearing tiles takes it")
 
@@ -98,31 +103,51 @@ func test_spike_slider_moves_and_turns_at_walls() -> void:
 	expect(lowest > bottom - 3.0 && lowest <= bottom, "at the last cell's middle (got to %s, middle %s)" % [lowest, bottom])
 	expect(slider_at(room, slider).y < lowest - 10.0, "and is on its way back")
 
-# Rocks and pits turn it too: it never falls in.
-func test_spike_slider_turns_at_rocks_and_pits() -> void:
+# A rock turns it, but a pit doesn't: it slides over the pit to the wall beyond.
+func test_spike_slider_turns_at_rocks_but_slides_over_pits() -> void:
 	var tuning := autoload("Tuning")
 	tuning.slider_speed = 120.0
 	var design := RoomDesign.new()
 	design.set_cell(Vector2i(9, 4), RoomDesign.Cell.STALAGMITE)
 	design.set_object(Vector2i(6, 4), "spike_slider")
+	design.set_facing(Vector2i(6, 4), Direction.LEFT)
 	design.set_cell(Vector2i(3, 4), RoomDesign.Cell.PIT)
 	var room: Room = await boot_design(design)
 	stand_on(room, Vector2i(0, 12))
 	var slider := slider_in(room)
-	var turns := 0
-	var way := slider.direction
+	reset(room, slider, Vector2i(6, 4))
 	var lowest := INF
 	var highest := -INF
 	for i in 180:
 		await tree.physics_frame
-		if slider.direction != way:
-			turns += 1
-			way = slider.direction
 		lowest = minf(lowest, slider_at(room, slider).x)
 		highest = maxf(highest, slider_at(room, slider).x)
-	expect(turns >= 2, "it turns at the rock and at the pit (%d turns)" % turns)
 	expect(highest <= RoomDesign.cell_centre(Vector2i(8, 4)).x + 0.5, "never into the rock (%s)" % highest)
-	expect(lowest >= RoomDesign.cell_centre(Vector2i(4, 4)).x - 0.5, "nor over the pit (%s)" % lowest)
+	expect(highest > RoomDesign.cell_centre(Vector2i(8, 4)).x - 3.0, "turning right by it (%s)" % highest)
+	expect(lowest < RoomDesign.cell_centre(Vector2i(0, 4)).x + 3.0,
+		"over the pit to the west wall (%s)" % lowest)
+
+# Placed on a pit, it slides off over the floor and back across the pit, wall to wall.
+func test_spike_slider_placed_on_a_pit() -> void:
+	var tuning := autoload("Tuning")
+	tuning.slider_speed = 120.0
+	var design := RoomDesign.new()
+	for x in range(4, 9):
+		design.set_cell(Vector2i(x, 6), RoomDesign.Cell.PIT)
+	design.set_object(Vector2i(6, 6), "spike_slider")
+	var room: Room = await boot_design(design)
+	stand_on(room, Vector2i(0, 12))
+	var slider := slider_in(room)
+	reset(room, slider, Vector2i(6, 6))
+	var lowest := INF
+	var highest := -INF
+	for i in 240:
+		await tree.physics_frame
+		lowest = minf(lowest, slider_at(room, slider).x)
+		highest = maxf(highest, slider_at(room, slider).x)
+	var last := RoomDesign.SIZE - 1
+	expect(highest > RoomDesign.cell_centre(Vector2i(last, 6)).x - 3.0, "out to the east wall (%s)" % highest)
+	expect(lowest < RoomDesign.cell_centre(Vector2i(0, 6)).x + 3.0, "and back over the pit to the west (%s)" % lowest)
 
 # Standing just below it, the player's body is over the block though their feet aren't on
 # it: that's a hit too, as an enemy's swing would be. Clear of it, it isn't.
