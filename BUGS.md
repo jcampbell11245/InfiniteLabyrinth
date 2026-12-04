@@ -4,6 +4,10 @@
 
 ## Fixed
 
+- A goblin pilot riding a wyrm or wyvern was still treated as standing on the floor: a
+  conveyor belt under it carried it off its seat (it snapped back each frame), and spikes,
+  shocks, quicksand or crumbling floor under the dragon could hurt or drop it. A pilot now
+  counts as flying while its mount does, so floor tiles leave it alone like the dragon.
 - An arrow shot left or right while standing right under a wall (the top wall, or the
   underside of an inner wall) broke the moment it appeared: it spawned at the player's
   origin, above their feet and inside the wall's art, and any wall its hitbox touched broke

@@ -633,6 +633,34 @@ func test_conveyors_carry_enemies_up_to_walls() -> void:
 	expect_near(goblin.global_position.x, at_wall.x, 0.5, "and stops at the wall")
 	expect(room.floor_rect.has_point(room.to_local(goblin.feet_position())), "still in the room")
 
+# Flying enemies pass over conveyors, as over every floor tile, and so does a pilot riding one.
+func test_conveyors_leave_flying_enemies_alone() -> void:
+	autoload("Tuning").pilot_spawn_chance = 0.0
+	var design := RoomDesign.new()
+	for x in range(2, 15):
+		for y in [2, 3, 4, 7, 8, 9, 10]: # Under the pilot's feet too, wherever its seat puts them
+			design.set_cell(Vector2i(x, y), RoomDesign.Cell.CONVEYOR_RIGHT)
+	design.set_object(Vector2i(5, 3), "wyrm")
+	design.set_object(Vector2i(5, 9), "wyvern")
+	design.set_pilot(Vector2i(5, 9), true)
+	var room: Room = await boot_design(design)
+	stand_on(room, Vector2i(0, 0))
+	await physics_frames(2) # The wyvern's pilot climbs on
+	var tuning := autoload("Tuning")
+	tuning.set_value("freeze_enemies", true) # Their AI stays out of it
+	var starts := {}
+	for child in room.get_children():
+		var enemy := child as Enemy
+		if enemy != null:
+			enemy.process_mode = Node.PROCESS_MODE_INHERIT
+			enemy.set_physics_process(false)
+			starts[enemy] = enemy.global_position
+	expect_equal(starts.size(), 3, "a wyrm, a wyvern and its pilot")
+	await physics_frames(20)
+	for enemy: Enemy in starts:
+		expect_near(enemy.global_position.distance_to(starts[enemy]), 0.0, 0.01,
+			"%s stays put over the belt" % enemy.name)
+
 # The belt's chevrons scroll through its frames, and it still counts as what it was painted.
 func test_conveyors_scroll_and_keep_their_kind() -> void:
 	var seen := {}

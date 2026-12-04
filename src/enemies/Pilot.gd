@@ -276,6 +276,11 @@ func _fit_slash_to_facing() -> void:
 	rect.size.x = far - _slash_near
 	hitbox.position.x = (_slash_near + far) / 2
 
+# Riding a dragon, it's in the air with it: conveyors, traps and the rest of the floor's tiles
+# pass under it as they do under its mount (SpecialTiles._affects).
+func flies() -> bool:
+	return is_instance_valid(mount) && mount.flies()
+
 func die() -> void:
 	if is_instance_valid(mount) && mount.rider == self:
 		mount.rider = null
