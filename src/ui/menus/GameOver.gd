@@ -28,6 +28,8 @@ func _on_player_died() -> void:
 
 	await get_tree().create_timer(SHOW_TIME).timeout
 	visible = false
+	# Lost only now, so the item bar doesn't empty behind the card the moment you die.
+	Game.discard_items()
 	if testing:
 		Game.overworld.leave_test()
 		return

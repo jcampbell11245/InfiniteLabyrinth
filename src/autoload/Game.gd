@@ -66,10 +66,8 @@ func unregister(world: Overworld) -> void:
 		camera_rig = null
 		camera = null
 
-func _ready() -> void:
-	player_died.connect(discard_items)
-
-# Every unused item is lost when the player dies.
+# Every unused item is lost when the player dies. GameOver calls this once its card has
+# been shown, so the bar keeps showing them until then.
 func discard_items() -> void:
 	items.clear()
 	items_changed.emit()

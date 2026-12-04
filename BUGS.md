@@ -4,6 +4,14 @@
 
 ## Fixed
 
+- Parrying the fireball of a wyrm or wyvern with a goblin pilot logged "Can't change this
+  state while flushing queries" (Wyrm.gd `_end_attack`). Handing the last hit to the pilot
+  ends the attack from inside the sword's physics callback, where Godot refuses to switch
+  the bite's hitbox off. It is now switched off deferred.
+- Held items vanished from the item bar the moment the player died, while the Game Over card
+  was still showing. They're still lost on death, but now only once the card has been shown
+  (`GameOver` calls `Game.discard_items`).
+
 - A goblin pilot riding a wyrm or wyvern was still treated as standing on the floor: a
   conveyor belt under it carried it off its seat (it snapped back each frame), and spikes,
   shocks, quicksand or crumbling floor under the dragon could hurt or drop it. A pilot now
