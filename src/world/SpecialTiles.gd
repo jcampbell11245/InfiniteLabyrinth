@@ -1025,7 +1025,7 @@ func _record(body: Node2D) -> Dictionary:
 			paste_free_until = 0.0, arrived = null,
 			stretching = false, snapped = false, snaps = 0, rolls = 0, was_rolling = false,
 			strain = 0.0, hauling = false, edges = 0, on_simon = null, poison_sound = 0.0, sunk = 0.0,
-			in_quicksand = false, bumping = {}}
+			in_quicksand = false, bumping = {}, centring = null}
 	return _bodies[id]
 
 # --- Paste, asked about from outside (Player, Enemy and tests) ---
@@ -1133,8 +1133,13 @@ func _carry_on_conveyor(body: CharacterBody2D, record: Dictionary, cell: Vector2
 	if direction == Vector2.ZERO || record.stuck != null || !body.can_process():
 		return
 	var step := Tuning.conveyor_speed * delta
-	if body.move_and_collide(direction * step) != null:
-		_centre_on_belt(body, direction, cell, feet, step)
+	if record.centring != cell:
+		record.centring = null # Off the square it was centring on
+	if record.centring != null && !_centre_on_belt(body, direction, cell, feet, step):
+		record.centring = null # On the middle line
+	if body.move_and_collide(direction * step) != null && record.centring == null \
+			&& _centre_on_belt(body, direction, cell, feet, step):
+		record.centring = cell
 	var player := body as Player
 	if player != null && player.rolling.time_left == 0 \
 			&& !_room.is_floor_at(player.global_position + Player.FEET):
@@ -1142,15 +1147,18 @@ func _carry_on_conveyor(body: CharacterBody2D, record: Dictionary, cell: Vector2
 
 # Where a belt turns beside a wall, feet reach the turning square while the body's collision
 # box still hangs over the wall's corner, so the new way pushes it straight into that corner.
-# Blocked, a belt slides the body across itself toward its middle line (as far as it would
-# have carried it) until the box clears the corner. Already on the middle line, it's a real
-# wall ahead and nothing moves.
+# Blocked, a belt slides the body across itself toward its middle line, as fast as it carries
+# things, and (record.centring) keeps sliding it there in one go even once the corner is
+# cleared, so it doesn't stop just clear of the wall and need another nudge at the next turn.
+# Returns whether the body was off the middle line; on it, a block is a real wall ahead.
 func _centre_on_belt(body: CharacterBody2D, direction: Vector2, cell: Vector2i, feet: Vector2,
-		step: float) -> void:
+		step: float) -> bool:
 	var across := _centre(cell) - feet
 	across -= direction * across.dot(direction) # Only the part across the belt
-	if across.length() > BELT_CENTRED:
-		body.move_and_collide(across.limit_length(step))
+	if across.length() <= BELT_CENTRED:
+		return false
+	body.move_and_collide(across.limit_length(step))
+	return true
 
 # What the tile on `cell` does to `body`, whose feet are on it (just `entered`, or still).
 # A roll keeps the player from spikes, shocks and paste.

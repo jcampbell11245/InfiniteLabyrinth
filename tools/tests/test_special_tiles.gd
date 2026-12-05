@@ -625,6 +625,9 @@ func test_conveyors_carry_the_player_round_turns_beside_walls() -> void:
 	await physics_frames(360) # Six seconds: 3 cells right and 6 down take about four
 	var feet := feet_index(room)
 	expect(feet.x == 6 && feet.y >= 7, "carried round the turn and down (feet on %s)" % feet)
+	# Slid all the way to the belt's middle in one go, not just clear of the corner.
+	var middle := room.to_global(RoomDesign.cell_centre(Vector2i(6, 0))).x
+	expect_near(player().global_position.x + Player.FEET.x, middle, 1.0, "on the belt's middle line")
 
 # The play-test can start the player on a belt or ice when that's what's by the left door,
 # but not on a tile that hurts or traps them.
