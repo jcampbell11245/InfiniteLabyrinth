@@ -174,6 +174,7 @@ const CONVEYOR_STEP := 3.0 # Pixels its art moves from one frame to the next
 const BELT_CENTRED := 0.5 # Pixels off a belt's middle line that count as on it (_centre_on_belt)
 const WALK_THRESHOLD := 1.0 # Px/s of a body's own velocity that counts as walking (not lined up on turns)
 const HEAD_ON := 0.7 # How squarely (cosine) a belt must run into a wall to be caught, not graze it
+const BELT_EDGE_REACH := 4.0 # Px feet may be pressed into a wall past a belt and still ride it (_belt_cell)
 # Frames that loop while shown, ANIMATION_FPS a second: the first frame -> the whole loop.
 static var ANIMATIONS := {
 	Frame.WIRES_SPARK: [Frame.WIRES_SPARK, Frame.WIRES_SPARK_2, Frame.WIRES_SPARK_3,
@@ -1160,7 +1161,7 @@ func _carry_on_conveyor(body: CharacterBody2D, record: Dictionary, cell: Vector2
 	if player != null && player.rolling.time_left == 0 \
 			&& _room.is_inside_floor(player.global_position + Player.FEET) \
 			&& !_room.is_floor_at(player.global_position + Player.FEET):
-		player.drop_into_pit() # Not past the floor's edge against the wall (_belt_cell): no pit there
+		player.drop_into_pit() # Not past the floor's edge, in the room's wall (_belt_cell): no pit there
 
 # Where a belt turns, feet reach the turning square while the body's collision box still hangs
 # over the corner of any wall beside it, so going the new way at once would push it into that
@@ -1185,17 +1186,37 @@ func _across_belt(direction: Vector2, cell: Vector2i, feet: Vector2) -> Vector2:
 	var across := _centre(cell) - feet
 	return across - direction * across.dot(direction)
 
-# The belt square `body` rides, its feet on `cell`. Pressed against the room's outer wall,
-# feet can sit a pixel or two past the last floor row (the wall's collision starts a little
-# beyond the floor's edge), off every tile; the floor square they're over the edge of
-# carries them then, so a belt along the wall still moves whoever's against it.
+# The belt square `body` rides, its feet on `cell`. Pressed against something solid (the
+# room's wall, an inner wall, a stalagmite, bars or a bumper), feet can sit a pixel or two
+# inside its square, since walls' collision starts a little past their square's edge; the
+# belt square they're over the edge of (by up to BELT_EDGE_REACH) carries them then, so a
+# belt along a wall still moves whoever's against it.
 func _belt_cell(cell: Vector2i, feet: Vector2) -> Vector2i:
-	if is_conveyor(painted(cell)):
+	if is_conveyor(painted(cell)) || !_is_solid_at(cell, feet):
 		return cell
-	var inside := _room.floor_rect.grow(-BELT_CENTRED)
-	var local := _room.to_local(feet)
-	var edge := _cell_of(_room.to_global(local.clamp(inside.position, inside.end)))
-	return edge if is_conveyor(painted(edge)) else cell
+	var best := cell
+	var best_gap := BELT_EDGE_REACH
+	var half := Room.CELL_SIZE / 2.0
+	for step: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		if !is_conveyor(painted(cell + step)):
+			continue
+		var off := (feet - _centre(cell + step)).abs()
+		var gap := maxf(off.x, off.y) - half # How far outside that square the feet are
+		if gap <= best_gap:
+			best = cell + step
+			best_gap = gap
+	return best
+
+# Whether `feet`, on `cell`, are inside something nobody stands on: past the floor's edge
+# into the room's wall, or on an inner wall, a stalagmite, bars or a bumper.
+func _is_solid_at(cell: Vector2i, feet: Vector2) -> bool:
+	if !_room.is_inside_floor(feet) || is_bars(painted(cell)) || is_bumper(painted(cell)):
+		return true
+	for layer_name: String in ["InnerWalls", "Stalagmites"]:
+		var layer := _room.get_node_or_null(layer_name) as TileMap
+		if layer != null && layer.get_cell_source_id(0, layer.local_to_map(layer.to_local(feet))) != -1:
+			return true
+	return false
 
 # What the tile on `cell` does to `body`, whose feet are on it (just `entered`, or still).
 # A roll keeps the player from spikes, shocks and paste.

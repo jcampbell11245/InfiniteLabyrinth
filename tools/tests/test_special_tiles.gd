@@ -657,6 +657,23 @@ func test_conveyors_carry_the_player_pressed_against_the_wall() -> void:
 	expect(moved.x < -20.0, "carried left along the wall (moved %s)" % moved)
 	expect(player().visible && player().respawn_cooldown.time_left == 0, "and not dropped down a pit")
 
+# The same against an inner wall: pressed down onto one below a belt, the feet sit just inside
+# the wall's square, and the belt above still carries them.
+func test_conveyors_carry_the_player_pressed_against_an_inner_wall() -> void:
+	var design := RoomDesign.new()
+	for x in range(2, RoomDesign.SIZE):
+		design.set_cell(Vector2i(x, 2), RoomDesign.Cell.CONVEYOR_RIGHT)
+		design.set_cell(Vector2i(x, 3), RoomDesign.Cell.INNER_WALL)
+	var room: Room = await boot_design(design)
+	stand_on(room, Vector2i(4, 2))
+	Input.action_press(&"down")
+	await physics_frames(15) # Into the wall
+	var start := player().global_position
+	await physics_frames(30)
+	Input.action_release(&"down")
+	var moved := player().global_position - start
+	expect(moved.x > 20.0, "carried right along the inner wall (moved %s)" % moved)
+
 # Walking from a belt onto one going another way isn't a turn the belt carried them round:
 # it leaves them where they stepped, rather than pulling them onto its middle line.
 func test_stepping_onto_a_belt_leaves_the_player_where_they_stepped() -> void:
