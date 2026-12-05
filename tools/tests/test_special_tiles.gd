@@ -607,6 +607,39 @@ func test_conveyors_carry_the_player_their_way() -> void:
 			"belt at %s carries the player its way (moved %s)" % [index, moved])
 		expect_near(absf(moved.dot(way.orthogonal())), 0.0, 0.01, "and not sideways")
 
+# A belt that turns beside an inner wall carries the player round the turn: their feet reach
+# the turning square while their collision box still hangs over the wall's corner, and the
+# belt slides them off it instead of pinning them there.
+func test_conveyors_carry_the_player_round_turns_beside_walls() -> void:
+	var design := RoomDesign.new()
+	for x in range(2, 6):
+		design.set_cell(Vector2i(x, 2), RoomDesign.Cell.CONVEYOR_RIGHT)
+	for y in range(2, 9):
+		design.set_cell(Vector2i(6, y), RoomDesign.Cell.CONVEYOR_DOWN)
+		if y > 2:
+			design.set_cell(Vector2i(5, y), RoomDesign.Cell.INNER_WALL) # Corner at (5, 3)
+			design.set_cell(Vector2i(7, y), RoomDesign.Cell.INNER_WALL)
+	design.set_cell(Vector2i(7, 2), RoomDesign.Cell.INNER_WALL)
+	var room: Room = await boot_design(design)
+	stand_on(room, Vector2i(3, 2))
+	await physics_frames(360) # Six seconds: 3 cells right and 6 down take about four
+	var feet := feet_index(room)
+	expect(feet.x == 6 && feet.y >= 7, "carried round the turn and down (feet on %s)" % feet)
+
+# The play-test can start the player on a belt or ice when that's what's by the left door,
+# but not on a tile that hurts or traps them.
+func test_play_test_starts_on_belts_but_not_hazards() -> void:
+	var design := RoomDesign.new()
+	design.set_cell(SPAWN, RoomDesign.Cell.CONVEYOR_UP)
+	expect_equal(design.spawn_index(), SPAWN, "starts on a belt by the door")
+	design.set_cell(SPAWN, RoomDesign.Cell.SPIKES)
+	expect(design.spawn_index() != SPAWN, "but not on spikes")
+	var walled := RoomDesign.new()
+	for y in RoomDesign.SIZE:
+		for x in 4:
+			walled.set_cell(Vector2i(x, y), RoomDesign.Cell.SLICK if x == 0 else RoomDesign.Cell.INNER_WALL)
+	expect_equal(walled.spawn_index(), SPAWN, "on ice by the door, not floor past the walls")
+
 # Enemies ride conveyors too, but walls stop them, and paste holds what it's caught.
 func test_conveyors_carry_enemies_up_to_walls() -> void:
 	var design := RoomDesign.new()

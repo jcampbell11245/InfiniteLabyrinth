@@ -171,6 +171,7 @@ const CONVEYORS := {
 }
 const CONVEYOR_FRAMES := 4 # Frames in a conveyor's scroll, each its chevrons moved on CONVEYOR_STEP
 const CONVEYOR_STEP := 3.0 # Pixels its art moves from one frame to the next
+const BELT_CENTRED := 0.5 # Pixels off a belt's middle line that count as on it (_centre_on_belt)
 # Frames that loop while shown, ANIMATION_FPS a second: the first frame -> the whole loop.
 static var ANIMATIONS := {
 	Frame.WIRES_SPARK: [Frame.WIRES_SPARK, Frame.WIRES_SPARK_2, Frame.WIRES_SPARK_3,
@@ -1104,7 +1105,7 @@ func _affect(body: CharacterBody2D, feet: Vector2, delta: float) -> void:
 	if _tiles.has(cell):
 		_step_on(body, record, cell, feet, entered, rolling)
 	_hold_in_paste(body, record, feet, delta)
-	_carry_on_conveyor(body, record, cell, delta)
+	_carry_on_conveyor(body, record, cell, feet, delta)
 
 # Poison under the player's feet drains their clock (see the top of the script), rolling or
 # not. The first bubble comes as they step on, then one every POISON_SOUND_GAP.
@@ -1126,15 +1127,30 @@ func _drain_poison(player: Player, record: Dictionary, cell: Vector2i, delta: fl
 # physics world. A belt that carries the player's feet onto a pit drops them down it
 # (Player.drop_into_pit) unless they're rolling: a pit's collision starts below its lip, so
 # a belt running into a one-row pit would otherwise carry them across its middle.
-func _carry_on_conveyor(body: CharacterBody2D, record: Dictionary, cell: Vector2i, delta: float) -> void:
+func _carry_on_conveyor(body: CharacterBody2D, record: Dictionary, cell: Vector2i, feet: Vector2,
+		delta: float) -> void:
 	var direction := conveyor_direction(painted(cell))
 	if direction == Vector2.ZERO || record.stuck != null || !body.can_process():
 		return
-	body.move_and_collide(direction * Tuning.conveyor_speed * delta)
+	var step := Tuning.conveyor_speed * delta
+	if body.move_and_collide(direction * step) != null:
+		_centre_on_belt(body, direction, cell, feet, step)
 	var player := body as Player
 	if player != null && player.rolling.time_left == 0 \
 			&& !_room.is_floor_at(player.global_position + Player.FEET):
 		player.drop_into_pit()
+
+# Where a belt turns beside a wall, feet reach the turning square while the body's collision
+# box still hangs over the wall's corner, so the new way pushes it straight into that corner.
+# Blocked, a belt slides the body across itself toward its middle line (as far as it would
+# have carried it) until the box clears the corner. Already on the middle line, it's a real
+# wall ahead and nothing moves.
+func _centre_on_belt(body: CharacterBody2D, direction: Vector2, cell: Vector2i, feet: Vector2,
+		step: float) -> void:
+	var across := _centre(cell) - feet
+	across -= direction * across.dot(direction) # Only the part across the belt
+	if across.length() > BELT_CENTRED:
+		body.move_and_collide(across.limit_length(step))
 
 # What the tile on `cell` does to `body`, whose feet are on it (just `entered`, or still).
 # A roll keeps the player from spikes, shocks and paste.

@@ -661,8 +661,14 @@ func clear_problem() -> String:
 func cell_count(kind: Cell) -> int:
 	return Array(cells).count(kind)
 
-# Where the play-test puts the player: the free floor cell nearest the middle of the left
-# edge, just inside the left door, as if they had walked in from the room to the left.
+# Ground the play-test may start the player on: floor, and tiles that only move or slow
+# them, so a room whose left side is all belts or ice doesn't start them somewhere walled off.
+# Not tiles that hurt, trap, teleport, press or set anything off as they land.
+const SPAWN_GROUND: Array[Cell] = [Cell.FLOOR, Cell.SLICK, Cell.SLOW, Cell.FAST,
+	Cell.CONVEYOR_UP, Cell.CONVEYOR_DOWN, Cell.CONVEYOR_LEFT, Cell.CONVEYOR_RIGHT]
+
+# Where the play-test puts the player: the free cell of SPAWN_GROUND nearest the middle of the
+# left edge, just inside the left door, as if they had walked in from the room to the left.
 func spawn_index() -> Vector2i:
 	@warning_ignore("integer_division")
 	var target := Vector2i(0, SIZE / 2)
@@ -672,7 +678,7 @@ func spawn_index() -> Vector2i:
 		for x in range(SIZE):
 			var index := Vector2i(x, y)
 			var distance := Vector2(index - target).length()
-			if get_cell(index) == Cell.FLOOR && !objects.has(index) && distance < best_distance:
+			if get_cell(index) in SPAWN_GROUND && !objects.has(index) && distance < best_distance:
 				best = index
 				best_distance = distance
 	return best

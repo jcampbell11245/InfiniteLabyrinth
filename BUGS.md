@@ -4,6 +4,15 @@
 
 ## Fixed
 
+- Conveyor belts that turned beside an inner wall pinned the player on the wall's corner:
+  their feet reached the turning square while their 21 px collision box still hung over the
+  wall, so the new way pushed them straight into it. A blocked belt now slides whoever it's
+  carrying across itself toward its middle line until they clear the corner
+  (`SpecialTiles._centre_on_belt`).
+- The room creator's play-test only started the player on plain floor, so a room whose left
+  side was all belts (or ice) put them somewhere walled off, such as inside a cage in the
+  middle. It can now start them on conveyors, slick, slow or speed tiles too
+  (`RoomDesign.SPAWN_GROUND`), never on tiles that hurt, trap or teleport.
 - Parrying the fireball of a wyrm or wyvern with a goblin pilot logged "Can't change this
   state while flushing queries" (Wyrm.gd `_end_attack`). Handing the last hit to the pilot
   ends the attack from inside the sword's physics callback, where Godot refuses to switch
