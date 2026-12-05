@@ -186,7 +186,12 @@ var pilots := {}
 # "pool": the kinds "random" and "random_swap" pick from, "whole_room": bool}. Its circle's
 # radius is in `radii`, like a detection radius.
 var servers := {}
-var clear_by := "none" # What opens the room's doors: "none" (never locked), "enemies" or "switches"
+# Vector2i floor index -> true, for each enemy marked as one that must die to clear a room
+# cleared by "marked" (Enemy.must_kill). Kept whatever the room clears by, but only counts then.
+var marks := {}
+# What opens the room's doors: "none" (never locked), "enemies" (all of them), "marked" (the
+# marked ones) or "switches"
+var clear_by := "none"
 var floors := Room.ALL_FLOORS # Room.floors: bit n - 1 set if it can appear on floor n
 var brightness := 1.0 # Room.brightness: times the cave's brightness while in the room
 # Which floor's tileset the room creator and its play-test draw with. Only for looking at;
@@ -268,6 +273,7 @@ func set_object(index: Vector2i, kind: String) -> void:
 		facings.erase(index)
 		pilots.erase(index)
 		servers.erase(index)
+		marks.erase(index)
 		if kind == "server":
 			servers[index] = SERVER_DEFAULTS.duplicate(true)
 	objects[index] = kind
@@ -280,6 +286,7 @@ func _forget(index: Vector2i) -> void:
 	facings.erase(index)
 	pilots.erase(index)
 	servers.erase(index)
+	marks.erase(index)
 
 # Has a detection radius (goblins, knights, dragons, centaurs).
 static func has_radius(kind: String) -> bool:
@@ -324,6 +331,7 @@ func clear() -> void:
 	facings.clear()
 	pilots.clear()
 	servers.clear()
+	marks.clear()
 
 # Removes every enemy and server; switches and traps (laser spinners, spike sliders) stay.
 func clear_enemies() -> void:
@@ -376,6 +384,33 @@ func set_pilot(index: Vector2i, on: bool) -> void:
 		pilots.erase(index)
 	elif objects.has(index) && can_carry_pilot(objects[index]):
 		pilots[index] = true
+
+# --- Marks ---
+
+# An enemy that counts towards clearing a room (not a switch, server or trap) can be marked.
+static func can_mark(kind: String) -> bool:
+	return kind in OBJECT_SCENES && kind != "switch" && kind != "server" && !(kind in TRAP_OBJECTS)
+
+func is_marked(index: Vector2i) -> bool:
+	return marks.has(index)
+
+# Marks (or unmarks) the enemy on `index`, if there's one that can be marked.
+func set_marked(index: Vector2i, on: bool) -> void:
+	if !on:
+		marks.erase(index)
+	elif objects.has(index) && can_mark(objects[index]):
+		marks[index] = true
+
+# Whether the enemy on `index` has to die to clear the room, so wears a skull: all of them in a
+# room cleared by enemies, the marked ones in a room cleared by marked enemies (Room.marks_for_clearing).
+func must_die(index: Vector2i) -> bool:
+	if !objects.has(index) || !can_mark(objects[index]):
+		return false
+	match clear_by:
+		"enemies": return true
+		"marked": return is_marked(index)
+	return false
+
 # --- Servers ---
 
 # What the server on `index` does (see `servers`), or {} if there's no server there.
@@ -514,7 +549,7 @@ var _redo_steps: Array[Dictionary] = []
 func snapshot() -> Dictionary:
 	return {"cells": cells.duplicate(), "objects": objects.duplicate(), "radii": radii.duplicate(),
 		"roams": roams.duplicate(true), "facings": facings.duplicate(), "pilots": pilots.duplicate(),
-		"servers": servers.duplicate(true), "clear_by": clear_by, "floors": floors, "brightness": brightness}
+		"servers": servers.duplicate(true), "marks": marks.duplicate(), "clear_by": clear_by, "floors": floors, "brightness": brightness}
 
 func restore(state: Dictionary) -> void:
 	cells = (state.cells as PackedByteArray).duplicate()
@@ -524,6 +559,7 @@ func restore(state: Dictionary) -> void:
 	facings = (state.get("facings", {}) as Dictionary).duplicate()
 	pilots = (state.get("pilots", {}) as Dictionary).duplicate()
 	servers = (state.get("servers", {}) as Dictionary).duplicate(true)
+	marks = (state.get("marks", {}) as Dictionary).duplicate()
 	floors = state.floors
 	brightness = state.get("brightness", 1.0)
 	clear_by = state.clear_by
@@ -564,8 +600,8 @@ func enemy_count() -> int:
 		traps += count(kind)
 	return objects.size() - count("switch") - count("server") - traps
 
-# What opens the room, as Room.completion_criteria: beating its enemies, hitting its
-# switches, or nothing ("none": the doors never lock).
+# What opens the room, as Room.completion_criteria: beating its enemies, beating its marked
+# enemies, hitting its switches, or nothing ("none": the doors never lock).
 func completion() -> String:
 	return clear_by
 
@@ -649,6 +685,8 @@ func clear_problem() -> String:
 		return "Simon says tiles only open a room cleared by switches"
 	if clear_by == "enemies" && enemy_count() == 0:
 		return "No enemies: the room opens straight away"
+	if clear_by == "marked" && marks.is_empty():
+		return "No marked enemies (use the Mark tool): the room opens straight away"
 	if floors == 0:
 		return "No floors ticked: the room never appears"
 	for i in TELEPORTS.size():
@@ -775,6 +813,8 @@ func build_room() -> Room:
 			node.set("starting_direction", facing_at(index))
 		if has_pilot(index):
 			node.set("spawn_with_pilot", true)
+		if is_marked(index):
+			node.set("must_kill", true)
 		match roam_mode(index):
 			"path":
 				var path := PackedVector2Array()
@@ -809,8 +849,10 @@ func to_text() -> String:
 	var lines: PackedStringArray = [
 		"# Infinite Labyrinth room design, made with the room creator.",
 		"# Give this file to Claude to add the room to src/world/rooms/.",
-		"version: 9",
+		"version: 10",
 		"floor_size: %d" % SIZE,
+		"# What opens the doors (Room.completion_criteria): none, enemies (all of them), marked",
+		"# (just the enemies listed under marked: below) or switches.",
 		"completion: %s" % completion(),
 		"enemy_count: %d" % enemy_count(),
 		"# Floors the room can appear on (Room.floors, 1-10; later floors follow floor 10):",
@@ -893,6 +935,11 @@ func to_text() -> String:
 	lines.append("pilot:")
 	for index: Vector2i in _sorted(pilots.keys()):
 		lines.append("%d,%d" % [index.x, index.y])
+	lines.append("# Enemies marked as ones that must die to clear the room (Enemy.must_kill = true), by floor")
+	lines.append("# cell as column,row. Only used when completion is marked.")
+	lines.append("marked:")
+	for index: Vector2i in _sorted(marks.keys()):
+		lines.append("%d,%d" % [index.x, index.y])
 	lines.append("roaming:")
 	for index: Vector2i in _sorted(roams.keys()):
 		var words: PackedStringArray = ["%d,%d" % [index.x, index.y], roam_mode(index)]
@@ -929,10 +976,10 @@ func to_text() -> String:
 # creator again. Older exports (lower versions) load too: anything they don't have keeps
 # its default.
 
-const CLEAR_CONDITIONS: Array[String] = ["none", "enemies", "switches"]
+const CLEAR_CONDITIONS: Array[String] = ["none", "enemies", "marked", "switches"]
 # Lines of these sections, after their "name:" line, each describe one cell (see to_text).
-const CELL_SECTIONS: Array[String] = ["ground", "detection_radius", "facing", "pilot", "roaming", "servers",
-	"spinners"]
+const CELL_SECTIONS: Array[String] = ["ground", "detection_radius", "facing", "pilot", "marked", "roaming",
+	"servers", "spinners"]
 
 # Fills this design (a new one) from `text`. Returns "" if it read, or what was wrong.
 func read_text(text: String) -> String:
@@ -1031,6 +1078,8 @@ func _read_cell_line(section: String, words: PackedStringArray) -> void:
 				set_facing(index, words[1])
 		"pilot":
 			set_pilot(index, true)
+		"marked":
+			set_marked(index, true)
 		"roaming":
 			if words.size() < 2:
 				return

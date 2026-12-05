@@ -30,6 +30,12 @@ extends Node2D
 # drawn riding it. Without it, any of them may still get one at random in the game
 # (Tuning.pilot_spawn_chance).
 #
+# The Mark tool (beside Eraser and Select) marks an enemy, or unmarks it, with a click
+# (right-click unmarks): in a room that clears by Marked, only the marked enemies have to die
+# to open the doors (Enemy.must_kill). Every enemy that has to die wears a skull, as in the
+# game: all of them in a room that clears by Enemies, the marked ones in one that clears by
+# Marked. In a room that clears some other way, marked enemies' skulls show faintly.
+#
 # Selecting a server swaps those rows for its own: Boost (Attack, Defense, Speed, Random, or
 # Swap for one that keeps switching), Pool (which boosts Random and Swap pick from) and
 # Area (a circle, whose edge drags like a detection radius, or the whole room). Every
@@ -55,6 +61,7 @@ const ZOOM := 2.5
 const PANEL_WIDTH := 500.0 # Screen pixels; the room is centred in the space right of it
 const FONT_SIZE := 26
 const FACING_FONT_SIZE := 22 # Five buttons share the Facing row
+const CLEAR_FONT_SIZE := 22 # Four buttons share the Room clears by row
 # The Brightness slider's range and step, as Room.brightness (times the cave's brightness).
 const BRIGHTNESS_MIN := 0.25
 const BRIGHTNESS_MAX := 1.5
@@ -77,6 +84,7 @@ const AUTO_MARK_SIZE := 9 # Room pixels
 const AUTO_MARK_RISE := 27.0 # Room pixels above the enemy's origin
 const SLIDER_ARROW := Color(1, 0.9, 0.4, 0.95) # The arrow on a spike slider showing which way it sets off
 const SLIDER_ARROW_LENGTH := 8.0 # Room pixels from the middle of its cell to the arrow's tip
+const SKULL_IDLE_ALPHA := 0.35 # A marked enemy's skull while the room doesn't clear by Marked
 const SELECT_TOOL := 1 # Index of Select in TOOLS
 # The tool picker (see _build_tool_picker).
 const TOOL_TAB_NAMES: Array[String] = ["Tiles", "Traps", "Enemies"]
@@ -186,6 +194,7 @@ const TOOLS := [
 	["Server", "object", "server"],
 	["Rocket Slime", "object", "rocket_slime"],
 	["Tank Slime", "object", "tank_slime"],
+	["Mark", "mark", null], # Sits with Eraser and Select (_tool_tab)
 ]
 # The server rows' buttons: what it boosts (ServerBuff.SETTINGS), and their tooltips.
 const SERVER_BUFF_LABELS := {
@@ -220,6 +229,7 @@ var _facing_buttons := {} # One of RoomDesign.FACINGS -> its Button
 var _pilot_button: Button # The Pilot switch
 var _pilot_separator: VSeparator # Before the Pilot switch on the Roaming row, shown with it
 var _seat_cache := {} # Mount kind -> where its pilot sits facing right, in room pixels
+var _skull_cache := {} # Enemy kind -> where its skull sits from its origin, in room pixels
 var _enemy_rows: Array[Control] = [] # Facing and Roaming (with Pilot), shown unless a server is selected
 var _server_rows: Array[Control] = [] # Boost, pool and area, shown while a server is selected
 var _server_buff_buttons := {} # One of ServerBuff.SETTINGS -> its Button
@@ -232,7 +242,7 @@ var _tool_buttons: Array[Button] = [] # One per TOOLS entry, in its order
 var _tool_tabs: TabContainer # The Tiles and Enemies tabs
 var _info: Label
 var _warning: Label
-var _clear_buttons := {} # "none"/"enemies"/"switches" -> its Button
+var _clear_buttons := {} # One of RoomDesign.CLEAR_CONDITIONS -> its Button
 var _tileset_buttons: Array[Button] = [] # One per FloorTheme.ART_FLOORS, floor 1 first
 var _floors_menu: MenuButton # Checklist of the floors the room can appear on
 var _brightness_slider: HSlider
@@ -373,6 +383,10 @@ func _apply(index: Vector2i, clicked: bool) -> void:
 		return
 	if !RoomDesign.in_floor(index):
 		return
+	if what == "mark":
+		if clicked:
+			_toggle_mark(index, _painting == MOUSE_BUTTON_LEFT)
+		return
 	# Right-clicking a point on the selected enemy's path takes it off, rather than erasing.
 	if _painting == MOUSE_BUTTON_RIGHT && path_owner != NO_CELL \
 			&& design.remove_path_point(path_owner, index):
@@ -406,6 +420,21 @@ func _apply(index: Vector2i, clicked: bool) -> void:
 		return
 	design.paint(_preview, index)
 	_refresh_objects()
+	_refresh_info()
+
+# Marks the enemy on `index` (or unmarks it if it is, or if `left` is false: a right-click).
+func _toggle_mark(index: Vector2i, left: bool) -> void:
+	if !design.objects.has(index):
+		return
+	if !RoomDesign.can_mark(design.objects[index]):
+		_status.text = "Only enemies can be marked"
+		return
+	var on := left && !design.is_marked(index)
+	design.set_marked(index, on)
+	_status.text = "Marked: it must die to clear the room" if on else "Unmarked"
+	if on && design.clear_by != "marked":
+		_status.text += " (once the room clears by Marked)"
+	_overlay.queue_redraw()
 	_refresh_info()
 
 # --- Detection radius ---
@@ -932,6 +961,7 @@ func _set_clear_by(condition: String) -> void:
 	var before := design.snapshot()
 	design.clear_by = condition
 	design.record(before)
+	_overlay.queue_redraw() # Which enemies wear skulls
 	_refresh_info()
 	_refresh_history()
 
@@ -972,6 +1002,32 @@ func _draw_overlay() -> void:
 	_draw_radius()
 	_draw_auto_marks()
 	_draw_slider_arrows()
+	_draw_skulls()
+
+# A skull over each enemy that has to die to clear the room, where the game puts it; faint
+# over marked enemies while the room clears some other way.
+func _draw_skulls() -> void:
+	var region := StatusBars.cell_region(StatusBars.SHEET_CELLS[StatusBars.Icon.SKULL])
+	var size := Vector2.ONE * StatusBars.BADGE_SIZE
+	for index: Vector2i in design.objects:
+		var alpha := 1.0
+		if !design.must_die(index):
+			if !design.is_marked(index):
+				continue
+			alpha = SKULL_IDLE_ALPHA
+		var kind: String = design.objects[index]
+		var at := RoomDesign.object_origin(kind, index) + _skull_offset(kind)
+		_overlay.draw_texture_rect_region(StatusBars.ICON_SHEET, Rect2(at - size / 2, size), region,
+			Color(1, 1, 1, alpha))
+
+# Where a `kind` enemy's skull sits from its origin, in room pixels: its status bars' spot
+# (Enemy._add_status_bars), scaled with the enemy.
+func _skull_offset(kind: String) -> Vector2:
+	if !_skull_cache.has(kind):
+		var scene: Node2D = (load(RoomDesign.OBJECT_SCENES[kind]) as PackedScene).instantiate()
+		_skull_cache[kind] = ((scene.get("dizzy_offset") as Vector2) + Enemy.BARS_ABOVE_DIZZY) * scene.scale
+		scene.free()
+	return _skull_cache[kind]
 
 # "auto" over each enemy that turns to face the player as they come in.
 func _draw_auto_marks() -> void:
@@ -1044,6 +1100,8 @@ func _sprite_for(kind: String) -> AnimatedSprite2D:
 
 func _refresh_info() -> void:
 	_info.text = "Enemies: %d\nSwitches: %d" % [design.enemy_count(), design.count("switch")]
+	if !design.marks.is_empty():
+		_info.text += "    Marked: %d" % design.marks.size()
 	if design.count("server") > 0:
 		_info.text += "    Servers: %d" % design.count("server")
 	if design.objects.has(_selected):
@@ -1168,8 +1226,16 @@ func _build_ui() -> void:
 	var choices := HBoxContainer.new()
 	column.add_child(choices)
 	var clear_group := ButtonGroup.new()
-	for condition: String in ["none", "enemies", "switches"]:
+	var tips := {
+		"none": "The doors never lock",
+		"enemies": "The doors open once every enemy is dead",
+		"marked": "The doors open once every marked enemy is dead (mark them with the Mark tool)",
+		"switches": "The doors open once every switch is hit (or the Simon says tiles are stepped on in order)",
+	}
+	for condition: String in RoomDesign.CLEAR_CONDITIONS:
 		var button := _add_button(choices, condition.capitalize(), _set_clear_by.bind(condition))
+		button.tooltip_text = tips[condition]
+		button.add_theme_font_size_override("font_size", CLEAR_FONT_SIZE)
 		button.toggle_mode = true
 		button.button_group = clear_group
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER

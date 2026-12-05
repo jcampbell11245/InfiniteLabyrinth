@@ -51,6 +51,9 @@ const CLOSE_RANGE := 25 # Pixels on either axis
 # Starts the room with a pilot on it (the room creator's Pilot switch). Without it, it still
 # has Tuning.pilot_spawn_chance of one.
 @export var spawn_with_pilot := false
+# In a room cleared by its marked enemies (Room.completion_criteria "marked"), one of those
+# that must die to open the doors (the room creator's Mark tool). Means nothing elsewhere.
+@export var must_kill := false
 
 const PILOT_SCENE := "res://src/enemies/Pilot.tscn"
 
@@ -70,6 +73,7 @@ var _parry_timer: Timer # Running while the parry window is open
 var _stun_timer: Timer # Running while stunned from being parried
 var _vulnerable_timer: Timer # Running while the next hit taken is multiplied
 var _dizzy: Node2D # Stars shown while stunned
+var _status_bars: StatusBars # Over the head; also carries the skull of an enemy that must die
 # Parries landed on the attack under way, as a share of those needed to stagger it: 1 after
 # a single attack's parry, 0.5 then 1 for a double attack's two. Back to 0 once the attack
 # ends unstaggered, or the stun wears off.
@@ -149,6 +153,15 @@ func _add_status_bars() -> void:
 	for kind: ServerBuff.Kind in ServerBuff.KINDS:
 		bars.add_bar(ServerBuff.ICONS[kind], ServerBuff.COLORS[kind], buff_strength.bind(kind))
 	add_child(bars)
+	_status_bars = bars
+
+# Shows (or hides) the skull over its head that says it has to die to clear its room. The
+# room decides (Room.marks_for_clearing).
+func show_clear_mark(on: bool) -> void:
+	_status_bars.set_badge(StatusBars.Icon.SKULL if on else StatusBars.NO_BADGE)
+
+func has_clear_mark() -> bool:
+	return _status_bars.badge() == StatusBars.Icon.SKULL
 
 func _reset_parry_progress() -> void:
 	_parry_progress = 0.0

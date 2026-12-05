@@ -11,6 +11,10 @@ extends Node2D
 # Cells are TileMap coordinates. The floor is floor_size cells square, starting at cell 9 on
 # both axes (9..21 for the usual 13x13 floor, 9..17 for the boss room's 9x9), and the doors
 # sit just outside it, at the middle of each side.
+#
+# What clears it (completion_criteria): nothing ("none", its doors never lock), killing every
+# enemy ("enemies"), killing just its enemies marked must_kill ("marked"), or hitting its
+# switches ("switches"). Each enemy that has to die to clear it wears a skull over its head.
 
 enum Door { TOP, RIGHT, BOTTOM, LEFT }
 
@@ -51,6 +55,7 @@ const PIT_INSET_BOTTOM := 4.0
 # door frames on Top, instead of floor 1's inserts under the arch. floor2_lock_cells lists
 # its cells, in the order of its Locks sources: red (enemies) pieces from source 9, blue
 # (switches) from 18.
+# A room cleared by its marked enemies is locked with the enemies' (red) locks.
 const FLOOR2_LOCK_FIRST_SOURCE := {"enemies": 9, "switches": 18}
 const TOP_BACK_Z := 0 # The top wall: over the floor, under everything standing on it (z 1 and up)
 const BLACK := 16 # Plain black tile, the dark beyond a doorway
@@ -63,7 +68,7 @@ const STALAGMITE_SOURCES := {
 const PitfallSpikes := preload("res://src/world/tiles/PitfallSpikes.tscn")
 const TransitionDetector := preload("res://src/world/tiles/TransitionDetector.tscn")
 
-@export_enum("none", "enemies", "switches") var completion_criteria := "none"
+@export_enum("none", "enemies", "switches", "marked") var completion_criteria := "none"
 @export var enemy_count := 0
 @export var room_id: int
 ## Width and height of the walkable floor, in cells. Odd, so each door has a middle cell.
@@ -148,6 +153,7 @@ var _nav: RoomNav # Enemy pathfinding; see nav()
 # Enemies killed in this room, for a necromancer to raise (see raise_fallen): each the
 # scene it came from, where it fell (room-local) and what the room had set on it.
 var fallen: Array[Dictionary] = []
+var marked_left := 0 # Enemies marked must_kill still alive, in a room cleared by them
 
 @onready var goblin_death: AudioStreamPlayer = $GoblinDeath
 @onready var knight_death: AudioStreamPlayer = $KnightDeath
@@ -161,6 +167,7 @@ func _ready() -> void:
 	for child in get_children():
 		if child is Enemy:
 			child.died.connect(_on_enemy_died)
+			_mark_if_needed(child)
 	if completion_criteria == "switches":
 		$Switches.switch_hit.connect(_refresh_doors)
 		# Simon says tiles stand in for switches (the room creator never puts both in a room).
@@ -246,7 +253,25 @@ func is_cleared() -> bool:
 			var special := _special_tiles()
 			return $Switches.unlocked() && (special == null || special.is_simon_solved())
 		"enemies": return enemy_count == 0
+		"marked": return marked_left == 0
 	return false
+
+# True if `enemy` has to die for this room to clear: any enemy that counts in a room cleared
+# by its enemies, or one marked must_kill in a room cleared by its marked enemies.
+func marks_for_clearing(enemy: Enemy) -> bool:
+	if !enemy.counts_towards_clearing():
+		return false
+	match completion_criteria:
+		"enemies": return true
+		"marked": return enemy.must_kill
+	return false
+
+# Puts the skull on `enemy` if it has to die to clear the room, and counts it if it's marked.
+func _mark_if_needed(enemy: Enemy) -> void:
+	var needed := marks_for_clearing(enemy)
+	enemy.show_clear_mark(needed)
+	if needed && completion_criteria == "marked":
+		marked_left += 1
 
 # True for a room built from a key room scene, which holds one of the floor's keys, or any
 # other room with a key chest in it (the tutorial's).
@@ -641,7 +666,7 @@ func _open_side_doorways() -> void:
 # redrawn over them straight after, except on the Locks layer.
 func _draw_locks() -> void:
 	var switches := completion_criteria == "switches" || _held_shut
-	if !switches && completion_criteria != "enemies":
+	if !switches && !(completion_criteria in ["enemies", "marked"]):
 		return
 	var locks: TileMap = $Locks
 	if _floor2_doors:
@@ -731,6 +756,8 @@ func _on_enemy_died(enemy: Enemy) -> void:
 	if !enemy.counts_towards_clearing(): # A server: its own sound, no kill combo
 		return
 	enemy_count -= 1
+	if completion_criteria == "marked" && enemy.must_kill:
+		marked_left -= 1
 	_remember_fallen(enemy)
 	var now := Time.get_ticks_msec() # Real time, so hit-stop doesn't stretch the window
 	if now - _last_kill_at > Tuning.kill_combo_window * 1000:
@@ -750,7 +777,9 @@ func _on_enemy_died(enemy: Enemy) -> void:
 # Never raised: necromancers (by each other or anyone) and the boss.
 const NECROMANCER_SCENE := "res://src/enemies/Necromancer.tscn"
 const BOSS_SCENE := "res://src/enemies/Boss.tscn"
-const RAISED_KEEPS: Array[String] = ["starting_direction", "detection_radius", "roam_mode", "roam_path", "roam_area"]
+# A marked enemy raised again is marked again: it has to die a second time.
+const RAISED_KEEPS: Array[String] = ["starting_direction", "detection_radius", "roam_mode", "roam_path", "roam_area",
+	"must_kill"]
 
 func _remember_fallen(enemy: Enemy) -> void:
 	if enemy.scene_file_path in ["", NECROMANCER_SCENE, BOSS_SCENE]:
@@ -796,9 +825,11 @@ func _on_boss_door_animation_finished() -> void:
 		player.start_transition()
 
 # Adds an enemy that joins after the room was built (raised from the fallen, a pilot that
-# came with its mount): it counts towards clearing the room like the ones it started with.
+# came with its mount): it counts towards clearing the room like the ones it started with,
+# and wears a skull if it has to die to clear it.
 func add_enemy(enemy: Enemy) -> void:
 	add_child(enemy, true)
 	enemy_count += 1
-	if is_node_ready(): # Otherwise _ready connects it with the rest
+	if is_node_ready(): # Otherwise _ready connects and marks it with the rest
 		enemy.died.connect(_on_enemy_died)
+		_mark_if_needed(enemy)
