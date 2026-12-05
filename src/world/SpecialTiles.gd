@@ -1025,7 +1025,7 @@ func _record(body: Node2D) -> Dictionary:
 			paste_free_until = 0.0, arrived = null,
 			stretching = false, snapped = false, snaps = 0, rolls = 0, was_rolling = false,
 			strain = 0.0, hauling = false, edges = 0, on_simon = null, poison_sound = 0.0, sunk = 0.0,
-			in_quicksand = false, bumping = {}, centring = null}
+			in_quicksand = false, bumping = {}, centring = null, belt_way = Vector2.ZERO}
 	return _bodies[id]
 
 # --- Paste, asked about from outside (Player, Enemy and tests) ---
@@ -1130,35 +1130,42 @@ func _drain_poison(player: Player, record: Dictionary, cell: Vector2i, delta: fl
 func _carry_on_conveyor(body: CharacterBody2D, record: Dictionary, cell: Vector2i, feet: Vector2,
 		delta: float) -> void:
 	var direction := conveyor_direction(painted(cell))
+	var came_from: Vector2 = record.belt_way
+	record.belt_way = direction
 	if direction == Vector2.ZERO || record.stuck != null || !body.can_process():
 		return
+	if came_from != Vector2.ZERO && came_from != direction:
+		record.centring = cell # Carried onto a turn
+	elif record.centring != cell:
+		record.centring = null # Walked off the square it was centring on
 	var step := Tuning.conveyor_speed * delta
-	if record.centring != cell:
-		record.centring = null # Off the square it was centring on
-	if record.centring != null && !_centre_on_belt(body, direction, cell, feet, step):
-		record.centring = null # On the middle line
-	if body.move_and_collide(direction * step) != null && record.centring == null \
-			&& _centre_on_belt(body, direction, cell, feet, step):
-		record.centring = cell
+	if record.centring != null:
+		step = _centre_on_belt(body, record, direction, cell, feet, step)
+	if step > 0 && body.move_and_collide(direction * step) != null:
+		record.centring = cell # Caught on a corner: off the middle line, it slides there next
 	var player := body as Player
 	if player != null && player.rolling.time_left == 0 \
 			&& !_room.is_floor_at(player.global_position + Player.FEET):
 		player.drop_into_pit()
 
-# Where a belt turns beside a wall, feet reach the turning square while the body's collision
-# box still hangs over the wall's corner, so the new way pushes it straight into that corner.
-# Blocked, a belt slides the body across itself toward its middle line, as fast as it carries
-# things, and (record.centring) keeps sliding it there in one go even once the corner is
-# cleared, so it doesn't stop just clear of the wall and need another nudge at the next turn.
-# Returns whether the body was off the middle line; on it, a block is a real wall ahead.
-func _centre_on_belt(body: CharacterBody2D, direction: Vector2, cell: Vector2i, feet: Vector2,
-		step: float) -> bool:
+# Where a belt turns, feet reach the turning square while the body's collision box still hangs
+# over the corner of any wall beside it, so going the new way at once would push it into that
+# corner. So, carried onto a turn (or caught on a corner), the body first goes on across the
+# belt onto its middle line, at the belt's speed, and only then the belt's way: one clean
+# right angle in the middle of the turning square, clear of the walls round it.
+# Returns how much of `step` is left to move the belt's way this frame: none while still
+# crossing, the rest once on the middle line (or as far across as a wall lets it go).
+func _centre_on_belt(body: CharacterBody2D, record: Dictionary, direction: Vector2,
+		cell: Vector2i, feet: Vector2, step: float) -> float:
 	var across := _centre(cell) - feet
 	across -= direction * across.dot(direction) # Only the part across the belt
-	if across.length() <= BELT_CENTRED:
-		return false
-	body.move_and_collide(across.limit_length(step))
-	return true
+	if across.length() > BELT_CENTRED:
+		var crossing := across.limit_length(step)
+		if body.move_and_collide(crossing) == null && crossing.length() < across.length():
+			return 0.0
+		step -= crossing.length()
+	record.centring = null
+	return maxf(step, 0.0)
 
 # What the tile on `cell` does to `body`, whose feet are on it (just `entered`, or still).
 # A roll keeps the player from spikes, shocks and paste.

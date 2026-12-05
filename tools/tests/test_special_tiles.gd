@@ -622,7 +622,17 @@ func test_conveyors_carry_the_player_round_turns_beside_walls() -> void:
 	design.set_cell(Vector2i(7, 2), RoomDesign.Cell.INNER_WALL)
 	var room: Room = await boot_design(design)
 	stand_on(room, Vector2i(3, 2))
-	await physics_frames(360) # Six seconds: 3 cells right and 6 down take about four
+	await physics_frames(1)
+	var diagonal_frames := 0
+	var last := player().global_position
+	for i in 360: # Six seconds: 3 cells right and 6 down take about four
+		await tree.physics_frame
+		var moved := player().global_position - last
+		last = player().global_position
+		if absf(moved.x) > 0.05 && absf(moved.y) > 0.05:
+			diagonal_frames += 1
+	# One clean right angle: across the turning square, then down, never both at once.
+	expect_equal(diagonal_frames, 0, "frames moving diagonally round the turn")
 	var feet := feet_index(room)
 	expect(feet.x == 6 && feet.y >= 7, "carried round the turn and down (feet on %s)" % feet)
 	# Slid all the way to the belt's middle in one go, not just clear of the corner.
