@@ -8,7 +8,13 @@
   their feet reached the turning square while their 21 px collision box still hung over the
   wall, so the new way pushed them straight into it. Carried onto a turn, whoever's on the belt
   now goes on across the turning square to its middle line before going the new way: one
-  clean right angle, clear of the walls (`SpecialTiles._centre_on_belt`).
+  clean right angle, clear of the walls (`SpecialTiles._centre_on_belt`). Only a belt carrying
+  them there does that: walking onto a belt leaves them where they stepped.
+- Pressed against the room's outer wall, the player could stand and walk on a belt running
+  along it without being carried: their feet sat a pixel or two past the last floor row, off
+  every tile. The floor square they're over the edge of now carries them
+  (`SpecialTiles._belt_cell`). Holding a direction into a wall beside a belt no longer stops
+  the belt either: it slides them along the wall.
 - The room creator's play-test only started the player on plain floor, so a room whose left
   side was all belts (or ice) put them somewhere walled off, such as inside a cage in the
   middle. It can now start them on conveyors, slick, slow or speed tiles too

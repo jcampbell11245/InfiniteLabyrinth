@@ -172,6 +172,8 @@ const CONVEYORS := {
 const CONVEYOR_FRAMES := 4 # Frames in a conveyor's scroll, each its chevrons moved on CONVEYOR_STEP
 const CONVEYOR_STEP := 3.0 # Pixels its art moves from one frame to the next
 const BELT_CENTRED := 0.5 # Pixels off a belt's middle line that count as on it (_centre_on_belt)
+const WALK_THRESHOLD := 1.0 # Px/s of a body's own velocity that counts as walking (not lined up on turns)
+const HEAD_ON := 0.7 # How squarely (cosine) a belt must run into a wall to be caught, not graze it
 # Frames that loop while shown, ANIMATION_FPS a second: the first frame -> the whole loop.
 static var ANIMATIONS := {
 	Frame.WIRES_SPARK: [Frame.WIRES_SPARK, Frame.WIRES_SPARK_2, Frame.WIRES_SPARK_3,
@@ -1129,24 +1131,36 @@ func _drain_poison(player: Player, record: Dictionary, cell: Vector2i, delta: fl
 # a belt running into a one-row pit would otherwise carry them across its middle.
 func _carry_on_conveyor(body: CharacterBody2D, record: Dictionary, cell: Vector2i, feet: Vector2,
 		delta: float) -> void:
+	cell = _belt_cell(cell, feet)
 	var direction := conveyor_direction(painted(cell))
 	var came_from: Vector2 = record.belt_way
 	record.belt_way = direction
 	if direction == Vector2.ZERO || record.stuck != null || !body.can_process():
 		return
-	if came_from != Vector2.ZERO && came_from != direction:
+	# A belt lines up whoever it carries onto a turn by itself, not someone walking there. Caught
+	# on a corner, it slides even someone walking, unless they're walking against the slide.
+	var walking := body.velocity.length() > WALK_THRESHOLD
+	if came_from != Vector2.ZERO && came_from != direction && !walking:
 		record.centring = cell # Carried onto a turn
 	elif record.centring != cell:
-		record.centring = null # Walked off the square it was centring on
+		record.centring = null # Off the square it was centring on
+	if record.centring != null && body.velocity.dot(_across_belt(direction, cell, feet)) < 0:
+		record.centring = null
 	var step := Tuning.conveyor_speed * delta
 	if record.centring != null:
 		step = _centre_on_belt(body, record, direction, cell, feet, step)
-	if step > 0 && body.move_and_collide(direction * step) != null:
-		record.centring = cell # Caught on a corner: off the middle line, it slides there next
+	if step > 0:
+		var collision := body.move_and_collide(direction * step)
+		if collision != null && collision.get_normal().dot(direction) < -HEAD_ON:
+			record.centring = cell # Caught on a corner: off the middle line, it slides there next
+		elif collision != null:
+			# Grazing a wall it runs alongside (pressed against it, or walking into it): slide on.
+			body.move_and_collide(collision.get_remainder().slide(collision.get_normal()))
 	var player := body as Player
 	if player != null && player.rolling.time_left == 0 \
+			&& _room.is_inside_floor(player.global_position + Player.FEET) \
 			&& !_room.is_floor_at(player.global_position + Player.FEET):
-		player.drop_into_pit()
+		player.drop_into_pit() # Not past the floor's edge against the wall (_belt_cell): no pit there
 
 # Where a belt turns, feet reach the turning square while the body's collision box still hangs
 # over the corner of any wall beside it, so going the new way at once would push it into that
@@ -1157,8 +1171,7 @@ func _carry_on_conveyor(body: CharacterBody2D, record: Dictionary, cell: Vector2
 # crossing, the rest once on the middle line (or as far across as a wall lets it go).
 func _centre_on_belt(body: CharacterBody2D, record: Dictionary, direction: Vector2,
 		cell: Vector2i, feet: Vector2, step: float) -> float:
-	var across := _centre(cell) - feet
-	across -= direction * across.dot(direction) # Only the part across the belt
+	var across := _across_belt(direction, cell, feet)
 	if across.length() > BELT_CENTRED:
 		var crossing := across.limit_length(step)
 		if body.move_and_collide(crossing) == null && crossing.length() < across.length():
@@ -1166,6 +1179,23 @@ func _centre_on_belt(body: CharacterBody2D, record: Dictionary, direction: Vecto
 		step -= crossing.length()
 	record.centring = null
 	return maxf(step, 0.0)
+
+# From `feet` straight across the belt on `cell` to its middle line.
+func _across_belt(direction: Vector2, cell: Vector2i, feet: Vector2) -> Vector2:
+	var across := _centre(cell) - feet
+	return across - direction * across.dot(direction)
+
+# The belt square `body` rides, its feet on `cell`. Pressed against the room's outer wall,
+# feet can sit a pixel or two past the last floor row (the wall's collision starts a little
+# beyond the floor's edge), off every tile; the floor square they're over the edge of
+# carries them then, so a belt along the wall still moves whoever's against it.
+func _belt_cell(cell: Vector2i, feet: Vector2) -> Vector2i:
+	if is_conveyor(painted(cell)):
+		return cell
+	var inside := _room.floor_rect.grow(-BELT_CENTRED)
+	var local := _room.to_local(feet)
+	var edge := _cell_of(_room.to_global(local.clamp(inside.position, inside.end)))
+	return edge if is_conveyor(painted(edge)) else cell
 
 # What the tile on `cell` does to `body`, whose feet are on it (just `entered`, or still).
 # A roll keeps the player from spikes, shocks and paste.

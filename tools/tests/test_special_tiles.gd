@@ -639,6 +639,45 @@ func test_conveyors_carry_the_player_round_turns_beside_walls() -> void:
 	var middle := room.to_global(RoomDesign.cell_centre(Vector2i(6, 0))).x
 	expect_near(player().global_position.x + Player.FEET.x, middle, 1.0, "on the belt's middle line")
 
+# Pressed against the room's bottom wall, the player's feet sit a little past the last floor
+# row; a belt along that wall still carries them, and doesn't drop them down a pit that isn't there.
+func test_conveyors_carry_the_player_pressed_against_the_wall() -> void:
+	var design := RoomDesign.new()
+	var last := RoomDesign.SIZE - 1
+	for x in range(2, RoomDesign.SIZE):
+		design.set_cell(Vector2i(x, last), RoomDesign.Cell.CONVEYOR_LEFT)
+	var room: Room = await boot_design(design)
+	stand_on(room, Vector2i(10, last))
+	Input.action_press(&"down")
+	await physics_frames(15) # Into the wall
+	var start := player().global_position
+	await physics_frames(30)
+	Input.action_release(&"down")
+	var moved := player().global_position - start
+	expect(moved.x < -20.0, "carried left along the wall (moved %s)" % moved)
+	expect(player().visible && player().respawn_cooldown.time_left == 0, "and not dropped down a pit")
+
+# Walking from a belt onto one going another way isn't a turn the belt carried them round:
+# it leaves them where they stepped, rather than pulling them onto its middle line.
+func test_stepping_onto_a_belt_leaves_the_player_where_they_stepped() -> void:
+	var design := RoomDesign.new()
+	design.set_cell(Vector2i(6, 4), RoomDesign.Cell.CONVEYOR_DOWN)
+	for x in RoomDesign.SIZE:
+		design.set_cell(Vector2i(x, 3), RoomDesign.Cell.CONVEYOR_RIGHT)
+	var room: Room = await boot_design(design)
+	stand_on(room, Vector2i(6, 4))
+	Input.action_press(&"up")
+	for i in 60:
+		await tree.physics_frame
+		if feet_index(room).y == 3:
+			break
+	Input.action_release(&"up")
+	await physics_frames(1)
+	var stepped := player().global_position.y
+	await physics_frames(30)
+	expect_equal(feet_index(room).y, 3, "on the belt")
+	expect_near(player().global_position.y, stepped, 0.5, "not pulled across it")
+
 # The play-test can start the player on a belt or ice when that's what's by the left door,
 # but not on a tile that hurts or traps them.
 func test_play_test_starts_on_belts_but_not_hazards() -> void:
