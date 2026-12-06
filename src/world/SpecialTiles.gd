@@ -85,8 +85,10 @@ extends TileMap
 #             RoomNav's sight checks don't. RoomNav keeps walkers outside from pathing in,
 #             and counts a caged enemy cut off from everything outside its cage.
 #   Teleport  sends whoever steps on it, and any projectile flying over it, to the next
-#             square of the same colour and symbol. It works from TELEPORT_GRACE pixels
-#             outside its square, so feet brushing its edge still go through. The square
+#             square of the same colour and symbol. Feet go through once their middle is on
+#             the square, or a couple of pixels to either side of it (TELEPORT_GRACE), since
+#             feet are wider than they are deep: there's no such margin above or below, so
+#             walking past along its top or bottom edge doesn't pull anyone in. The square
 #             the player would be sent to glows while they're within
 #             Tuning.teleport_glow_range of one. Going through squashes the square in
 #             the way it was entered and stretches the far one out the same way.
@@ -247,7 +249,10 @@ const PASTE_SNAP_DISTANCE := 10.0
 const PASTE_REARM_DISTANCE := 3.0 # Back within this of the middle, the next pull back snaps again
 const PASTE_EDGE_SLACK := 2.0 # Pixels short of the paste's limit that count as at it
 const ENEMY_PASTE_IMMUNITY := 1.0 # Seconds after tearing free before paste can catch an enemy again
-const TELEPORT_GRACE := 5.0 # Pixels outside its square a teleporter still takes feet from
+# Pixels outside its square, to the sides (x) and above or below (y), that a teleporter
+# still takes feet from. Feet stick out a few pixels either side of their middle, but are
+# only a pixel or two deep, so a margin above or below would pull in feet that weren't on it.
+const TELEPORT_GRACE := Vector2(2, 0)
 # Projectiles fly at about chest height; this far below one is the floor it's over.
 const PROJECTILE_DROP := Vector2(0, 12)
 const PROJECTILE_SPAN_STEPS := 3 # Points checked from the shot down to the floor under it, less one
@@ -501,7 +506,7 @@ func teleport_destination(cell: Vector2i) -> Variant:
 	return squares[(squares.find(cell) + 1) % squares.size()]
 
 # The teleporter that takes something at `global_point`: one whose square, grown by `grace`
-# pixels, it's inside (its own cell's first), or null.
+# pixels to the sides (x) and above and below (y), it's inside (its own cell's first), or null.
 func teleporter_at(global_point: Vector2, grace := TELEPORT_GRACE) -> Variant:
 	var local := to_local(global_point)
 	var centre := local_to_map(local)
@@ -510,7 +515,7 @@ func teleporter_at(global_point: Vector2, grace := TELEPORT_GRACE) -> Variant:
 	for y in range(-1, 2):
 		for x in range(-1, 2):
 			var cell := centre + Vector2i(x, y)
-			if is_teleport(painted(cell)) && _cell_rect(cell).grow(grace).has_point(local):
+			if is_teleport(painted(cell)) 					&& _cell_rect(cell).grow_individual(grace.x, grace.y, grace.x, grace.y).has_point(local):
 				return cell
 	return null
 
@@ -1188,7 +1193,7 @@ func _carry_projectile(shot: Projectile) -> void:
 	var teleporter: Variant = null
 	for step in PROJECTILE_SPAN_STEPS + 1:
 		var point := shot.global_position + PROJECTILE_DROP * step / PROJECTILE_SPAN_STEPS
-		teleporter = teleporter_at(point, PROJECTILE_GRACE)
+		teleporter = teleporter_at(point, Vector2.ONE * PROJECTILE_GRACE)
 		if teleporter != null:
 			break
 	if record.arrived != null && record.arrived != teleporter:

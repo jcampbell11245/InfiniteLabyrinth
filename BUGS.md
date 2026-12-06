@@ -4,6 +4,10 @@
 
 ## Fixed
 
+- A teleporter could pull the player in when their feet weren't quite on it: it took feet
+  up to 5 px outside its square on every side, and feet are only a pixel or two deep, so
+  walking past just above or below one went through. It now takes feet only once their
+  middle is on the square, or up to 2 px to either side (where the feet stick out).
 - An arrow shot left or right while standing right under a wall (the top wall, or the
   underside of an inner wall) broke the moment it appeared: it spawned at the player's
   origin, above their feet and inside the wall's art, and any wall its hitbox touched broke
