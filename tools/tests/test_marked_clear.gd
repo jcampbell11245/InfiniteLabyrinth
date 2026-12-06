@@ -73,6 +73,40 @@ func test_raised_marked_enemy_must_die_again() -> void:
 	expect(raised != null && raised.must_kill && raised.has_clear_mark(), "raised, it's marked again")
 	expect(!room.is_cleared(), "and the room needs it dead again")
 
+# Floor 1's lock tile on the left door: an enemy lock (red) while locked, 8 once open.
+const LEFT_ENEMY_LOCK := 0
+const LEFT_OPEN := 8
+
+func test_doors_lock_again_when_a_marked_enemy_is_raised() -> void:
+	var room := await boot_design(two_goblins("marked"))
+	# The play-test shuts every door; open one, locked as if the player had just come in.
+	room.doors[Room.Door.LEFT] = true
+	room.locked = true
+	room._draw_locks()
+	room._refresh_doors()
+	var locks: TileMap = room.get_node("Locks")
+	var left: Vector2i = room.door_cells[Room.Door.LEFT]
+	expect_equal(locks.get_cell_source_id(0, left), LEFT_ENEMY_LOCK, "the door starts locked")
+	enemy_at(room, "goblin", MARKED).die()
+	expect_equal(locks.get_cell_source_id(0, left), LEFT_OPEN, "killing the marked goblin opens it")
+	room.raise_fallen(room.fallen.size() - 1)
+	expect(!room.is_cleared(), "raising it uncleared the room")
+	expect_equal(locks.get_cell_source_id(0, left), LEFT_ENEMY_LOCK, "and the door locks again")
+	expect(room.has_locked_doors(), "the room says its doors are locked")
+
+func test_raising_an_unmarked_enemy_leaves_the_doors_open() -> void:
+	var room := await boot_design(two_goblins("marked"))
+	room.doors[Room.Door.LEFT] = true
+	room.locked = true
+	room._draw_locks()
+	enemy_at(room, "goblin", UNMARKED).die()
+	enemy_at(room, "goblin", MARKED).die()
+	var unmarked_fallen := 0 # The unmarked goblin fell first
+	room.raise_fallen(unmarked_fallen)
+	expect(room.is_cleared(), "an unmarked enemy back doesn't unclear the room")
+	var left: Vector2i = room.door_cells[Room.Door.LEFT]
+	expect_equal((room.get_node("Locks") as TileMap).get_cell_source_id(0, left), LEFT_OPEN, "so the door stays open")
+
 func test_design_marks() -> void:
 	var design := two_goblins("marked")
 	expect(design.is_marked(MARKED), "a goblin can be marked")

@@ -586,6 +586,12 @@ func set_arch_in_front(in_front: bool) -> void:
 
 # Redraws the door tiles from the room's state. Safe to call any number of times.
 func _refresh_doors() -> void:
+	# The room was cleared but isn't now: a necromancer raised an enemy that has to die to
+	# clear it (one marked, in a room cleared by marked enemies, where the necromancer needn't
+	# be). The doors lock again until it's dead.
+	if locked && _was_cleared && !is_cleared():
+		_draw_locks()
+		Juice.shake(Juice.SHAKE_LIGHT)
 	_draw_closed_doors()
 	if room_id == Constants.END_ROOM && Game.keys >= keys_to_finish():
 		tiles.set_cell(0, door_cells[Door.TOP], 1, Vector2i.ZERO)
