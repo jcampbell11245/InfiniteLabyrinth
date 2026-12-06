@@ -236,6 +236,11 @@ func is_floor_at(point: Vector2) -> bool:
 	var special := _special_tiles()
 	return _on_floor(cell) && !_is_pit(cell) && (special == null || !special.is_hole(cell))
 
+# True when global `point` is inside the floor's square, pits and holes included: not in a
+# wall or a doorway.
+func is_inside_floor(point: Vector2) -> bool:
+	return _on_floor(tiles.local_to_map(tiles.to_local(point)))
+
 # True when the player can safely come back up on `cell` after a fall: not on a trap or
 # teleporter (SpecialTiles.is_safe).
 func is_safe_ground(cell: Vector2i) -> bool:

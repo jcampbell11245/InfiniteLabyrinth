@@ -5,6 +5,8 @@ extends "res://tools/tests/test_case.gd"
 # a run starts with an empty bar. The merchant stands in the start room and can only be
 # talked to from close by.
 
+const GameOverCard := preload("res://src/ui/menus/GameOver.gd")
+
 func test_floor_starts_with_an_empty_bar() -> void:
 	await boot_floor()
 	var game := autoload("Game")
@@ -46,11 +48,23 @@ func test_items_carry_to_the_next_floor_but_not_past_death() -> void:
 	game.finish_floor()
 	await boot_floor()
 	expect_equal(game.item_in(0), Items.Kind.SKELETON_KEY, "the key comes to the next floor")
-	expect(game.player_died.is_connected(game.discard_items), "dying discards the items")
 	game.discard_items()
 	expect_equal(game.item_in(0), Items.Kind.NONE, "discarding empties the bar")
 	await boot_floor()
 	expect_equal(game.item_in(0), Items.Kind.NONE, "a floor not reached by finishing one starts empty")
+
+# Dying loses the items, but not until the Game Over card has been shown: the bar keeps
+# showing them behind it rather than emptying the moment the player dies.
+func test_items_stay_on_the_bar_until_the_game_over_card_ends() -> void:
+	await boot_floor()
+	var game := autoload("Game")
+	game.coins = 100
+	game.buy_item(Items.Kind.SKELETON_KEY)
+	game.player_died.emit()
+	await tree.process_frame
+	expect_equal(game.item_in(0), Items.Kind.SKELETON_KEY, "the item is still on the bar behind the card")
+	await wait_real(GameOverCard.SHOW_TIME + 0.5)
+	expect_equal(game.item_in(0), Items.Kind.NONE, "and lost once the card is over")
 
 func test_merchant_stands_at_the_top_of_the_start_room() -> void:
 	await boot_floor()

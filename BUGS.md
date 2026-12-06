@@ -8,6 +8,33 @@
   up to 5 px outside its square on every side, and feet are only a pixel or two deep, so
   walking past just above or below one went through. It now takes feet only once their
   middle is on the square, or up to 2 px to either side (where the feet stick out).
+- Conveyor belts that turned beside an inner wall pinned the player on the wall's corner:
+  their feet reached the turning square while their 21 px collision box still hung over the
+  wall, so the new way pushed them straight into it. Carried onto a turn, whoever's on the belt
+  now goes on across the turning square to its middle line before going the new way: one
+  clean right angle, clear of the walls (`SpecialTiles._centre_on_belt`). Only a belt carrying
+  them there does that: walking onto a belt leaves them where they stepped.
+- Pressed against a wall (the room's or an inner one), the player could stand and walk on a
+  belt running along it without being carried: their feet sat a pixel or two inside the
+  wall's square, off every belt. The belt square they're over the edge of now carries them
+  (`SpecialTiles._belt_cell`). Holding a direction into a wall beside a belt no longer stops
+  the belt either: it slides them along the wall.
+- The room creator's play-test only started the player on plain floor, so a room whose left
+  side was all belts (or ice) put them somewhere walled off, such as inside a cage in the
+  middle. It can now start them on conveyors, slick, slow or speed tiles too
+  (`RoomDesign.SPAWN_GROUND`), never on tiles that hurt, trap or teleport.
+- Parrying the fireball of a wyrm or wyvern with a goblin pilot logged "Can't change this
+  state while flushing queries" (Wyrm.gd `_end_attack`). Handing the last hit to the pilot
+  ends the attack from inside the sword's physics callback, where Godot refuses to switch
+  the bite's hitbox off. It is now switched off deferred.
+- Held items vanished from the item bar the moment the player died, while the Game Over card
+  was still showing. They're still lost on death, but now only once the card has been shown
+  (`GameOver` calls `Game.discard_items`).
+
+- A goblin pilot riding a wyrm or wyvern was still treated as standing on the floor: a
+  conveyor belt under it carried it off its seat (it snapped back each frame), and spikes,
+  shocks, quicksand or crumbling floor under the dragon could hurt or drop it. A pilot now
+  counts as flying while its mount does, so floor tiles leave it alone like the dragon.
 - An arrow shot left or right while standing right under a wall (the top wall, or the
   underside of an inner wall) broke the moment it appeared: it spawned at the player's
   origin, above their feet and inside the wall's art, and any wall its hitbox touched broke

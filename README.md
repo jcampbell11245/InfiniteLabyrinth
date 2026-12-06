@@ -370,9 +370,9 @@ player from spikes and shocks.
 | Arrow launcher | A hole in the wall that shoots an arrow straight out across the room every two seconds, starting a second after you come in; every launcher in a room shoots together. The arrows hurt you (not enemies) and break on walls and rocks. It only goes against the room's wall or an inner wall, facing out of the wall, never where a doorway opens (it can sit in the two upper cells of a side door, above the doorway itself); in a corner, click it again to turn it to the other wall. Taking away the inner wall it's in takes it away too. The floor in front of it is ordinary floor. |
 | Poison | Drains your time while your feet are on it: the level timer runs down an extra two seconds every second (Tuning.poison_drain, F2 Tiles tab), rolling or not, with no flinch or knockback. A green bar over your head, motes rising from your feet, faster bubbling and a quiet repeating bubble sound show it's working. Enemies don't mind it (it's your time it drains), so they walk over it and can be placed on it. You're never put back on it after a fall. |
 | Metal bars | A barred fence that stops you and every enemy (dragons too) like a wall, but every shot flies through it, yours and the enemies'. Enemies see you through bars, but only come for you if they could get to you: one shut in by bars and walls ignores you. A group of bar cells shows bars only round its outside, so a 2x2 block is one cage. An enemy placed on bars stands inside the cage (in the middle of its cell), free to move about in it but never out, and walled off from you; shots still go both ways through the bars. |
-| Laser spinner | A post with a laser bar sweeping round it (about one turn every four seconds) that hurts the player and walking enemies whose feet it crosses. A hit knocks you back the way the bar is sweeping and gives you the usual moment of invincibility, as an enemy's hit does. Roll through it to take no damage. The post is solid. In the room creator it's placed like an enemy (one per cell, on plain floor, not counted as an enemy): select it and drag its circle to set how long the bar is (48 px, two cells, to start). Clearing enemies leaves it; clearing tiles takes it away. |
+| Laser spinner | A post with a laser bar sweeping round it (about one turn every four seconds) that hurts the player and walking enemies whose feet it crosses. A hit knocks you back the way the bar is sweeping and gives you the usual moment of invincibility, as an enemy's hit does. Roll through it to take no damage. The post is solid. In the room creator it's placed like an enemy (one per cell, on plain floor or a pitfall, not counted as an enemy): select it and drag its circle to set how long the bar is (48 px, two cells, to start). Clearing enemies leaves it; clearing tiles takes it away. |
 | Bumper | A round pinball bumper standing in its cell, solid like a rock: enemies path round it and arrows, fireballs and lasers break on it. Run (or roll) into it and it knocks you back the opposite way to the one you were going (run in diagonally and you go back out diagonally), with no damage, flinch or invincibility, and it can bounce you into a pit (an enemy's hit never knocks you into one); it squashes, lights up and boings. Every touch bounces you, so pressing on into it bounces you again and again. Walking enemies that run into it bounce off too (flying ones pass over). |
-| Spike slider | A spiked block that slides back and forth in a straight line (about two and a half cells a second), turning straight round when it runs into a wall, an inner wall, a rock, a laser spinner's post or anything else solid. It turns at the edge of a pit too, rather than falling in. Touching it hurts, knocks you away from it and gives you the usual moment of invincibility, as an enemy's hit does; roll through it to take no damage. It hurts walking enemies it touches too. It isn't solid. In the room creator it's placed like an enemy (one per cell, on plain floor, not counted as an enemy): select it and use the Facing buttons (Up, Down, Left or Right; not Auto) to set which way it sets off, shown by an arrow on it. Right to start. Clearing enemies leaves it; clearing tiles takes it away. |
+| Spike slider | A spiked block that slides back and forth in a straight line (about two and a half cells a second), turning straight round when it runs into a wall, an inner wall, a rock, a laser spinner's post or anything else solid. Pits don't stop it: it slides straight over them as if they were floor. Touching it hurts, knocks you away from it and gives you the usual moment of invincibility, as an enemy's hit does; roll through it to take no damage. It hurts walking enemies it touches too. It isn't solid. In the room creator it's placed like an enemy (one per cell, on plain floor or a pitfall, not counted as an enemy): select it and use the Facing buttons (Up, Down, Left or Right; not Auto) to set which way it sets off, shown by an arrow on it. Right to start. Clearing enemies leaves it; clearing tiles takes it away. |
 | Teleporter | Sends whoever steps on it, and any arrow, fireball or laser flying over it, to the other square of the same colour and symbol (the next one in reading order, if there are more than two). Step off before using it again. Standing right by one lights up the square it sends to. Going through squashes the square the way it was entered and stretches the far one out. |
 
 Their timings, damage and strengths are in the debug menu's **Tiles** tab (`Tuning.gd`). In a
@@ -422,6 +422,24 @@ menu and art changes without playing:
 "$GODOT" --path . -s res://tools/screenshot.gd -- /tmp/shot secondary  # plus its secondaries tab
 "$GODOT" --path . -s res://tools/screenshot.gd -- /tmp/shot dialogue   # plus his greeting, typing and done
 ```
+
+### Exploratory playtests
+
+`tools/playtest/` has a bot that plays a floor through the normal controls (fighting,
+parrying, rolling, shooting, using items, walking room to room) while watching for things
+that should never happen: errors, softlocks, the player or enemies outside their room or
+inside walls, slow motion or pauses that never end. It records notable moments (hits,
+parries, kills, rooms unlocking, deaths) with screenshots when run in a window, and never
+writes your save file. Options are listed at the top of `playtest.gd`.
+
+```bash
+"$GODOT" --headless --path . -s res://tools/playtest/playtest.gd -- out=/tmp/pt seconds=120 floor=3
+tools/playtest/batch.sh /tmp/pt 1 120   # one round: four headless runs and one windowed, in parallel
+```
+
+Each run writes `summary.md`, `report.json` and `events.log` to its folder. The
+**playtest** skill (`.claude/skills/playtest/`) has an agent run rounds of these, judge
+the moments and screenshots against how the game should behave, and list what it found.
 
 ## Exporting builds
 
@@ -497,8 +515,8 @@ src/editor/    room creator (RoomEditor), its design model and export (RoomDesig
 src/ui/        HUD widgets (timer, counters, minimap, item bar) and menus (title, boot,
                pause, shop, game over); OptionsPanel holds the audio and controls pages
 src/audio/     enemy death sound players
-tools/         smoke test, test runner and tests, check script, screenshot tool
+tools/         smoke test, test runner and tests, check script, screenshot tool, playtest bot
 .github/       pull request checks (workflows) and the Godot setup they share
-.claude/       the make-change skill agents follow
+.claude/       the skills agents follow (make-change, make-release, review-pr, playtest)
 room_designs/  room creator exports waiting to become room scenes
 ```

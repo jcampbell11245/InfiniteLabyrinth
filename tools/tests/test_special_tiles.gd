@@ -629,6 +629,108 @@ func test_conveyors_carry_the_player_their_way() -> void:
 			"belt at %s carries the player its way (moved %s)" % [index, moved])
 		expect_near(absf(moved.dot(way.orthogonal())), 0.0, 0.01, "and not sideways")
 
+# A belt that turns beside an inner wall carries the player round the turn: their feet reach
+# the turning square while their collision box still hangs over the wall's corner, and the
+# belt slides them off it instead of pinning them there.
+func test_conveyors_carry_the_player_round_turns_beside_walls() -> void:
+	var design := RoomDesign.new()
+	for x in range(2, 6):
+		design.set_cell(Vector2i(x, 2), RoomDesign.Cell.CONVEYOR_RIGHT)
+	for y in range(2, 9):
+		design.set_cell(Vector2i(6, y), RoomDesign.Cell.CONVEYOR_DOWN)
+		if y > 2:
+			design.set_cell(Vector2i(5, y), RoomDesign.Cell.INNER_WALL) # Corner at (5, 3)
+			design.set_cell(Vector2i(7, y), RoomDesign.Cell.INNER_WALL)
+	design.set_cell(Vector2i(7, 2), RoomDesign.Cell.INNER_WALL)
+	var room: Room = await boot_design(design)
+	stand_on(room, Vector2i(3, 2))
+	await physics_frames(1)
+	var diagonal_frames := 0
+	var last := player().global_position
+	for i in 360: # Six seconds: 3 cells right and 6 down take about four
+		await tree.physics_frame
+		var moved := player().global_position - last
+		last = player().global_position
+		if absf(moved.x) > 0.05 && absf(moved.y) > 0.05:
+			diagonal_frames += 1
+	# One clean right angle: across the turning square, then down, never both at once.
+	expect_equal(diagonal_frames, 0, "frames moving diagonally round the turn")
+	var feet := feet_index(room)
+	expect(feet.x == 6 && feet.y >= 7, "carried round the turn and down (feet on %s)" % feet)
+	# Slid all the way to the belt's middle in one go, not just clear of the corner.
+	var middle := room.to_global(RoomDesign.cell_centre(Vector2i(6, 0))).x
+	expect_near(player().global_position.x + Player.FEET.x, middle, 1.0, "on the belt's middle line")
+
+# Pressed against the room's bottom wall, the player's feet sit a little past the last floor
+# row; a belt along that wall still carries them, and doesn't drop them down a pit that isn't there.
+func test_conveyors_carry_the_player_pressed_against_the_wall() -> void:
+	var design := RoomDesign.new()
+	var last := RoomDesign.SIZE - 1
+	for x in range(2, RoomDesign.SIZE):
+		design.set_cell(Vector2i(x, last), RoomDesign.Cell.CONVEYOR_LEFT)
+	var room: Room = await boot_design(design)
+	stand_on(room, Vector2i(10, last))
+	Input.action_press(&"down")
+	await physics_frames(15) # Into the wall
+	var start := player().global_position
+	await physics_frames(30)
+	Input.action_release(&"down")
+	var moved := player().global_position - start
+	expect(moved.x < -20.0, "carried left along the wall (moved %s)" % moved)
+	expect(player().visible && player().respawn_cooldown.time_left == 0, "and not dropped down a pit")
+
+# The same against an inner wall: pressed down onto one below a belt, the feet sit just inside
+# the wall's square, and the belt above still carries them.
+func test_conveyors_carry_the_player_pressed_against_an_inner_wall() -> void:
+	var design := RoomDesign.new()
+	for x in range(2, RoomDesign.SIZE):
+		design.set_cell(Vector2i(x, 2), RoomDesign.Cell.CONVEYOR_RIGHT)
+		design.set_cell(Vector2i(x, 3), RoomDesign.Cell.INNER_WALL)
+	var room: Room = await boot_design(design)
+	stand_on(room, Vector2i(4, 2))
+	Input.action_press(&"down")
+	await physics_frames(15) # Into the wall
+	var start := player().global_position
+	await physics_frames(30)
+	Input.action_release(&"down")
+	var moved := player().global_position - start
+	expect(moved.x > 20.0, "carried right along the inner wall (moved %s)" % moved)
+
+# Walking from a belt onto one going another way isn't a turn the belt carried them round:
+# it leaves them where they stepped, rather than pulling them onto its middle line.
+func test_stepping_onto_a_belt_leaves_the_player_where_they_stepped() -> void:
+	var design := RoomDesign.new()
+	design.set_cell(Vector2i(6, 4), RoomDesign.Cell.CONVEYOR_DOWN)
+	for x in RoomDesign.SIZE:
+		design.set_cell(Vector2i(x, 3), RoomDesign.Cell.CONVEYOR_RIGHT)
+	var room: Room = await boot_design(design)
+	stand_on(room, Vector2i(6, 4))
+	Input.action_press(&"up")
+	for i in 60:
+		await tree.physics_frame
+		if feet_index(room).y == 3:
+			break
+	Input.action_release(&"up")
+	await physics_frames(1)
+	var stepped := player().global_position.y
+	await physics_frames(30)
+	expect_equal(feet_index(room).y, 3, "on the belt")
+	expect_near(player().global_position.y, stepped, 0.5, "not pulled across it")
+
+# The play-test can start the player on a belt or ice when that's what's by the left door,
+# but not on a tile that hurts or traps them.
+func test_play_test_starts_on_belts_but_not_hazards() -> void:
+	var design := RoomDesign.new()
+	design.set_cell(SPAWN, RoomDesign.Cell.CONVEYOR_UP)
+	expect_equal(design.spawn_index(), SPAWN, "starts on a belt by the door")
+	design.set_cell(SPAWN, RoomDesign.Cell.SPIKES)
+	expect(design.spawn_index() != SPAWN, "but not on spikes")
+	var walled := RoomDesign.new()
+	for y in RoomDesign.SIZE:
+		for x in 4:
+			walled.set_cell(Vector2i(x, y), RoomDesign.Cell.SLICK if x == 0 else RoomDesign.Cell.INNER_WALL)
+	expect_equal(walled.spawn_index(), SPAWN, "on ice by the door, not floor past the walls")
+
 # Enemies ride conveyors too, but walls stop them, and paste holds what it's caught.
 func test_conveyors_carry_enemies_up_to_walls() -> void:
 	var design := RoomDesign.new()
@@ -654,6 +756,34 @@ func test_conveyors_carry_enemies_up_to_walls() -> void:
 	await physics_frames(10)
 	expect_near(goblin.global_position.x, at_wall.x, 0.5, "and stops at the wall")
 	expect(room.floor_rect.has_point(room.to_local(goblin.feet_position())), "still in the room")
+
+# Flying enemies pass over conveyors, as over every floor tile, and so does a pilot riding one.
+func test_conveyors_leave_flying_enemies_alone() -> void:
+	autoload("Tuning").pilot_spawn_chance = 0.0
+	var design := RoomDesign.new()
+	for x in range(2, 15):
+		for y in [2, 3, 4, 7, 8, 9, 10]: # Under the pilot's feet too, wherever its seat puts them
+			design.set_cell(Vector2i(x, y), RoomDesign.Cell.CONVEYOR_RIGHT)
+	design.set_object(Vector2i(5, 3), "wyrm")
+	design.set_object(Vector2i(5, 9), "wyvern")
+	design.set_pilot(Vector2i(5, 9), true)
+	var room: Room = await boot_design(design)
+	stand_on(room, Vector2i(0, 0))
+	await physics_frames(2) # The wyvern's pilot climbs on
+	var tuning := autoload("Tuning")
+	tuning.set_value("freeze_enemies", true) # Their AI stays out of it
+	var starts := {}
+	for child in room.get_children():
+		var enemy := child as Enemy
+		if enemy != null:
+			enemy.process_mode = Node.PROCESS_MODE_INHERIT
+			enemy.set_physics_process(false)
+			starts[enemy] = enemy.global_position
+	expect_equal(starts.size(), 3, "a wyrm, a wyvern and its pilot")
+	await physics_frames(20)
+	for enemy: Enemy in starts:
+		expect_near(enemy.global_position.distance_to(starts[enemy]), 0.0, 0.01,
+			"%s stays put over the belt" % enemy.name)
 
 # The belt's chevrons scroll through its frames, and it still counts as what it was painted.
 func test_conveyors_scroll_and_keep_their_kind() -> void:

@@ -287,6 +287,28 @@ func test_swing_on_the_glint_parries_a_charging_dragon() -> void:
 	await wait_real(0.5)
 	expect(!has_fireball(wyrm.room), "and no fireball comes")
 
+# With a pilot riding it, parrying the fireball hands the last hit to the pilot. That
+# happens inside the sword's physics callback, so ending the attack there must not switch
+# the bite's hitbox off directly (Godot logs an error and refuses, which fails the test).
+func test_parrying_a_ridden_dragons_fireball_hands_over_to_its_pilot() -> void:
+	eager(false)
+	autoload("Tuning").wyrm_fireball_charge_time = 1.5
+	autoload("Tuning").pilot_spawn_chance = 0.0
+	var design := RoomDesign.new()
+	design.set_object(DRAGON_AT, "wyrm") # A pilot needs its mount placed first
+	design.set_pilot(DRAGON_AT, true)
+	var wyrm := await wait_for_breath(await boot_dragon("wyrm", design))
+	var pilot: Pilot = wyrm.rider
+	expect(pilot != null, "a pilot rides the dragon")
+	await stand_in_front(wyrm)
+	for i in 300:
+		if wyrm._breath_glinted:
+			break
+		await tree.physics_frame
+	await swing()
+	expect(pilot.follow_up_coming(), "the pilot's slash comes instead of a stun")
+	expect(wyrm._hitbox.disabled, "the bite's hitbox is off while it hangs for the pilot")
+
 # When one dragon's attack ends, the others in the room wait Tuning.wyrm_pack_attack_gap
 # before attacking.
 func test_other_dragons_wait_after_one_attacks() -> void:

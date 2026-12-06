@@ -233,9 +233,11 @@ static func is_walkable(kind: Cell) -> bool:
 
 # Whether an object of `kind` can stand on ground of `cell` (see ENEMY_GROUND), or hover
 # over it, for a flying enemy over a pit or any special tile but a bumper, which is solid.
+# A spike slider can start over a pit too: it slides over pits as over floor (SpikeSlider).
 static func can_stand_on(kind: String, cell: Cell) -> bool:
 	return cell == Cell.FLOOR || (kind != "switch" && !(kind in TRAP_OBJECTS) && cell in ENEMY_GROUND) \
-		|| (kind in FLYING_KINDS && (cell == Cell.PIT || (is_special(cell) && cell != Cell.BUMPER)))
+		|| (kind in FLYING_KINDS && (cell == Cell.PIT || (is_special(cell) && cell != Cell.BUMPER))) \
+		|| (kind == "spike_slider" && cell == Cell.PIT)
 
 # Sets the ground on `index`. Ground the object standing there can't stand on knocks it off.
 # Simon says tiles aren't put in a room with switches (placement_problem).
@@ -697,8 +699,14 @@ func clear_problem() -> String:
 func cell_count(kind: Cell) -> int:
 	return Array(cells).count(kind)
 
-# Where the play-test puts the player: the free floor cell nearest the middle of the left
-# edge, just inside the left door, as if they had walked in from the room to the left.
+# Ground the play-test may start the player on: floor, and tiles that only move or slow
+# them, so a room whose left side is all belts or ice doesn't start them somewhere walled off.
+# Not tiles that hurt, trap, teleport, press or set anything off as they land.
+const SPAWN_GROUND: Array[Cell] = [Cell.FLOOR, Cell.SLICK, Cell.SLOW, Cell.FAST,
+	Cell.CONVEYOR_UP, Cell.CONVEYOR_DOWN, Cell.CONVEYOR_LEFT, Cell.CONVEYOR_RIGHT]
+
+# Where the play-test puts the player: the free cell of SPAWN_GROUND nearest the middle of the
+# left edge, just inside the left door, as if they had walked in from the room to the left.
 func spawn_index() -> Vector2i:
 	@warning_ignore("integer_division")
 	var target := Vector2i(0, SIZE / 2)
@@ -708,7 +716,7 @@ func spawn_index() -> Vector2i:
 		for x in range(SIZE):
 			var index := Vector2i(x, y)
 			var distance := Vector2(index - target).length()
-			if get_cell(index) == Cell.FLOOR && !objects.has(index) && distance < best_distance:
+			if get_cell(index) in SPAWN_GROUND && !objects.has(index) && distance < best_distance:
 				best = index
 				best_distance = distance
 	return best
@@ -890,7 +898,7 @@ func to_text() -> String:
 		"#   |  metal bars: block the player and enemies, not shots or sight. Painted with frame",
 		"#      BARS + a mask of its sides with bars next door (1 up, 2 right, 4 down, 8 left), so a",
 		"#      group shows bars round its outside; a room rejoins them as it loads anyway",
-		"# Switches stand on floor. Enemies stand on floor, or on the tile or pit listed under ground: below.",
+		"# Switches stand on floor. Enemies and spike sliders stand on floor, or on the tile or pit listed under ground: below.",
 		"grid:",
 	]
 	for y in range(SIZE):
@@ -901,7 +909,7 @@ func to_text() -> String:
 		lines.append(row)
 	lines.append("# The tile under each enemy not on plain floor, by floor cell as column,row: slick, slow,")
 	lines.append("# speed, paste, poison, quicksand, bars or conveyor_up/down/left/right (painted on the SpecialTiles layer under the")
-	lines.append("# enemy); or, under a wyrm or wyvern flying over it, pit (a pitfall with no floor tile)")
+	lines.append("# enemy); or, under a wyrm or wyvern flying over it or a spike slider, pit (a pitfall with no floor tile)")
 	lines.append("# or any other special tile:")
 	lines.append("# wires, spikes, cracked, plate, teleporter1-4 or simon.")
 	lines.append("ground:")
