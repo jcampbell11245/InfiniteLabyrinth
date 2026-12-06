@@ -306,14 +306,15 @@ func test_enemies_walk_round_small_traps_but_cut_across_long_ones() -> void:
 	var across := nav.next_waypoint(bottom_left, bottom_right)
 	expect(absf(across.y - bottom_left.y) < Room.CELL_SIZE * 2, "cuts across the long wall, to %s" % across)
 
-func test_teleporter_takes_feet_brushing_its_edge() -> void:
+# Walks the player right along row 6, `rise` pixels of feet above the teleporter on (6, 6),
+# and says whether they came out of the one on (10, 2).
+func walk_past_teleporter(rise: float) -> bool:
 	var design := RoomDesign.new()
 	design.set_cell(Vector2i(6, 6), RoomDesign.Cell.TELEPORT_1)
 	design.set_cell(Vector2i(10, 2), RoomDesign.Cell.TELEPORT_1)
 	var room: Room = await boot_design(design)
-	# Feet a few pixels above the teleporter's row, walking in from the left along its edge.
 	stand_on(room, Vector2i(3, 6))
-	player().global_position.y -= Room.CELL_SIZE / 2.0 + SpecialTiles.TELEPORT_GRACE - 2.0
+	player().global_position.y -= Room.CELL_SIZE / 2.0 + rise
 	await physics_frames(2)
 	Input.action_press("right")
 	var arrived := false
@@ -323,7 +324,28 @@ func test_teleporter_takes_feet_brushing_its_edge() -> void:
 			arrived = true
 			break
 	Input.action_release("right")
-	expect(arrived, "went through, though the middle of the feet never crossed the square")
+	return arrived
+
+func test_teleporter_takes_feet_just_over_its_edge() -> void:
+	expect(await walk_past_teleporter(-1.0), "feet a pixel onto its top row go through")
+
+func test_teleporter_leaves_feet_walking_past_its_edge() -> void:
+	expect(!await walk_past_teleporter(2.0), "feet two pixels above it walk on by")
+
+# Feet are wider than they're deep, so a teleporter reaches a little further to its sides.
+func test_teleporter_reaches_further_sideways_than_up_and_down() -> void:
+	var design := RoomDesign.new()
+	design.set_cell(Vector2i(6, 6), RoomDesign.Cell.TELEPORT_1)
+	design.set_cell(Vector2i(10, 2), RoomDesign.Cell.TELEPORT_1)
+	var room: Room = await boot_design(design)
+	var tiles := layer(room)
+	var centre := room.to_global(RoomDesign.cell_centre(Vector2i(6, 6)))
+	var half := Room.CELL_SIZE / 2.0
+	var cell := RoomDesign.tile_cell(Vector2i(6, 6))
+	expect_equal(tiles.teleporter_at(centre + Vector2(half + 1, 0)), cell, "a pixel past its side still counts")
+	expect_equal(tiles.teleporter_at(centre + Vector2(half + 4, 0)), null, "four pixels past its side doesn't")
+	expect_equal(tiles.teleporter_at(centre + Vector2(0, -half - 1)), null, "a pixel above it doesn't")
+	expect_equal(tiles.teleporter_at(centre + Vector2(0, half + 1)), null, "nor a pixel below it")
 
 func test_projectiles_go_through_teleporters() -> void:
 	var design := RoomDesign.new()
