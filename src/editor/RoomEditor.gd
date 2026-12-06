@@ -62,6 +62,11 @@ const PANEL_WIDTH := 500.0 # Screen pixels; the room is centred in the space rig
 const FONT_SIZE := 26
 const FACING_FONT_SIZE := 22 # Five buttons share the Facing row
 const CLEAR_FONT_SIZE := 22 # Four buttons share the Room clears by row
+# The side panel has to fit a 1080-high screen with its tallest rows showing (a selected
+# enemy's two lines of info, a warning two lines long), so it's spaced tightly.
+const PANEL_SEPARATION := 4 # Between the panel's rows
+const PANEL_MARGIN_SIDE := 24
+const PANEL_MARGIN_END := 16 # Above and below
 # The Brightness slider's range and step, as Room.brightness (times the cave's brightness).
 const BRIGHTNESS_MIN := 0.25
 const BRIGHTNESS_MAX := 1.5
@@ -1195,11 +1200,13 @@ func _build_ui() -> void:
 	panel.custom_minimum_size = Vector2(PANEL_WIDTH, screen.y)
 	layer.add_child(panel)
 	var margin := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 24)
+	for side in ["left", "right"]:
+		margin.add_theme_constant_override("margin_" + side, PANEL_MARGIN_SIDE)
+	for side in ["top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, PANEL_MARGIN_END)
 	panel.add_child(margin)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
+	column.add_theme_constant_override("separation", PANEL_SEPARATION)
 	margin.add_child(column)
 
 	var title := Label.new()
@@ -1247,31 +1254,30 @@ func _build_ui() -> void:
 	_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_warning)
 	column.add_child(HSeparator.new())
-	var history := HBoxContainer.new()
-	column.add_child(history)
-	_undo_button = _add_button(history, "Undo", _undo)
-	_redo_button = _add_button(history, "Redo", _redo)
-	for button in [_undo_button, _redo_button]:
-		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_undo_button.tooltip_text = "Ctrl+Z"
-	_redo_button.tooltip_text = "Ctrl+Y or Ctrl+Shift+Z"
-	# Two to a row, so the panel fits the screen.
+	# Four to a row, so the panel fits the screen.
 	var play_row := HBoxContainer.new()
 	column.add_child(play_row)
 	var file_row := HBoxContainer.new()
 	column.add_child(file_row)
-	var play := _add_button(play_row, "Play  (F5)", _play)
+	var play := _add_button(play_row, "Play", _play)
+	play.tooltip_text = "F5"
 	var clear_menu := _clear_menu()
 	play_row.add_child(clear_menu)
+	_undo_button = _add_button(play_row, "Undo", _undo)
+	_redo_button = _add_button(play_row, "Redo", _redo)
+	_undo_button.tooltip_text = "Ctrl+Z"
+	_redo_button.tooltip_text = "Ctrl+Y or Ctrl+Shift+Z"
 	var import := _add_button(file_row, "Import", _open_import_dialog)
 	import.tooltip_text = "Open an exported room file (or drop one on the window)"
 	var export := _add_button(file_row, "Export", _open_export_dialog)
 	_open_folder = _add_button(file_row, "Open folder", _open_export_folder)
 	_open_folder.disabled = true # Until something has been exported
-	for control: Control in [play, clear_menu, import, export, _open_folder]:
+	var back := _add_button(file_row, "Back", get_tree().change_scene_to_file.bind(TITLE_SCENE))
+	back.tooltip_text = "Back to the title screen (Esc)"
+	for control: Control in [play, clear_menu, _undo_button, _redo_button, import, export, _open_folder, back]:
 		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_add_button(column, "Back  (Esc)", get_tree().change_scene_to_file.bind(TITLE_SCENE))
+		if control is Button:
+			(control as Button).alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	var help := Label.new()
 	help.theme = theme
