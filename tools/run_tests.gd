@@ -21,7 +21,9 @@ const BOW_SECONDARY := 0
 # The SaveData fields a test may change, put back after each one (_restore_save).
 const SAVE_FIELDS: Array[StringName] = [&"floor_number", &"coins",
 	&"time_level", &"looting_level", &"owned_secondaries", &"equipped_secondary",
-	&"music_volume", &"sfx_volume", &"debug_time_limit", &"bindings"]
+	&"music_volume", &"sfx_volume", &"debug_time_limit", &"bindings",
+	&"runs_started", &"enemies_killed", &"deaths", &"coins_collected", &"rooms_entered",
+	&"floors_cleared", &"bosses_defeated", &"best_floor", &"seconds_played"]
 
 class ErrorCounter extends Logger:
 	var errors: Array[String] = []

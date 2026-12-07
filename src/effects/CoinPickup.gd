@@ -28,7 +28,7 @@ func _animate(delta: float) -> void:
 		region_rect = Rect2(FRAMES[_frame], FRAME_SIZE)
 
 func _credit() -> void:
-	Game.add_coins(value)
+	Game.collect_coins(value)
 
 func _feedback() -> void:
 	Juice.coin_sound()

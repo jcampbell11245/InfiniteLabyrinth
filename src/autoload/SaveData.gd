@@ -14,6 +14,17 @@ var floor_number := 1
 var coins := 0
 var time_level := 0 # Extra seconds on the level timer
 var looting_level := 0 # Extra coins per kill
+# Lifetime gameplay records, shown on the title screen's Stats page and counted by Stats.
+# coins_collected is what was picked up over every run, not the coins held now.
+var runs_started := 0
+var enemies_killed := 0
+var deaths := 0
+var coins_collected := 0
+var rooms_entered := 0
+var floors_cleared := 0
+var bosses_defeated := 0
+var best_floor := 0
+var seconds_played := 0
 # Secondary kinds bought so far and the one in use. The bow is owned from the start; the
 # other kinds are ints here so this autoload doesn't have to depend on Secondaries.
 var owned_secondaries: Array[int] = [DEFAULT_SECONDARY]
@@ -43,6 +54,16 @@ func load_from_disk() -> void:
 	coins = file.get_value("progress", "coins", coins)
 	time_level = file.get_value("upgrades", "time", time_level)
 	looting_level = file.get_value("upgrades", "looting", looting_level)
+	# Old saves have no stats section, so they start every record at zero.
+	runs_started = file.get_value("stats", "runs_started", runs_started)
+	enemies_killed = file.get_value("stats", "enemies_killed", enemies_killed)
+	deaths = file.get_value("stats", "deaths", deaths)
+	coins_collected = file.get_value("stats", "coins_collected", coins_collected)
+	rooms_entered = file.get_value("stats", "rooms_entered", rooms_entered)
+	floors_cleared = file.get_value("stats", "floors_cleared", floors_cleared)
+	bosses_defeated = file.get_value("stats", "bosses_defeated", bosses_defeated)
+	best_floor = file.get_value("stats", "best_floor", best_floor)
+	seconds_played = file.get_value("stats", "seconds_played", seconds_played)
 	# Old saves have no secondaries section, so they keep the bow-only default.
 	var saved_owned: Variant = file.get_value("secondaries", "owned", [])
 	if saved_owned is Array:
@@ -95,6 +116,15 @@ func save() -> void:
 	file.set_value("progress", "coins", coins)
 	file.set_value("upgrades", "time", time_level)
 	file.set_value("upgrades", "looting", looting_level)
+	file.set_value("stats", "runs_started", runs_started)
+	file.set_value("stats", "enemies_killed", enemies_killed)
+	file.set_value("stats", "deaths", deaths)
+	file.set_value("stats", "coins_collected", coins_collected)
+	file.set_value("stats", "rooms_entered", rooms_entered)
+	file.set_value("stats", "floors_cleared", floors_cleared)
+	file.set_value("stats", "bosses_defeated", bosses_defeated)
+	file.set_value("stats", "best_floor", best_floor)
+	file.set_value("stats", "seconds_played", seconds_played)
 	file.set_value("secondaries", "owned", owned_secondaries)
 	file.set_value("secondaries", "equipped", equipped_secondary)
 	file.set_value("audio", "music_volume", music_volume)
@@ -113,4 +143,13 @@ func reset() -> void:
 	looting_level = 0
 	owned_secondaries = [DEFAULT_SECONDARY]
 	equipped_secondary = DEFAULT_SECONDARY
+	runs_started = 0
+	enemies_killed = 0
+	deaths = 0
+	coins_collected = 0
+	rooms_entered = 0
+	floors_cleared = 0
+	bosses_defeated = 0
+	best_floor = 0
+	seconds_played = 0
 	save()

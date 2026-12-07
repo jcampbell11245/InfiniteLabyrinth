@@ -5,5 +5,6 @@ extends Node2D
 
 func _ready() -> void:
 	SaveData.floor_number = Tuning.start_floor
+	Stats.begin_run()
 	SaveData.save()
 	get_tree().change_scene_to_file("res://src/world/Overworld.tscn")
