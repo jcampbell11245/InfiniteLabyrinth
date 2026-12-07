@@ -155,7 +155,9 @@ const FACINGS: Array[String] = [Direction.UP, Direction.DOWN, Direction.LEFT, Di
 const DEFAULT_FACING := Direction.RIGHT
 # Servers (see Server): the circle a new one covers, in pixels (5 cells), and what it boosts.
 const SERVER_DEFAULT_RADIUS := 120.0
-const SERVER_DEFAULTS := {"buff": ServerBuff.RANDOM, "pool": ["attack", "defense", "speed"], "whole_room": false}
+# floor_wide: false means the server can never become a premium (silver) floor-wide server.
+# Designers turn that off for a server the player can't reach.
+const SERVER_DEFAULTS := {"buff": ServerBuff.RANDOM, "pool": ["attack", "defense", "speed"], "whole_room": false, "floor_wide": true}
 
 const NEIGHBOURS: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const NO_INDEX := Vector2i(-1, -1) # Not a floor cell
@@ -192,6 +194,9 @@ var marks := {}
 # What opens the room's doors: "none" (never locked), "enemies" (all of them), "marked" (the
 # marked ones) or "switches"
 var clear_by := "none"
+# Opt-in tag: this room may use invincibility servers. Invincibility is never in the
+# default random pool, so a room only gets it when the designer turns this on and picks it.
+var allow_invincibility_servers := false
 var floors := Room.ALL_FLOORS # Room.floors: bit n - 1 set if it can appear on floor n
 var brightness := 1.0 # Room.brightness: times the cave's brightness while in the room
 # Which floor's tileset the room creator and its play-test draw with. Only for looking at;
@@ -443,6 +448,11 @@ func set_server_whole_room(index: Vector2i, whole_room: bool) -> void:
 	if servers.has(index):
 		servers[index].whole_room = whole_room
 
+# Lets the server on `index` become a premium (silver) floor-wide server, or blocks that.
+func set_server_floor_wide(index: Vector2i, on: bool) -> void:
+	if servers.has(index):
+		servers[index].floor_wide = on
+
 # --- Roaming ---
 
 static func can_roam(kind: String) -> bool:
@@ -551,7 +561,8 @@ var _redo_steps: Array[Dictionary] = []
 func snapshot() -> Dictionary:
 	return {"cells": cells.duplicate(), "objects": objects.duplicate(), "radii": radii.duplicate(),
 		"roams": roams.duplicate(true), "facings": facings.duplicate(), "pilots": pilots.duplicate(),
-		"servers": servers.duplicate(true), "marks": marks.duplicate(), "clear_by": clear_by, "floors": floors, "brightness": brightness}
+		"servers": servers.duplicate(true), "marks": marks.duplicate(), "clear_by": clear_by,
+		"allow_invincibility_servers": allow_invincibility_servers, "floors": floors, "brightness": brightness}
 
 func restore(state: Dictionary) -> void:
 	cells = (state.cells as PackedByteArray).duplicate()
@@ -565,6 +576,7 @@ func restore(state: Dictionary) -> void:
 	floors = state.floors
 	brightness = state.get("brightness", 1.0)
 	clear_by = state.clear_by
+	allow_invincibility_servers = state.get("allow_invincibility_servers", false)
 
 # Records a change made since `before` (a snapshot()) as one undo step. Does nothing if
 # the design ended up the same, so a click that changes nothing isn't a step.
@@ -839,6 +851,7 @@ func build_room() -> Room:
 			node.set("buff_pool", PackedStringArray(server.pool))
 			node.set("whole_room", server.whole_room)
 			node.set("radius", radius_at(index))
+			node.set("floor_wide_eligible", server.get("floor_wide", true))
 		if kind == "laser_spinner":
 			node.set("radius", radius_at(index))
 		if kind == "switch":
@@ -867,6 +880,8 @@ func to_text() -> String:
 		"floors: %s" % ",".join(PackedStringArray(floor_list().map(func(n: int) -> String: return str(n)))),
 		"# How lit the room is, times the cave's brightness (Room.brightness; 1 is the usual cave):",
 		"brightness: %.2f" % brightness,
+		"# Room opt-in tags (only on when set): invincibility_servers lets this room use invincibility servers.",
+		"allow_invincibility_servers: %s" % ("true" if allow_invincibility_servers else "false"),
 		"# One character per floor cell, top row first (cell 0,0 is the top-left floor tile):",
 		"#   .  floor    #  pitfall    S  stalagmite (joins its stalagmite neighbours)",
 		"#   X  inner wall (InnerWalls layer; joins its inner wall neighbours)",
@@ -960,14 +975,19 @@ func to_text() -> String:
 			words.append("%d,%d" % [rect.end.x - 1, rect.end.y - 1])
 		lines.append(" ".join(words))
 	lines.append("# What each server boosts, by floor cell as column,row (Server.buff, buff_pool, whole_room,")
-	lines.append("# radius): attack, defense, speed, random (one kind from its pool, picked as the room is")
+	lines.append("# radius): attack, defense, speed, invincibility, random (one kind from its pool, picked as the room is")
 	lines.append("# built) or random_swap (switches between its pool's kinds); then \"room\" if it covers the")
-	lines.append("# whole room, or its circle's radius in pixels; then its pool, for random and random_swap.")
+	lines.append("# whole room, or its circle's radius in pixels; then \"local\" if it must never become a")
+	lines.append("# premium floor-wide server (an inaccessible server); then its pool, for random and random_swap.")
+	lines.append("# Invincibility is not in the default random pool: only rooms with allow_invincibility_servers: true")
+	lines.append("# should use it.")
 	lines.append("servers:")
 	for index: Vector2i in _sorted(servers.keys()):
 		var server := server_at(index)
 		var words: PackedStringArray = ["%d,%d" % [index.x, index.y], server.buff,
 			"room" if server.whole_room else "%d" % radius_at(index)]
+		if !server.get("floor_wide", true):
+			words.append("local")
 		if server.buff in [ServerBuff.RANDOM, ServerBuff.RANDOM_SWAP]:
 			words.append(",".join(PackedStringArray(server.pool)))
 		lines.append(" ".join(words))
@@ -1063,6 +1083,8 @@ func _read_setting(key: String, value: String) -> String:
 		"brightness":
 			if value.is_valid_float():
 				brightness = value.to_float()
+		"allow_invincibility_servers":
+			allow_invincibility_servers = value == "true"
 	return ""
 
 # One line of a per-cell section: "column,row" then what's set for the object there. Lines
@@ -1111,11 +1133,17 @@ func _read_cell_line(section: String, words: PackedStringArray) -> void:
 			set_server_whole_room(index, words[2] == "room")
 			if words[2] != "room":
 				set_radius(index, words[2].to_float())
-			if words.size() > 3:
-				var pool := words[3].split(",", false)
-				for kind_name: String in ["attack", "defense", "speed"]:
+			var pool_word := ""
+			for i in range(3, words.size()):
+				if words[i] == "local":
+					set_server_floor_wide(index, false)
+				else:
+					pool_word = words[i]
+			if pool_word != "":
+				var pool := pool_word.split(",", false)
+				for kind_name: String in ["attack", "defense", "speed", "invincibility"]:
 					set_server_pool(index, kind_name, true) # Every kind in, so none is the last left
-				for kind_name: String in ["attack", "defense", "speed"]:
+				for kind_name: String in ["attack", "defense", "speed", "invincibility"]:
 					if !pool.has(kind_name):
 						set_server_pool(index, kind_name, false)
 

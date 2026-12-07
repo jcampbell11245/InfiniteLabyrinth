@@ -204,17 +204,19 @@ const TOOLS := [
 # The server rows' buttons: what it boosts (ServerBuff.SETTINGS), and their tooltips.
 const SERVER_BUFF_LABELS := {
 	"attack": "Attack", "defense": "Defense", "speed": "Speed",
+	"invincibility": "Invincible",
 	ServerBuff.RANDOM: "Random", ServerBuff.RANDOM_SWAP: "Swap",
 }
 const SERVER_BUFF_TIPS := {
 	"attack": "Attack boost: enemies in its area hit harder",
 	"defense": "Defense boost: enemies in its area take less damage",
 	"speed": "Speed boost: enemies in its area walk and attack faster",
+	"invincibility": "Invincibility: enemies in its area can't be hurt until this server is destroyed (this room must allow invincibility servers)",
 	ServerBuff.RANDOM: "Random: one boost from the ticked ones below, picked when the room is built",
 	ServerBuff.RANDOM_SWAP: "Random swap: keeps switching between the ticked boosts below (its area is tinted pink)",
 }
 const SERVER_AREA_UNSELECTED := 0.4 # Alpha multiplier for the areas of servers not selected
-const SERVER_BUFF_FONT_SIZE := 18 # Five buttons share the Boost row
+const SERVER_BUFF_FONT_SIZE := 16 # Six buttons share the Boost row
 
 var design: RoomDesign
 var tool := 3 # Index into TOOLS; starts on Pitfall
@@ -240,6 +242,7 @@ var _server_rows: Array[Control] = [] # Boost, pool and area, shown while a serv
 var _server_buff_buttons := {} # One of ServerBuff.SETTINGS -> its Button
 var _server_pool_buttons := {} # "attack"/"defense"/"speed" -> its toggle Button
 var _server_area_buttons := {} # "radius"/"room" -> its Button
+var _server_floor_wide_button: Button # "Floor-wide" toggle for the selected server
 var _undo_button: Button
 var _redo_button: Button
 var _sprite_cache := {} # Object kind -> AnimatedSprite2D to copy
@@ -1115,8 +1118,9 @@ func _refresh_info() -> void:
 			var server := design.server_at(_selected)
 			# One line, since it has a row more than a goblin's Facing and Roaming.
 			var area := "whole room" if server.whole_room else "%d px circle" % design.radius_at(_selected)
-			_info.text += "\nSelected server: %s, %s" \
-				% [(SERVER_BUFF_LABELS[server.buff] as String).to_lower(), area]
+			var scope := "" if server.get("floor_wide", true) else ", no floor-wide"
+			_info.text += "\nSelected server: %s, %s%s" \
+				% [(SERVER_BUFF_LABELS.get(server.buff, server.buff) as String).to_lower(), area, scope]
 		elif kind == "laser_spinner":
 			_info.text += "\nSelected laser spinner: bar %d px\n(drag the circle's edge)" \
 				% design.radius_at(_selected)
@@ -1174,8 +1178,13 @@ func _refresh_server_rows() -> void:
 	if at == NO_CELL:
 		return
 	var server := design.server_at(at)
+	var allow_inv := design.allow_invincibility_servers
 	for buff: String in _server_buff_buttons:
-		(_server_buff_buttons[buff] as Button).set_pressed_no_signal(buff == server.buff)
+		var b: Button = _server_buff_buttons[buff]
+		b.set_pressed_no_signal(buff == server.buff)
+		# Invincibility is an opt-in room tag: hidden/disabled unless the room allows it.
+		b.visible = buff != "invincibility" || allow_inv
+		b.disabled = buff == "invincibility" && !allow_inv
 	var random: bool = server.buff in [ServerBuff.RANDOM, ServerBuff.RANDOM_SWAP]
 	for kind_name: String in _server_pool_buttons:
 		var button: Button = _server_pool_buttons[kind_name]
@@ -1183,6 +1192,8 @@ func _refresh_server_rows() -> void:
 		button.set_pressed_no_signal(random && (server.pool as Array).has(kind_name))
 	_server_area_buttons.radius.set_pressed_no_signal(!server.whole_room)
 	_server_area_buttons.room.set_pressed_no_signal(server.whole_room)
+	if _server_floor_wide_button != null:
+		_server_floor_wide_button.set_pressed_no_signal(server.get("floor_wide", true))
 
 # --- UI ---
 
@@ -1220,6 +1231,7 @@ func _build_ui() -> void:
 	column.add_child(_tileset_row())
 	column.add_child(_floors_row())
 	column.add_child(_brightness_row())
+	column.add_child(_invincibility_tag_row())
 	column.add_child(HSeparator.new())
 	_info = Label.new()
 	column.add_child(_info)
@@ -1525,8 +1537,19 @@ func _server_area_row() -> HBoxContainer:
 	var labels := {"radius": "Circle", "room": "Whole room"}
 	var tips := {"radius": "Boosts the enemies inside a circle round it; drag the circle's edge to resize it",
 		"room": "Boosts every enemy in its room"}
-	return _server_row("Area", labels, tips,
+	var row := _server_row("Area", labels, tips,
 		func(key: String) -> void: _set_server_area(key == "room"), _server_area_buttons)
+	# A server the player can't reach must not be allowed to become a premium floor-wide
+	# server, or it would grant a floor-wide boost that can never be removed.
+	_server_floor_wide_button = _add_button(row, "Floor-wide", func() -> void:
+		_change_server(func(at: Vector2i) -> void: design.set_server_floor_wide(at, _server_floor_wide_button.button_pressed),
+			"Can become a floor-wide (silver) server" if _server_floor_wide_button.button_pressed else "Will never become a floor-wide server (for inaccessible servers)"))
+	_server_floor_wide_button.toggle_mode = true
+	_server_floor_wide_button.tooltip_text = "If on, this server can roll as a premium (silver) server that boosts the whole floor. Turn off for servers the player can't reach."
+	_server_floor_wide_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_server_floor_wide_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_server_floor_wide_button.add_theme_font_size_override("font_size", FACING_FONT_SIZE)
+	return row
 
 # "Floors [Every floor ▾]": a dropdown of checkboxes, one per floor, for the floors the room
 # can appear on. It stays open while ticking, so several can be changed in one go.
@@ -1577,6 +1600,31 @@ func _brightness_row() -> HBoxContainer:
 	_brightness_value.custom_minimum_size.x = BRIGHTNESS_LABEL_WIDTH
 	_brightness_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(_brightness_value)
+	return row
+
+# Room tag: allows placing invincibility servers in this room. Invincibility is never in the
+# default random pool, so rooms only get it when this is turned on.
+func _invincibility_tag_row() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	var check := CheckBox.new()
+	check.text = "Allow invincibility servers"
+	check.focus_mode = Control.FOCUS_NONE
+	check.tooltip_text = "Opt this room in to invincibility servers. Invincibility is not in the random server pool; pick it on a server's Boost row. Turn off to hide that option."
+	check.button_pressed = design.allow_invincibility_servers
+	check.toggled.connect(func(on: bool) -> void:
+		var before := design.snapshot()
+		design.allow_invincibility_servers = on
+		# If the room no longer allows invincibility, drop any invincibility picks back to random.
+		if !on:
+			for index: Vector2i in design.servers:
+				if design.servers[index].buff == "invincibility":
+					design.servers[index].buff = ServerBuff.RANDOM
+		design.record(before)
+		_refresh_server_rows()
+		_refresh_info()
+		_refresh_history()
+		_status.text = "This room can use invincibility servers" if on else "Invincibility servers are not allowed in this room")
+	row.add_child(check)
 	return row
 
 # A drag is one undo step, recorded when it ends; a click on the track is one on its own.

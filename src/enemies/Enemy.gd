@@ -92,7 +92,7 @@ var _volley_follow_up := false # True while a later blast of that fan lands, to 
 var _pending_volley := -1 # Id of the fan whose first blast is being resolved (not a follow-up)
 # How strongly each server boost is on it, by ServerBuff.Kind: 0 none, 1 full, between for a
 # floor server's share (see ServerBuff). Kept up to date every frame by a ServerBuff.Watcher.
-var _buffs: Array[float] = [0.0, 0.0, 0.0]
+var _buffs: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _could_notice := false # Last answer of can_notice_player
 var _sight_frame := -1 # Physics frame it was worked out in
 
@@ -270,12 +270,29 @@ func take_damage(from_direction: String, amount: float) -> void:
 	if health <= 0 || is_queued_for_deletion():
 		return
 	if _volley_follow_up:
+		# A server's invincibility blocks damage but not the rest of the hit flow.
+		if buff_strength(ServerBuff.Kind.INVINCIBILITY) > 0.0:
+			_blocked_by_invincibility(from_direction)
+			return
 		_apply_hit(from_direction, amount, false)
 		return
 	if invincibility_cooldown.time_left != 0:
 		return
+	# A server's invincibility boost makes hits do nothing while it stands. Floor damage and
+	# blasts go through hurt_by_floor / their own paths, not take_damage.
+	if buff_strength(ServerBuff.Kind.INVINCIBILITY) > 0.0:
+		_blocked_by_invincibility(from_direction)
+		return
 	if _apply_hit(from_direction, amount, true) && _pending_volley >= 0:
 		_last_volley = _pending_volley
+
+# A hit turned away by a server's invincibility: no damage, no flicker. Golden sparks show
+# the effect is what stopped it.
+func _blocked_by_invincibility(from_direction: String) -> void:
+	var hit_dir := Direction.to_vector(from_direction)
+	Juice.burst(room, global_position - hit_dir * 6, ServerBuff.COLORS[ServerBuff.Kind.INVINCIBILITY], 6, 70.0, -hit_dir, 1.5, 0.25)
+	Juice.hitstop(HITSTOP_BLOCK)
+	Juice.shake(Juice.SHAKE_LIGHT)
 
 # A staff fan's blasts arrive together and are meant to add up on one enemy. The first takes
 # the normal route; later blasts from the same shot bypass the flicker but still run any

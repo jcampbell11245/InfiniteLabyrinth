@@ -28,14 +28,18 @@ const BEACON := Vector2(0, -24) # The light in the socket on its cap, which show
 const BEACON_SIZE := 2.0
 const BEACON_BLINK := 0.6 # Seconds per blink
 
-## One of ServerBuff.SETTINGS.
-@export_enum("attack", "defense", "speed", "random", "random_swap") var buff := "random"
+## One of ServerBuff.SETTINGS. "invincibility" is room-designer opt-in (not in the random pool).
+@export_enum("attack", "defense", "speed", "invincibility", "random", "random_swap") var buff := "random"
 ## The kinds "random" and "random_swap" pick from; all three if left empty.
 @export var buff_pool: PackedStringArray = ["attack", "defense", "speed"]
 ## Covers its whole room instead of a circle.
 @export var whole_room := false
 ## Pixels from its origin that it covers, when not whole_room.
 @export var radius := 120.0
+## Can be picked as a premium (silver) floor server, which gives its boost floor-wide. Turn
+## off for a server placed somewhere the player can't reach, so it can't become a floor-wide
+## boost that can never be removed.
+@export var floor_wide_eligible := true
 
 var floor_server := false # Turned silver (a premium server) as the floor was built (make_floor_server)
 var kind: ServerBuff.Kind = ServerBuff.Kind.ATTACK # The boost it gives now
@@ -96,7 +100,11 @@ func strength_on(enemy: Enemy, of_kind: ServerBuff.Kind) -> float:
 		return 0.0
 	if enemy.room == room && covers(enemy.global_position):
 		return 1.0
-	return Tuning.floor_server_strength if floor_server else 0.0
+	# A premium server's floor-wide share only applies when it was allowed to be a floor
+	# server. Designers can turn that off for a server the player can't reach.
+	if floor_server && floor_wide_eligible:
+		return Tuning.floor_server_strength
+	return 0.0
 
 # True if `point` (global) is in its area.
 func covers(point: Vector2) -> bool:
@@ -122,7 +130,8 @@ func _pick_kind() -> ServerBuff.Kind:
 	var pool := _pool()
 	return pool[randi() % pool.size()]
 
-# The kinds in buff_pool (all of them if it names none).
+# The kinds in buff_pool (all of them if it names none). The default random pool never
+# includes invincibility: that boost is only used when a designer picks it on purpose.
 func _pool() -> Array[ServerBuff.Kind]:
 	var pool: Array[ServerBuff.Kind] = []
 	for name in buff_pool:
@@ -130,7 +139,7 @@ func _pool() -> Array[ServerBuff.Kind]:
 		if named >= 0 && !pool.has(named):
 			pool.append(named as ServerBuff.Kind)
 	if pool.is_empty():
-		pool = ServerBuff.KINDS.duplicate()
+		pool = ServerBuff.RANDOM_POOL.duplicate()
 	return pool
 
 # A random swap server moves on to another kind from its pool.

@@ -221,6 +221,64 @@ func test_random_picks_from_its_pool_and_swap_keeps_switching() -> void:
 	server._swap()
 	expect(server.kind in pool && server.kind != first, "a swap moves to the other boost in its pool")
 	expect_equal(server.area_color(), ServerBuff.SWAP_COLOR, "its tint stays pink whatever it gives")
+func test_invincibility_is_not_in_default_random_pool() -> void:
+	expect(!ServerBuff.RANDOM_POOL.has(ServerBuff.Kind.INVINCIBILITY), "random pool excludes invincibility")
+	var design := RoomDesign.new()
+	design.set_object(SERVER_AT, "server")
+	design.set_server_buff(SERVER_AT, ServerBuff.RANDOM)
+	var room := await boot_design(design)
+	var server := find_server(room)
+	expect(server.kind != ServerBuff.Kind.INVINCIBILITY, "random pick never gives invincibility by default")
+
+func test_invincibility_server_blocks_hits_until_broken() -> void:
+	var design := RoomDesign.new()
+	design.allow_invincibility_servers = true
+	design.set_object(SERVER_AT, "server")
+	design.set_server_buff(SERVER_AT, "invincibility")
+	design.set_object(NEAR, "goblin")
+	design.set_object(FAR, "goblin")
+	design.clear_by = "enemies"
+	var room := await boot_design(design)
+	refresh(room)
+	var near := goblin_at(room, NEAR)
+	var far := goblin_at(room, FAR)
+	var server := find_server(room)
+	expect_equal(near.buff_strength(ServerBuff.Kind.INVINCIBILITY), 1.0, "nearby enemy is invincible")
+	expect_equal(far.buff_strength(ServerBuff.Kind.INVINCIBILITY), 0.0, "enemy outside the area is not invincible")
+	var before := near.health
+	sword_hits(near, 3)
+	expect_equal(near.health, before, "sword hits do no damage while invincible")
+	sword_hits(server, 3)
+	refresh(room)
+	expect_equal(near.buff_strength(ServerBuff.Kind.INVINCIBILITY), 0.0, "invincibility ends when server breaks")
+	before = near.health
+	sword_hits(near, 1)
+	expect(near.health < before, "enemy can be damaged after server breaks")
+
+func test_floor_wide_eligible_off_blocks_premium_floor_boost() -> void:
+	var room := await boot_server("attack")
+	var server := find_server(room)
+	server.floor_wide_eligible = false
+	server.make_floor_server() # Simulate being marked premium; strength_on must still refuse floor-wide.
+	refresh(room)
+	var far := goblin_at(room, FAR)
+	expect_equal(far.buff_strength(ServerBuff.Kind.ATTACK), 0.0, "ineligible server gives no floor-wide boost")
+	expect_equal(goblin_at(room, NEAR).buff_strength(ServerBuff.Kind.ATTACK), 1.0, "in-area boost still works")
+
+func test_roll_floor_servers_skips_ineligible() -> void:
+	var design := RoomDesign.new()
+	for x in 4:
+		var idx := Vector2i(x + 2, 2)
+		design.set_object(idx, "server")
+		design.set_server_floor_wide(idx, false)
+	var room := await boot_design(design)
+	var tuning := autoload("Tuning")
+	tuning.floor_server_chance_first = 1.0
+	tuning.floor_server_chance_max = 1.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	var premium := ServerBuff.roll_floor_servers(room.get_tree(), 1, rng)
+	expect_equal(premium.size(), 0, "ineligible servers are never rolled as premium")
 
 func test_design_keeps_and_exports_server_settings() -> void:
 	var design := RoomDesign.new()
@@ -245,21 +303,21 @@ func test_area_tint_is_on_its_room_and_goes_with_it() -> void:
 	var room := await boot_server("defense")
 	var server := find_server(room)
 	await tree.process_frame
-	var area: ServerArea = null
+	var area: Node2D = null
 	for child in room.get_children():
 		if child is ServerArea:
-			area = child
+			area = child as Node2D
 	expect(area != null, "its area is drawn on the room")
 	if area == null:
 		return
-	expect_equal(area._color, ServerBuff.COLORS[ServerBuff.Kind.DEFENSE], "tinted the defense boost's colour")
+	expect_equal((area as ServerArea)._color, ServerBuff.COLORS[ServerBuff.Kind.DEFENSE], "tinted the defense boost's colour")
 	expect(area.visible && area.is_visible_in_tree(), "and visible")
 	sword_hits(server, 3)
 	await tree.process_frame
 	expect(!is_instance_valid(area) || area.is_queued_for_deletion(), "it goes when the server breaks")
 
 func test_pixel_ring_stays_inside_its_radius() -> void:
-	var pieces := ServerArea.disc_rows(Vector2.ZERO, 50.0)
+	var pieces: Array = ServerArea.disc_rows(Vector2.ZERO, 50.0)
 	expect(!pieces.is_empty(), "a disc has rows")
 	var ring := 0
 	for piece: Array in pieces:
