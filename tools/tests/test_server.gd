@@ -320,6 +320,27 @@ func test_invincibility_floor_server_flag_gives_no_off_area_boost() -> void:
 	expect_equal(far.buff_strength(ServerBuff.Kind.INVINCIBILITY), 0.0, "off-area enemy is not invincible from premium invincibility server")
 	expect_equal(goblin_at(room, NEAR).buff_strength(ServerBuff.Kind.INVINCIBILITY), 1.0, "in-area enemy is still protected")
 
+func test_invincible_rocket_slime_survives_own_missile() -> void:
+	var design := RoomDesign.new()
+	design.allow_invincibility_servers = true
+	design.set_object(SERVER_AT, "server")
+	design.set_server_buff(SERVER_AT, "invincibility")
+	design.set_object(NEAR, "rocket_slime")
+	var room := await boot_design(design)
+	refresh(room)
+	var slime: RocketSlime = null
+	for child in room.get_children():
+		if child is RocketSlime:
+			slime = child
+			break
+	expect(slime != null, "room has a rocket slime")
+	if slime == null:
+		return
+	var before := slime.health
+	slime.hit_by_own_missile()
+	expect_equal(slime.health, before, "invincible rocket slime survives its own returned missile")
+	expect(!slime.is_queued_for_deletion(), "invincible rocket slime is not killed by own missile")
+
 func test_design_keeps_and_exports_server_settings() -> void:
 	var design := RoomDesign.new()
 	design.set_object(SERVER_AT, "server")
