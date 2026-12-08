@@ -282,10 +282,10 @@ func _kill_room_enemies() -> void:
 	_refresh_progress()
 	_status.text = "Killed %d enem%s" % [killed, "y" if killed == 1 else "ies"]
 
-# Ends the floor as the end room does: straight on to the next floor.
+# Ends the floor as the end room does, but without recording a floor cleared.
 func _next_floor() -> void:
 	close()
-	Game.finish_floor()
+	Game.finish_floor(false)
 	SaveData.floor_number = Game.overworld.floor_number + 1
 	SaveData.save()
 	Game.overworld.reset_world()

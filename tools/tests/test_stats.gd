@@ -120,6 +120,46 @@ func test_resetting_clears_the_lifetime_records_but_not_progress() -> void:
 	expect_equal(save_data.coins, 77, "coins are kept")
 	expect_equal(save_data.floor_number, 9, "progress is kept")
 
+func test_winning_ends_the_run() -> void:
+	await boot_floor()
+	var stats := autoload("Stats")
+	var save_data := autoload("SaveData")
+	var game := autoload("Game")
+	stats.run_active = false
+	stats.begin_run()
+	var bosses_before: int = save_data.bosses_defeated
+	var seconds_before: int = save_data.seconds_played
+
+	game.boss_defeated.emit()
+
+	expect_equal(stats.run_active, false, "beating the boss ends the run")
+	expect_equal(save_data.bosses_defeated, bosses_before + 1, "the boss is counted")
+	expect(save_data.seconds_played >= seconds_before, "the run's time is banked")
+	expect_equal(stats.run_floors, 0, "a win is not a floor cleared")
+
+func test_a_long_value_keeps_clear_of_its_label() -> void:
+	var panel := StatsPanel.new()
+	tree.root.add_child(panel)
+	panel.size = Vector2(704, 396) # The title screen's canvas
+	panel.show_stats("STATS", [
+		PackedStringArray(["BOSSES DEFEATED", "123,456,789"]),
+		PackedStringArray(["COINS COLLECTED", "12,345,678"]),
+	], "BACK", true)
+	var rows: Array = panel.get("_row_nodes")
+	expect_equal(rows.size(), 4, "two rows of a label and a value")
+	for i in range(0, rows.size(), 2):
+		var name_label := rows[i] as Label
+		var value_label := rows[i + 1] as Label
+		var font := name_label.get_theme_font("font")
+		var text_width := font.get_string_size(value_label.text, HORIZONTAL_ALIGNMENT_LEFT,
+			-1, value_label.get_theme_font_size("font_size")).x
+		expect(value_label.position.x >= name_label.position.x + name_label.size.x,
+			"%s starts clear of %s" % [value_label.text, name_label.text])
+		expect(text_width <= value_label.size.x,
+			"%s fits its column (%.1f of %.1f)" % [value_label.text, text_width, value_label.size.x])
+	tree.root.remove_child(panel)
+	panel.free()
+
 func test_numbers_and_times_read_well() -> void:
 	var stats := autoload("Stats")
 	expect_equal(stats.format_number(0), "0", "zero")

@@ -60,12 +60,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	# While a control is being captured, the key press belongs to the rebinding UI.
 	if options_panel.visible && options_panel.is_listening():
 		return
-	# ui_cancel covers Escape and the controller's B button, like the pause menu.
-	if stats_panel.visible && event.is_action_pressed("ui_cancel"):
-		if !stats_panel.handle_cancel():
-			_hide_stats()
-		get_viewport().set_input_as_handled()
-		return
+	# ui_cancel covers Escape and the controller's B button, like the pause menu. The stats
+	# panel handles its own cancel (closing the confirmation first) and emits closed.
 	if options_panel.visible && event.is_action_pressed("ui_cancel"):
 		if !options_panel.handle_cancel():
 			_hide_options()

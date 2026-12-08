@@ -13,15 +13,25 @@ var run_rooms := 0
 var run_kills := 0
 var run_coins := 0
 var run_floors := 0
-var _run_started_ms := 0
-var _run_ended_ms := 0
+# Play time so far, in milliseconds, not counting time spent paused. Measured from the wall
+# clock, so hit-stop and slow motion don't slow it down.
+var _run_elapsed_ms := 0
+var _last_tick_ms := 0
 
 func _ready() -> void:
+	# Keep the clock's bearings while paused, so the paused frames aren't added when play
+	# carries on. It only processes during a run.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_process(false)
+	_last_tick_ms = Time.get_ticks_msec()
 	Game.coins_collected.connect(_on_coins_collected)
 	Game.enemy_killed.connect(_on_enemy_killed)
 	Game.boss_defeated.connect(_on_boss_defeated)
 	Game.room_entered.connect(_on_room_entered)
 	Game.floor_cleared.connect(_on_floor_cleared)
+
+func _process(_delta: float) -> void:
+	_tick()
 
 func _notification(what: int) -> void:
 	# Closing the window mid-run still banks what it had done so far.
@@ -36,8 +46,8 @@ func is_tracking() -> bool:
 # played. Starts from the title screen and from the death screen's Continue go through here.
 func begin_run() -> void:
 	run_active = true
-	_run_started_ms = Time.get_ticks_msec()
-	_run_ended_ms = 0
+	_run_elapsed_ms = 0
+	_last_tick_ms = Time.get_ticks_msec()
 	run_floor_best = SaveData.floor_number
 	run_rooms = 0
 	run_kills = 0
@@ -45,6 +55,7 @@ func begin_run() -> void:
 	run_floors = 0
 	SaveData.runs_started += 1
 	SaveData.best_floor = maxi(SaveData.best_floor, run_floor_best)
+	set_process(true)
 
 # A killing hit: the run is over and its death joins the lifetime total. Does nothing when
 # the player dies outside a run (the tutorial has no timer, but a hazard could still get them).
@@ -60,15 +71,22 @@ func record_death() -> void:
 func end_run() -> void:
 	if !run_active:
 		return
-	_run_ended_ms = Time.get_ticks_msec()
+	_tick() # Count the time up to now
 	run_active = false
+	set_process(false)
 	_update_best_floor()
 	SaveData.seconds_played += run_seconds()
 	SaveData.save()
 
 func run_seconds() -> int:
-	var end := _run_ended_ms if !run_active else Time.get_ticks_msec()
-	return maxi(roundi((end - _run_started_ms) / 1000.0), 0)
+	return maxi(roundi(_run_elapsed_ms / 1000.0), 0)
+
+# Adds the time since the last frame to the run, unless the game is paused.
+func _tick() -> void:
+	var now := Time.get_ticks_msec()
+	if run_active && !get_tree().paused:
+		_run_elapsed_ms += now - _last_tick_ms
+	_last_tick_ms = now
 
 # The title screen's page: everything the player has done, in reading order.
 func global_rows() -> Array[PackedStringArray]:
@@ -138,9 +156,9 @@ func _on_boss_defeated() -> void:
 	if !is_tracking():
 		return
 	SaveData.bosses_defeated += 1
-	_update_best_floor()
-	# The victory screen pauses the game and has no way on, so bank it now.
-	SaveData.save()
+	# The victory screen pauses the game and has no way on, so the run ends here: the clock
+	# stops with the win and its records are banked.
+	end_run()
 
 # The room a floor starts in is where the player is put, not one they walked into, so it
 # doesn't count.
@@ -158,13 +176,5 @@ func _on_floor_cleared() -> void:
 
 # Clears every lifetime record. Progress, coins, upgrades and settings are left alone.
 func reset_global() -> void:
-	SaveData.runs_started = 0
-	SaveData.enemies_killed = 0
-	SaveData.deaths = 0
-	SaveData.coins_collected = 0
-	SaveData.rooms_entered = 0
-	SaveData.floors_cleared = 0
-	SaveData.bosses_defeated = 0
-	SaveData.best_floor = 0
-	SaveData.seconds_played = 0
+	SaveData.reset_stats()
 	SaveData.save()

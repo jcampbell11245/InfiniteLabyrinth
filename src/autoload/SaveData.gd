@@ -143,6 +143,13 @@ func reset() -> void:
 	looting_level = 0
 	owned_secondaries = [DEFAULT_SECONDARY]
 	equipped_secondary = DEFAULT_SECONDARY
+	reset_stats()
+	save()
+
+# Clears only the lifetime records on the Stats page. Coins, upgrades, floor progress and
+# preferences are left alone. Stats.reset_global() and reset() both use this, so their lists
+# can't drift apart.
+func reset_stats() -> void:
 	runs_started = 0
 	enemies_killed = 0
 	deaths = 0
@@ -152,4 +159,3 @@ func reset() -> void:
 	bosses_defeated = 0
 	best_floor = 0
 	seconds_played = 0
-	save()

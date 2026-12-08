@@ -13,8 +13,9 @@ signal reset_confirmed
 
 const FONT := preload("res://assets/fonts/8-BIT WONDER.TTF")
 const DESIGN_HEIGHT := 396.0 # Height the sizes below are measured against (the title canvas)
-const PANEL_WIDTH := 364.0
+const PANEL_WIDTH := 408.0
 const ROW_HEIGHT := 24.0
+const ROW_GAP := 8.0 # Space between a row's label and its value
 const HEADER_HEIGHT := 54.0
 const FOOTER_HEIGHT := 62.0
 const SIDE_PAD := 24.0
@@ -210,7 +211,11 @@ func _resize_buttons(s: float) -> void:
 func _add_row(label: String, value: String, y: float, row_height: float, s: float) -> void:
 	var font_size := roundi(ROW_FONT_SIZE * s)
 	var pad := SIDE_PAD * s
-	var half := PANEL_WIDTH * s / 2.0
+	# The value gets everything the label doesn't use, rather than a fixed half, so a long
+	# total can't grow left over the label. It shrinks if even that isn't enough.
+	var label_width := FONT.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var value_x := pad + label_width + ROW_GAP * s
+	var value_width := PANEL_WIDTH * s - pad - value_x
 	var name_label := Label.new()
 	name_label.text = label
 	name_label.add_theme_font_override("font", FONT)
@@ -219,22 +224,32 @@ func _add_row(label: String, value: String, y: float, row_height: float, s: floa
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name_label.position = Vector2(pad, y)
-	name_label.size = Vector2(half - pad, row_height)
+	name_label.size = Vector2(label_width, row_height)
 	_panel.add_child(name_label)
 
 	var value_label := Label.new()
 	value_label.text = value
 	value_label.add_theme_font_override("font", FONT)
-	value_label.add_theme_font_size_override("font_size", font_size)
+	value_label.add_theme_font_size_override("font_size",
+		_fitted_font_size(value, value_width, font_size))
 	value_label.add_theme_color_override("font_color", HEADING_COLOR)
 	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	value_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	value_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	value_label.position = Vector2(half, y)
-	value_label.size = Vector2(half - pad, row_height)
+	value_label.position = Vector2(value_x, y)
+	value_label.size = Vector2(value_width, row_height)
 	_panel.add_child(value_label)
 	_row_nodes.append(name_label)
 	_row_nodes.append(value_label)
+
+# Steps a value's font down (to half the row's at most) until it fits its column.
+func _fitted_font_size(value: String, width: float, font_size: int) -> int:
+	var smallest := maxi(roundi(font_size / 2.0), 1)
+	var fitted := font_size
+	while fitted > smallest && FONT.get_string_size(
+			value, HORIZONTAL_ALIGNMENT_LEFT, -1, fitted).x > width:
+		fitted -= 1
+	return fitted
 
 func _clear_rows() -> void:
 	for node in _row_nodes:

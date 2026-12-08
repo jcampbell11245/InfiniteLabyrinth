@@ -90,10 +90,12 @@ func collect_coins(amount: int) -> void:
 	coins_collected.emit(amount)
 
 # The floor is done: the keys the end room took are spent, the rest wait for the next floor.
-func finish_floor() -> void:
+# `record` is false for the debug menu's next-floor shortcut, which isn't a floor cleared.
+func finish_floor(record := true) -> void:
 	carried_keys = maxi(keys - Tuning.keys_to_finish, 0)
 	carried_items = items.duplicate()
-	floor_cleared.emit()
+	if record:
+		floor_cleared.emit()
 
 func add_keys(amount: int) -> void:
 	keys += amount
