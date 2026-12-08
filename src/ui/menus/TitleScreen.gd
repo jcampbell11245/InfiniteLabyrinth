@@ -1,10 +1,10 @@
 extends Control
 
 # First screen on launch. Start begins a run through Boot; Options opens the shared audio
-# and controls settings panel; Stats shows the lifetime records; Quit closes the game. Works
-# with the mouse (hovering selects, clicking presses), the D-pad/stick/arrow keys and
-# ui_accept (A, Enter, Space). ui_cancel (Escape or B) closes the options and stats pages.
-# F1 opens the room creator; F3 starts the tutorial.
+# and controls settings panel; Stats shows the lifetime records (and can clear them); Quit
+# closes the game. Works with the mouse (hovering selects, clicking presses), the
+# D-pad/stick/arrow keys and ui_accept (A, Enter, Space). ui_cancel (Escape or B) closes the
+# options and stats pages. F1 opens the room creator; F3 starts the tutorial.
 
 const BOOT_SCENE := "res://src/ui/menus/Boot.tscn"
 const ROOM_EDITOR := "res://src/editor/RoomEditor.tscn"
@@ -36,6 +36,7 @@ func _ready() -> void:
 	quit_button.pressed.connect(get_tree().quit)
 	options_panel.back_pressed.connect(_hide_options)
 	stats_panel.closed.connect(_hide_stats)
+	stats_panel.reset_confirmed.connect(_on_stats_reset)
 	start_button.grab_focus()
 	Music.play_title()
 	WorldGenerator.preload_rooms() # In the background, so Start doesn't wait on them
@@ -61,7 +62,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	# ui_cancel covers Escape and the controller's B button, like the pause menu.
 	if stats_panel.visible && event.is_action_pressed("ui_cancel"):
-		_hide_stats()
+		if !stats_panel.handle_cancel():
+			_hide_stats()
 		get_viewport().set_input_as_handled()
 		return
 	if options_panel.visible && event.is_action_pressed("ui_cancel"):
@@ -121,7 +123,12 @@ func _show_stats() -> void:
 	stats_button.hide()
 	quit_button.hide()
 	cursor.hide()
-	stats_panel.show_stats("STATS", Stats.global_rows(), "BACK")
+	stats_panel.show_stats("STATS", Stats.global_rows(), "BACK", true)
+
+# The lifetime records were cleared: show the page again, now all zero.
+func _on_stats_reset() -> void:
+	Stats.reset_global()
+	stats_panel.show_stats("STATS", Stats.global_rows(), "BACK", true)
 
 func _hide_stats() -> void:
 	stats_panel.hide()

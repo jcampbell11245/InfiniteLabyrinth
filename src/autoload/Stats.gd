@@ -74,7 +74,7 @@ func run_seconds() -> int:
 func global_rows() -> Array[PackedStringArray]:
 	return [
 		_row("RUNS", SaveData.runs_started),
-		_row("BEST FLOOR", SaveData.best_floor),
+		_row("DEEPEST FLOOR", SaveData.best_floor),
 		_row("FLOORS CLEARED", SaveData.floors_cleared),
 		_row("ROOMS ENTERED", SaveData.rooms_entered),
 		_row("ENEMIES KILLED", SaveData.enemies_killed),
@@ -142,8 +142,10 @@ func _on_boss_defeated() -> void:
 	# The victory screen pauses the game and has no way on, so bank it now.
 	SaveData.save()
 
-func _on_room_entered(_room_id: int) -> void:
-	if !is_tracking():
+# The room a floor starts in is where the player is put, not one they walked into, so it
+# doesn't count.
+func _on_room_entered(room_id: int) -> void:
+	if !is_tracking() || room_id == Constants.START_ROOM:
 		return
 	run_rooms += 1
 	SaveData.rooms_entered += 1
@@ -153,3 +155,16 @@ func _on_floor_cleared() -> void:
 		return
 	run_floors += 1
 	SaveData.floors_cleared += 1
+
+# Clears every lifetime record. Progress, coins, upgrades and settings are left alone.
+func reset_global() -> void:
+	SaveData.runs_started = 0
+	SaveData.enemies_killed = 0
+	SaveData.deaths = 0
+	SaveData.coins_collected = 0
+	SaveData.rooms_entered = 0
+	SaveData.floors_cleared = 0
+	SaveData.bosses_defeated = 0
+	SaveData.best_floor = 0
+	SaveData.seconds_played = 0
+	SaveData.save()

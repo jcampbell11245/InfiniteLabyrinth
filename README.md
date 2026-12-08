@@ -81,11 +81,12 @@ Bindings are saved with the volumes and survive a run reset. The arrow keys, lef
 extra attack keys stay active alongside your chosen inputs. In the pause menu, the pause key or
 **Back** returns to the previous page, then to the pause buttons.
 
-**Stats** on the title screen shows your lifetime records: runs started, floors cleared, best
-floor, rooms entered, enemies killed, coins picked up, deaths, bosses defeated and time played.
-They are saved with the rest of your progress. When a run ends, its own records (floor reached,
-floors cleared, rooms, kills, coins and time) appear once the game-over card has played, over
-the frozen game; **Continue** starts the next run.
+**Stats** on the title screen shows your lifetime records: runs started, deepest floor reached,
+floors cleared, rooms entered, enemies killed, coins picked up, deaths, bosses defeated and
+time played. **Reset** clears them all, after asking to confirm; your coins, upgrades and
+progress are kept. They are saved with the rest of your progress. When a run ends, its own
+records (floor reached, floors cleared, rooms, kills, coins and time) appear once the
+game-over card has played, over the frozen game; **Continue** starts the next run.
 
 | Action | Keyboard | Controller |
 |---|---|---|

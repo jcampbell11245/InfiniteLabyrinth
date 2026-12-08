@@ -23,7 +23,7 @@ func test_a_run_counts_what_happens_and_banks_it_when_it_ends() -> void:
 
 	game.enemy_killed.emit()
 	game.collect_coins(4)
-	game.room_entered.emit(game.player.current_room)
+	game.room_entered.emit(Constants.END_ROOM)
 	game.finish_floor()
 	expect_equal(stats.run_kills, 1, "the run counts the kill")
 	expect_equal(stats.run_coins, 4, "the run counts the coins picked up")
@@ -64,7 +64,7 @@ func test_nothing_counts_before_a_run_starts() -> void:
 
 	game.enemy_killed.emit()
 	game.collect_coins(3)
-	game.room_entered.emit(game.player.current_room)
+	game.room_entered.emit(Constants.END_ROOM)
 	game.finish_floor()
 	expect_equal(stats.run_kills, 0, "no run, no kills")
 	expect_equal(stats.run_coins, 0, "no run, no coins")
@@ -78,6 +78,47 @@ func test_nothing_counts_before_a_run_starts() -> void:
 	game.carried_keys = 0
 	game.carried_items.clear()
 	game.coins = save_data.coins
+
+func test_the_room_a_floor_starts_in_does_not_count() -> void:
+	await boot_floor()
+	var stats := autoload("Stats")
+	var save_data := autoload("SaveData")
+	var game := autoload("Game")
+	stats.begin_run()
+	var rooms_before: int = save_data.rooms_entered
+
+	game.room_entered.emit(Constants.START_ROOM)
+	expect_equal(stats.run_rooms, 0, "the room the floor starts in is not entered")
+	expect_equal(save_data.rooms_entered, rooms_before, "and the lifetime count ignores it")
+
+	game.room_entered.emit(Constants.END_ROOM)
+	expect_equal(stats.run_rooms, 1, "another room does count")
+	expect_equal(save_data.rooms_entered, rooms_before + 1, "the lifetime count has it")
+	stats.run_active = false
+
+func test_resetting_clears_the_lifetime_records_but_not_progress() -> void:
+	var stats := autoload("Stats")
+	var save_data := autoload("SaveData")
+	save_data.runs_started = 12
+	save_data.enemies_killed = 34
+	save_data.deaths = 5
+	save_data.coins_collected = 678
+	save_data.rooms_entered = 90
+	save_data.floors_cleared = 11
+	save_data.bosses_defeated = 2
+	save_data.best_floor = 13
+	save_data.seconds_played = 3600
+	save_data.coins = 77
+	save_data.floor_number = 9
+
+	stats.reset_global()
+
+	for field: StringName in [&"runs_started", &"enemies_killed", &"deaths",
+			&"coins_collected", &"rooms_entered", &"floors_cleared", &"bosses_defeated",
+			&"best_floor", &"seconds_played"]:
+		expect_equal(save_data.get(field), 0, "%s is cleared" % field)
+	expect_equal(save_data.coins, 77, "coins are kept")
+	expect_equal(save_data.floor_number, 9, "progress is kept")
 
 func test_numbers_and_times_read_well() -> void:
 	var stats := autoload("Stats")

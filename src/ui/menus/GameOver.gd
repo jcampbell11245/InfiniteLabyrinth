@@ -68,7 +68,7 @@ func _on_continue() -> void:
 		_stats_panel = null
 	get_tree().paused = false
 	SaveData.floor_number = Tuning.start_floor
-	Stats.begin_run() # Before the floor is built, so its start room counts as entered
+	Stats.begin_run() # Before the floor is built, so the run's clock starts with it
 	Game.overworld.reset_world()
 
 # Reparents onto a CanvasLayer centred on the screen, the first time it's shown.
