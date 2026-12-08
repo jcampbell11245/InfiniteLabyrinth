@@ -100,9 +100,10 @@ func strength_on(enemy: Enemy, of_kind: ServerBuff.Kind) -> float:
 		return 0.0
 	if enemy.room == room && covers(enemy.global_position):
 		return 1.0
-	# A premium server's floor-wide share only applies when it was allowed to be a floor
-	# server. Designers can turn that off for a server the player can't reach.
-	if floor_server && floor_wide_eligible:
+	# Invincibility never spreads floor-wide: a silver invincibility server would make every
+	# enemy on the floor unkillable (and a locked room elsewhere would softlock the run).
+	# The per-server floor_wide_eligible toggle only applies to non-invincibility boosts.
+	if floor_server && floor_wide_eligible && kind != ServerBuff.Kind.INVINCIBILITY:
 		return Tuning.floor_server_strength
 	return 0.0
 

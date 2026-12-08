@@ -269,19 +269,14 @@ func _add_timer(on_timeout := Callable()) -> Timer:
 func take_damage(from_direction: String, amount: float) -> void:
 	if health <= 0 || is_queued_for_deletion():
 		return
+	# A server's invincibility boost makes hits do nothing while it stands.
+	if buff_strength(ServerBuff.Kind.INVINCIBILITY) > 0.0:
+		_blocked_by_invincibility(from_direction)
+		return
 	if _volley_follow_up:
-		# A server's invincibility blocks damage but not the rest of the hit flow.
-		if buff_strength(ServerBuff.Kind.INVINCIBILITY) > 0.0:
-			_blocked_by_invincibility(from_direction)
-			return
 		_apply_hit(from_direction, amount, false)
 		return
 	if invincibility_cooldown.time_left != 0:
-		return
-	# A server's invincibility boost makes hits do nothing while it stands. Floor damage and
-	# blasts go through hurt_by_floor / their own paths, not take_damage.
-	if buff_strength(ServerBuff.Kind.INVINCIBILITY) > 0.0:
-		_blocked_by_invincibility(from_direction)
 		return
 	if _apply_hit(from_direction, amount, true) && _pending_volley >= 0:
 		_last_volley = _pending_volley
@@ -345,6 +340,9 @@ func _apply_hit(from_direction: String, amount: float, flicker: bool) -> bool:
 # own feedback.
 func _chip(hit_dir: Vector2) -> void:
 	if Tuning.chip_damage <= 0 || health <= 0:
+		return
+	# Invincibility means no damage at all, including chip.
+	if buff_strength(ServerBuff.Kind.INVINCIBILITY) > 0.0:
 		return
 	if _rider_absorbs(Tuning.chip_damage):
 		return
@@ -482,6 +480,9 @@ func walked_this_frame() -> bool:
 # Hurt by the floor (spikes, a shock): no blocking, knockback or crit, but it can kill.
 func hurt_by_floor(amount: float) -> void:
 	if invincibility_cooldown.time_left != 0 || health <= 0:
+		return
+	# Invincibility makes the enemy unharmed until the server is destroyed.
+	if buff_strength(ServerBuff.Kind.INVINCIBILITY) > 0.0:
 		return
 	invincibility_cooldown.start(invincibility_time)
 	animator.modulate.a = 0.5
@@ -760,6 +761,9 @@ func _spawn_pilot() -> void:
 # It can kill. A pilot takes it first, as it takes every hit.
 func hurt_by_blast(from: Vector2, amount: float) -> void:
 	if health <= 0 || is_queued_for_deletion():
+		return
+	# Invincibility means no damage at all.
+	if buff_strength(ServerBuff.Kind.INVINCIBILITY) > 0.0:
 		return
 	if "noticed" in self && is_player_in_room():
 		set("noticed", true)

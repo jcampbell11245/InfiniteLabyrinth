@@ -243,6 +243,7 @@ var _server_buff_buttons := {} # One of ServerBuff.SETTINGS -> its Button
 var _server_pool_buttons := {} # "attack"/"defense"/"speed" -> its toggle Button
 var _server_area_buttons := {} # "radius"/"room" -> its Button
 var _server_floor_wide_button: Button # "Floor-wide" toggle for the selected server
+var _invincibility_tag_check: CheckBox # Room tag allowing invincibility servers
 var _undo_button: Button
 var _redo_button: Button
 var _sprite_cache := {} # Object kind -> AnimatedSprite2D to copy
@@ -1161,6 +1162,8 @@ func _refresh_info() -> void:
 	_floors_menu.text = design.floors_text() + "  ▾"
 	_brightness_slider.set_value_no_signal(design.brightness)
 	_brightness_value.text = "%d%%" % roundi(design.brightness * 100.0)
+	if _invincibility_tag_check != null:
+		_invincibility_tag_check.set_pressed_no_signal(design.allow_invincibility_servers)
 	var popup := _floors_menu.get_popup()
 	for n in range(1, Room.FLOOR_CHOICES + 1):
 		popup.set_item_checked(popup.get_item_index(n), Room.allowed_on(n, design.floors))
@@ -1606,12 +1609,12 @@ func _brightness_row() -> HBoxContainer:
 # default random pool, so rooms only get it when this is turned on.
 func _invincibility_tag_row() -> HBoxContainer:
 	var row := HBoxContainer.new()
-	var check := CheckBox.new()
-	check.text = "Allow invincibility servers"
-	check.focus_mode = Control.FOCUS_NONE
-	check.tooltip_text = "Opt this room in to invincibility servers. Invincibility is not in the random server pool; pick it on a server's Boost row. Turn off to hide that option."
-	check.button_pressed = design.allow_invincibility_servers
-	check.toggled.connect(func(on: bool) -> void:
+	_invincibility_tag_check = CheckBox.new()
+	_invincibility_tag_check.text = "Allow invincibility servers"
+	_invincibility_tag_check.focus_mode = Control.FOCUS_NONE
+	_invincibility_tag_check.tooltip_text = "Opt this room in to invincibility servers. Invincibility is not in the random server pool; pick it on a server's Boost row. Turn off to hide that option."
+	_invincibility_tag_check.button_pressed = design.allow_invincibility_servers
+	_invincibility_tag_check.toggled.connect(func(on: bool) -> void:
 		var before := design.snapshot()
 		design.allow_invincibility_servers = on
 		# If the room no longer allows invincibility, drop any invincibility picks back to random.
@@ -1624,7 +1627,7 @@ func _invincibility_tag_row() -> HBoxContainer:
 		_refresh_info()
 		_refresh_history()
 		_status.text = "This room can use invincibility servers" if on else "Invincibility servers are not allowed in this room")
-	row.add_child(check)
+	row.add_child(_invincibility_tag_check)
 	return row
 
 # A drag is one undo step, recorded when it ends; a click on the track is one on its own.

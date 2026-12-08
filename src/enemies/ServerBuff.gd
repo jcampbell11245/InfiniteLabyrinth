@@ -36,8 +36,8 @@ const COLORS := {
 # tint that flashed between colours every few seconds could be hard on players sensitive to
 # flashing.
 const SWAP_COLOR := Color(1.0, 0.45, 0.8)
-# Invincibility uses the shield icon, which reads as "protected". The shield points up as
-# drawn; no other status uses it.
+# Invincibility reuses the shield icon, which reads as "protected". The shield points up as
+# drawn; defense uses the same icon shape (tinted differently by its bar color).
 const ICONS := {
 	Kind.ATTACK: StatusBars.Icon.ATTACK_UP,
 	Kind.DEFENSE: StatusBars.Icon.DEFENSE_UP,
@@ -54,8 +54,8 @@ static func kind_named(name: String) -> int:
 
 # The stat multiplier for `kind` at `strength`: damage dealt for ATTACK, damage taken for
 # DEFENSE, walk and attack speed for SPEED. A partial strength gives that share of the boost:
-# half of a 1.5x attack boost is 1.25x. Invincibility has no stat multiplier; it blocks hits
-# in Enemy.take_damage while its strength is above 0.
+# half of a 1.5x attack boost is 1.25x. Invincibility has no stat multiplier; it blocks damage
+# in Enemy while its strength is above 0.
 static func multiplier(kind: Kind, strength: float) -> float:
 	var full := 1.0
 	match kind:
@@ -66,7 +66,7 @@ static func multiplier(kind: Kind, strength: float) -> float:
 	return lerpf(1.0, full, clampf(strength, 0.0, 1.0))
 
 # How strongly each kind boosts `enemy` right now, by Kind, from every server standing (the
-# servers are looked up once for all three, since every enemy asks every frame). Servers
+# servers are looked up once for all kinds, since every enemy asks every frame). Servers
 # don't boost each other.
 static func strengths_on(enemy: Enemy) -> Array[float]:
 	var best: Array[float] = [0.0, 0.0, 0.0, 0.0]
@@ -85,13 +85,14 @@ static func floor_server_chance(floor_number: int) -> float:
 	return clampf(chance, 0.0, Tuning.floor_server_chance_max)
 
 # Rolls every server on the floor for turning silver (see Server.make_floor_server). Returns the
-# ones that did. Servers the designer marked as not floor-wide eligible are left alone.
+# ones that did. Servers the designer marked as not floor-wide eligible are left alone, and
+# invincibility servers never turn silver (floor-wide invincibility would softlock locked rooms).
 static func roll_floor_servers(tree: SceneTree, floor_number: int, rng: RandomNumberGenerator) -> Array[Server]:
 	var premium: Array[Server] = []
 	var chance := floor_server_chance(floor_number)
 	for node in tree.get_nodes_in_group(Server.GROUP):
 		var server := node as Server
-		if server != null && server.floor_wide_eligible && rng.randf() < chance:
+		if server != null && server.floor_wide_eligible && server.kind != Kind.INVINCIBILITY && rng.randf() < chance:
 			server.make_floor_server()
 			premium.append(server)
 	return premium
