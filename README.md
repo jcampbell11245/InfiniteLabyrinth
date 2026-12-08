@@ -327,8 +327,8 @@ server that allows it rolls its own chance (5% on floor 1, 5% more each floor, u
 turning silver, into a premium server: it also gives half its boost to every enemy anywhere
 on the floor until it breaks, its room shows silver on the minimap from the start, and a
 "Premium servers online" banner announces it as the floor begins. In room scenes these are
-each server's `buff`, `buff_pool`, `whole_room`, `radius` and `floor_wide`; the strengths,
-swap time and premium chances are in the debug menu's Servers tab.
+each server's `buff`, `buff_pool`, `whole_room`, `radius` and `floor_wide_eligible`; the
+strengths, swap time and premium chances are in the debug menu's Servers tab.
 
 **Tileset** switches the preview (and the play-test) between each floor's art, so a room can
 be checked on floor 2's tiles. **Floors** is a dropdown checklist of floors 1-10 that the room
