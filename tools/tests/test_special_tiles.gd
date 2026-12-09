@@ -1092,6 +1092,75 @@ func test_laser_spinner_hurts_enemies_it_sweeps() -> void:
 	expect(goblin.health < health, "the goblin under the bar is hurt")
 	expect_equal(room.enemy_count, 1, "and the spinner isn't counted as an enemy")
 
+# The Facing buttons set where a spinner's bar starts (never Auto), and CW/CCW which way it
+# turns; both export and read back, and an older export without the spin word turns clockwise.
+func test_laser_spinner_direction_in_the_room_creator() -> void:
+	var design := RoomDesign.new()
+	design.set_object(Vector2i(6, 6), "laser_spinner")
+	expect(design.spins_clockwise(Vector2i(6, 6)), "clockwise to start")
+	design.set_facing(Vector2i(6, 6), MeleeEnemy.AUTO_FACING)
+	expect_equal(design.facing_at(Vector2i(6, 6)), Direction.RIGHT, "auto isn't taken")
+	design.set_facing(Vector2i(6, 6), Direction.UP)
+	design.set_spins_clockwise(Vector2i(6, 6), false)
+	design.set_object(Vector2i(2, 2), "laser_spinner")
+	design.set_object(Vector2i(4, 4), "goblin")
+	design.set_spins_clockwise(Vector2i(4, 4), false)
+	expect(design.spins_clockwise(Vector2i(4, 4)), "only a spinner turns counterclockwise")
+	var text := design.to_text()
+	expect(text.contains("
+6,6 48 ccw
+") && text.contains("
+2,2 48 cw
+"), "the spin goes in the export")
+	var copy := RoomDesign.new()
+	expect_equal(copy.read_text(text), "", "exports and reads back")
+	expect_equal(copy.facing_at(Vector2i(6, 6)), Direction.UP, "with where the bar starts")
+	expect(!copy.spins_clockwise(Vector2i(6, 6)) && copy.spins_clockwise(Vector2i(2, 2)), "and which way it turns")
+	var old := RoomDesign.new()
+	expect_equal(old.read_text(text.replace("
+6,6 48 ccw
+", "
+6,6 48
+")), "", "an older export reads")
+	expect(old.spins_clockwise(Vector2i(6, 6)), "and its spinner turns clockwise")
+	design.set_object(Vector2i(6, 6), "switch")
+	expect(design.spins_clockwise(Vector2i(6, 6)), "replacing the spinner forgets its spin")
+
+# The bar starts out pointing the way set, turns the way set, and pushes the way it turns.
+func test_laser_spinner_starts_and_turns_the_way_set() -> void:
+	autoload("Tuning").spinner_speed = 0.0 # Held still through the boot, to see where it starts
+	var design := RoomDesign.new()
+	design.set_object(Vector2i(6, 6), "laser_spinner")
+	design.set_facing(Vector2i(6, 6), Direction.UP)
+	design.set_spins_clockwise(Vector2i(6, 6), false)
+	var room: Room = await boot_design(design)
+	var spinner := spinner_in(room)
+	expect(!spinner.clockwise, "built counterclockwise")
+	expect(absf(angle_difference(spinner.angle, -PI / 2.0)) < 0.01, "starting out pointing up (%s)" % spinner.angle)
+	autoload("Tuning").spinner_speed = 1.0
+	var before := spinner.angle
+	await physics_frames(10)
+	expect(angle_difference(before, spinner.angle) < 0.0, "turning counterclockwise")
+	spinner.angle = -PI / 2.0
+	expect(spinner.sweep().distance_to(Vector2.LEFT) < 0.01, "pointing up, it sweeps left")
+
+# A bar long enough to reach past the floor stops at its edge: it isn't drawn into the walls
+# and the void past them, and can't hurt anything there.
+func test_laser_spinner_stops_at_the_walls() -> void:
+	autoload("Tuning").spinner_speed = 0.0
+	var design := RoomDesign.new()
+	design.set_object(Vector2i(RoomDesign.SIZE - 2, 6), "laser_spinner") # One cell from the right wall
+	design.set_radius(Vector2i(RoomDesign.SIZE - 2, 6), 200.0)
+	var room: Room = await boot_design(design)
+	var spinner := spinner_in(room)
+	spinner.angle = 0.0
+	expect(absf(spinner.reach() - Room.CELL_SIZE * 1.5) < 0.01, "pointing right, it reaches the wall (%s)" % spinner.reach())
+	spinner.angle = PI
+	expect(absf(spinner.reach() - 200.0) < 0.01, "pointing into the room, its full length")
+	spinner.angle = 0.0
+	var past := room.to_global(Vector2(room.floor_rect.end.x + Room.CELL_SIZE, spinner.position.y))
+	expect(!spinner.touches(past), "nothing past the wall is hit")
+
 # A belt that runs into a pit carries the player off its end and down.
 func test_conveyor_carries_the_player_into_a_pit() -> void:
 	var design := RoomDesign.new()

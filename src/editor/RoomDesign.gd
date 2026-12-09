@@ -186,6 +186,9 @@ var pilots := {}
 # "pool": the kinds "random" and "random_swap" pick from, "whole_room": bool}. Its circle's
 # radius is in `radii`, like a detection radius.
 var servers := {}
+# Vector2i floor index -> true, for each laser spinner that turns counterclockwise
+# (LaserSpinner.clockwise off). Any not listed turn clockwise.
+var counterclockwise := {}
 # Vector2i floor index -> true, for each enemy marked as one that must die to clear a room
 # cleared by "marked" (Enemy.must_kill). Kept whatever the room clears by, but only counts then.
 var marks := {}
@@ -276,6 +279,7 @@ func set_object(index: Vector2i, kind: String) -> void:
 		pilots.erase(index)
 		servers.erase(index)
 		marks.erase(index)
+		counterclockwise.erase(index)
 		if kind == "server":
 			servers[index] = SERVER_DEFAULTS.duplicate(true)
 	objects[index] = kind
@@ -289,6 +293,7 @@ func _forget(index: Vector2i) -> void:
 	pilots.erase(index)
 	servers.erase(index)
 	marks.erase(index)
+	counterclockwise.erase(index)
 
 # Has a detection radius (goblins, knights, dragons, centaurs).
 static func has_radius(kind: String) -> bool:
@@ -334,6 +339,7 @@ func clear() -> void:
 	pilots.clear()
 	servers.clear()
 	marks.clear()
+	counterclockwise.clear()
 
 # Removes every enemy and server; switches and traps (laser spinners, spike sliders) stay.
 func clear_enemies() -> void:
@@ -352,15 +358,16 @@ func clear_tiles() -> void:
 # --- Facing ---
 
 static func can_face(kind: String) -> bool:
-	return has_radius(kind) || kind == "spike_slider"
+	return has_radius(kind) || kind in TRAP_OBJECTS
 
 # Whether `facing` (one of FACINGS) suits an object of `kind`. A spike slider sets off one
-# way from the start, so it can't wait to turn to the player ("auto").
+# way from the start, and a laser spinner's bar starts out pointing one way, so neither can
+# wait to turn to the player ("auto").
 static func can_take_facing(kind: String, facing: String) -> bool:
-	return can_face(kind) && facing in FACINGS && !(kind == "spike_slider" && facing == MeleeEnemy.AUTO_FACING)
+	return can_face(kind) && facing in FACINGS && !(kind in TRAP_OBJECTS && facing == MeleeEnemy.AUTO_FACING)
 
-# Which way the goblin or knight on `index` faces when the room starts (one of FACINGS), or
-# which way the spike slider there sets off.
+# Which way the goblin or knight on `index` faces when the room starts (one of FACINGS),
+# which way the spike slider there sets off, or which way the laser spinner's bar starts out.
 func facing_at(index: Vector2i) -> String:
 	return facings.get(index, DEFAULT_FACING)
 
@@ -371,6 +378,19 @@ func set_facing(index: Vector2i, facing: String) -> void:
 		facings.erase(index)
 	else:
 		facings[index] = facing
+
+# --- Spin ---
+
+# Whether the laser spinner on `index` turns clockwise (the default).
+func spins_clockwise(index: Vector2i) -> bool:
+	return !counterclockwise.has(index)
+
+# Sets which way the laser spinner on `index` turns, if there is one.
+func set_spins_clockwise(index: Vector2i, clockwise: bool) -> void:
+	if clockwise:
+		counterclockwise.erase(index)
+	elif objects.get(index) == "laser_spinner":
+		counterclockwise[index] = true
 
 # --- Pilots ---
 
@@ -551,7 +571,8 @@ var _redo_steps: Array[Dictionary] = []
 func snapshot() -> Dictionary:
 	return {"cells": cells.duplicate(), "objects": objects.duplicate(), "radii": radii.duplicate(),
 		"roams": roams.duplicate(true), "facings": facings.duplicate(), "pilots": pilots.duplicate(),
-		"servers": servers.duplicate(true), "marks": marks.duplicate(), "clear_by": clear_by, "floors": floors, "brightness": brightness}
+		"servers": servers.duplicate(true), "marks": marks.duplicate(),
+		"counterclockwise": counterclockwise.duplicate(), "clear_by": clear_by, "floors": floors, "brightness": brightness}
 
 func restore(state: Dictionary) -> void:
 	cells = (state.cells as PackedByteArray).duplicate()
@@ -562,6 +583,7 @@ func restore(state: Dictionary) -> void:
 	pilots = (state.get("pilots", {}) as Dictionary).duplicate()
 	servers = (state.get("servers", {}) as Dictionary).duplicate(true)
 	marks = (state.get("marks", {}) as Dictionary).duplicate()
+	counterclockwise = (state.get("counterclockwise", {}) as Dictionary).duplicate()
 	floors = state.floors
 	brightness = state.get("brightness", 1.0)
 	clear_by = state.clear_by
@@ -841,6 +863,7 @@ func build_room() -> Room:
 			node.set("radius", radius_at(index))
 		if kind == "laser_spinner":
 			node.set("radius", radius_at(index))
+			node.set("clockwise", spins_clockwise(index))
 		if kind == "switch":
 			switches.add_child(node, true)
 		else:
@@ -857,7 +880,7 @@ func to_text() -> String:
 	var lines: PackedStringArray = [
 		"# Infinite Labyrinth room design, made with the room creator.",
 		"# Give this file to Claude to add the room to src/world/rooms/.",
-		"version: 10",
+		"version: 11",
 		"floor_size: %d" % SIZE,
 		"# What opens the doors (Room.completion_criteria): none, enemies (all of them), marked",
 		"# (just the enemies listed under marked: below) or switches.",
@@ -934,6 +957,8 @@ func to_text() -> String:
 	lines.append("# they come into the room). Any not listed face %s." % DEFAULT_FACING)
 	lines.append("# Spike sliders are listed here too: the way each sets off (SpikeSlider.starting_direction),")
 	lines.append("# never auto. Any not listed set off %s." % DEFAULT_FACING)
+	lines.append("# Laser spinners are listed here too: the way each one's bar points when the room starts")
+	lines.append("# (LaserSpinner.starting_direction), never auto. Any not listed point %s." % DEFAULT_FACING)
 	lines.append("facing:")
 	for index: Vector2i in _sorted(facings.keys()):
 		lines.append("%d,%d %s" % [index.x, index.y, facings[index]])
@@ -972,11 +997,12 @@ func to_text() -> String:
 			words.append(",".join(PackedStringArray(server.pool)))
 		lines.append(" ".join(words))
 	lines.append("# How far each laser spinner's bar reaches in pixels (LaserSpinner.radius), by floor cell")
-	lines.append("# as column,row.")
+	lines.append("# as column,row, then cw (turns clockwise) or ccw (counterclockwise: LaserSpinner.clockwise off).")
 	lines.append("spinners:")
 	for index: Vector2i in _sorted(objects.keys()):
 		if objects[index] == "laser_spinner":
-			lines.append("%d,%d %d" % [index.x, index.y, radius_at(index)])
+			lines.append("%d,%d %d %s" % [index.x, index.y, radius_at(index),
+				"cw" if spins_clockwise(index) else "ccw"])
 	return "\n".join(lines) + "\n"
 
 # --- Import ---
@@ -1104,6 +1130,8 @@ func _read_cell_line(section: String, words: PackedStringArray) -> void:
 		"spinners":
 			if words.size() > 1 && objects[index] == "laser_spinner":
 				set_radius(index, words[1].to_float())
+				# Version 10 and older have no spin word: those turn clockwise.
+				set_spins_clockwise(index, words.size() < 3 || words[2] != "ccw")
 		"servers":
 			if words.size() < 3 || !servers.has(index):
 				return
