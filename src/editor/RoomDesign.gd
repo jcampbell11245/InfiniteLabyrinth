@@ -194,9 +194,6 @@ var marks := {}
 # What opens the room's doors: "none" (never locked), "enemies" (all of them), "marked" (the
 # marked ones) or "switches"
 var clear_by := "none"
-# Opt-in tag: this room may use invincibility servers. Invincibility is never in the
-# default random pool, so a room only gets it when the designer turns this on and picks it.
-var allow_invincibility_servers := false
 var floors := Room.ALL_FLOORS # Room.floors: bit n - 1 set if it can appear on floor n
 var brightness := 1.0 # Room.brightness: times the cave's brightness while in the room
 # Which floor's tileset the room creator and its play-test draw with. Only for looking at;
@@ -562,7 +559,7 @@ func snapshot() -> Dictionary:
 	return {"cells": cells.duplicate(), "objects": objects.duplicate(), "radii": radii.duplicate(),
 		"roams": roams.duplicate(true), "facings": facings.duplicate(), "pilots": pilots.duplicate(),
 		"servers": servers.duplicate(true), "marks": marks.duplicate(), "clear_by": clear_by,
-		"allow_invincibility_servers": allow_invincibility_servers, "floors": floors, "brightness": brightness}
+		"floors": floors, "brightness": brightness}
 
 func restore(state: Dictionary) -> void:
 	cells = (state.cells as PackedByteArray).duplicate()
@@ -576,7 +573,6 @@ func restore(state: Dictionary) -> void:
 	floors = state.floors
 	brightness = state.get("brightness", 1.0)
 	clear_by = state.clear_by
-	allow_invincibility_servers = state.get("allow_invincibility_servers", false)
 
 # Records a change made since `before` (a snapshot()) as one undo step. Does nothing if
 # the design ended up the same, so a click that changes nothing isn't a step.
@@ -880,8 +876,6 @@ func to_text() -> String:
 		"floors: %s" % ",".join(PackedStringArray(floor_list().map(func(n: int) -> String: return str(n)))),
 		"# How lit the room is, times the cave's brightness (Room.brightness; 1 is the usual cave):",
 		"brightness: %.2f" % brightness,
-		"# Room opt-in tags (only on when set): invincibility_servers lets this room use invincibility servers.",
-		"allow_invincibility_servers: %s" % ("true" if allow_invincibility_servers else "false"),
 		"# One character per floor cell, top row first (cell 0,0 is the top-left floor tile):",
 		"#   .  floor    #  pitfall    S  stalagmite (joins its stalagmite neighbours)",
 		"#   X  inner wall (InnerWalls layer; joins its inner wall neighbours)",
@@ -979,8 +973,7 @@ func to_text() -> String:
 	lines.append("# built) or random_swap (switches between its pool's kinds); then \"room\" if it covers the")
 	lines.append("# whole room, or its circle's radius in pixels; then \"local\" if it must never become a")
 	lines.append("# premium floor-wide server (an inaccessible server); then its pool, for random and random_swap.")
-	lines.append("# Invincibility is not in the default random pool: only rooms with allow_invincibility_servers: true")
-	lines.append("# should use it.")
+	lines.append("# Invincibility is not in the random server pool and cannot be a floor-wide server.")
 	lines.append("servers:")
 	for index: Vector2i in _sorted(servers.keys()):
 		var server := server_at(index)
@@ -1083,8 +1076,6 @@ func _read_setting(key: String, value: String) -> String:
 		"brightness":
 			if value.is_valid_float():
 				brightness = value.to_float()
-		"allow_invincibility_servers":
-			allow_invincibility_servers = value == "true"
 	return ""
 
 # One line of a per-cell section: "column,row" then what's set for the object there. Lines

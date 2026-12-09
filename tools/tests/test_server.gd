@@ -233,7 +233,6 @@ func test_invincibility_is_not_in_default_random_pool() -> void:
 
 func test_invincibility_server_blocks_hits_until_broken() -> void:
 	var design := RoomDesign.new()
-	design.allow_invincibility_servers = true
 	design.set_object(SERVER_AT, "server")
 	design.set_server_buff(SERVER_AT, "invincibility")
 	design.set_object(NEAR, "goblin")
@@ -287,7 +286,6 @@ func test_roll_floor_servers_skips_ineligible() -> void:
 
 func test_roll_floor_servers_skips_invincibility() -> void:
 	var design := RoomDesign.new()
-	design.allow_invincibility_servers = true
 	design.set_object(SERVER_AT, "server")
 	design.set_server_buff(SERVER_AT, "invincibility")
 	design.set_object(FAR, "goblin")
@@ -307,7 +305,6 @@ func test_roll_floor_servers_skips_invincibility() -> void:
 
 func test_invincibility_floor_server_flag_gives_no_off_area_boost() -> void:
 	var design := RoomDesign.new()
-	design.allow_invincibility_servers = true
 	design.set_object(SERVER_AT, "server")
 	design.set_server_buff(SERVER_AT, "invincibility")
 	design.set_object(NEAR, "goblin")
@@ -322,7 +319,6 @@ func test_invincibility_floor_server_flag_gives_no_off_area_boost() -> void:
 
 func test_invincible_rocket_slime_survives_own_missile() -> void:
 	var design := RoomDesign.new()
-	design.allow_invincibility_servers = true
 	design.set_object(SERVER_AT, "server")
 	design.set_server_buff(SERVER_AT, "invincibility")
 	design.set_object(NEAR, "rocket_slime")

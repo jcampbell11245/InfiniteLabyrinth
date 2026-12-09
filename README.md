@@ -316,19 +316,19 @@ Facing and Roaming for its own rows. **Boost** is what it gives: **Attack** (ene
 harder), **Defense** (they take less damage), **Speed** (they walk and attack faster),
 **Invincible** (enemies in its area can't be hurt until it breaks), **Random** (one boost
 from the Pool, picked when the room is built) or **Swap** (keeps switching between the
-Pool's boosts). Invincibility is not in the random pool: turn on **Allow invincibility
-servers** under the room's settings to use it in that room. **Pool** ticks which boosts
-Random and Swap pick from. **Area** is a **Circle** round it (default 120 px; drag its edge
-to resize it) or the **Whole room**. **Floor-wide** controls whether this server can roll as
-a premium floor-wide server. Its area is tinted with the boost's colour in the editor and
-the game, edged with a ring of chunky pixels for a circle; a Swap server's is always pink,
-so the tint never flashes between colours. As each floor is built, each non-invincibility
-server that allows it rolls its own chance (5% on floor 1, 5% more each floor, up to 40%) of
-turning silver, into a premium server: it also gives half its boost to every enemy anywhere
-on the floor until it breaks, its room shows silver on the minimap from the start, and a
-"Premium servers online" banner announces it as the floor begins. In room scenes these are
-each server's `buff`, `buff_pool`, `whole_room`, `radius` and `floor_wide_eligible`; the
-strengths, swap time and premium chances are in the debug menu's Servers tab.
+Pool's boosts). Invincibility is not in the random pool and it can't become a floor-wide
+(silver) server. **Pool** ticks which boosts Random and Swap pick from. **Area** is a
+**Circle** round it (default 120 px; drag its edge to resize it) or the **Whole room**.
+**Floor-wide** controls whether this server can roll as a premium floor-wide server. Its
+area is tinted with the boost's colour in the editor and the game, edged with a ring of
+chunky pixels for a circle; a Swap server's is always pink, so the tint never flashes
+between colours. As each floor is built, each non-invincibility server that allows it rolls
+its own chance (5% on floor 1, 5% more each floor, up to 40%) of turning silver, into a
+premium server: it also gives half its boost to every enemy anywhere on the floor until it
+breaks, its room shows silver on the minimap from the start, and a "Premium servers online"
+banner announces it as the floor begins. In room scenes these are each server's `buff`,
+`buff_pool`, `whole_room`, `radius` and `floor_wide_eligible`; the strengths, swap time and
+premium chances are in the debug menu's Servers tab.
 
 **Tileset** switches the preview (and the play-test) between each floor's art, so a room can
 be checked on floor 2's tiles. **Floors** is a dropdown checklist of floors 1-10 that the room

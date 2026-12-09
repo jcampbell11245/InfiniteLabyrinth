@@ -211,7 +211,7 @@ const SERVER_BUFF_TIPS := {
 	"attack": "Attack boost: enemies in its area hit harder",
 	"defense": "Defense boost: enemies in its area take less damage",
 	"speed": "Speed boost: enemies in its area walk and attack faster",
-	"invincibility": "Invincibility: enemies in its area can't be hurt until this server is destroyed (this room must allow invincibility servers)",
+	"invincibility": "Invincibility: enemies in its area can't be hurt until this server is destroyed. It never becomes a floor-wide (silver) server and is not in the random pool.",
 	ServerBuff.RANDOM: "Random: one boost from the ticked ones below, picked when the room is built",
 	ServerBuff.RANDOM_SWAP: "Random swap: keeps switching between the ticked boosts below (its area is tinted pink)",
 }
@@ -243,7 +243,7 @@ var _server_buff_buttons := {} # One of ServerBuff.SETTINGS -> its Button
 var _server_pool_buttons := {} # "attack"/"defense"/"speed" -> its toggle Button
 var _server_area_buttons := {} # "radius"/"room" -> its Button
 var _server_floor_wide_button: Button # "Floor-wide" toggle for the selected server
-var _invincibility_tag_check: CheckBox # Room tag allowing invincibility servers
+var _server_invincibility_note: Label # Warning shown when invincibility is selected
 var _undo_button: Button
 var _redo_button: Button
 var _sprite_cache := {} # Object kind -> AnimatedSprite2D to copy
@@ -1162,8 +1162,6 @@ func _refresh_info() -> void:
 	_floors_menu.text = design.floors_text() + "  ▾"
 	_brightness_slider.set_value_no_signal(design.brightness)
 	_brightness_value.text = "%d%%" % roundi(design.brightness * 100.0)
-	if _invincibility_tag_check != null:
-		_invincibility_tag_check.set_pressed_no_signal(design.allow_invincibility_servers)
 	var popup := _floors_menu.get_popup()
 	for n in range(1, Room.FLOOR_CHOICES + 1):
 		popup.set_item_checked(popup.get_item_index(n), Room.allowed_on(n, design.floors))
@@ -1179,15 +1177,13 @@ func _refresh_server_rows() -> void:
 	for row in _server_rows:
 		row.visible = at != NO_CELL
 	if at == NO_CELL:
+		if _server_invincibility_note != null:
+			_server_invincibility_note.visible = false
 		return
 	var server := design.server_at(at)
-	var allow_inv := design.allow_invincibility_servers
 	for buff: String in _server_buff_buttons:
 		var b: Button = _server_buff_buttons[buff]
 		b.set_pressed_no_signal(buff == server.buff)
-		# Invincibility is an opt-in room tag: hidden/disabled unless the room allows it.
-		b.visible = buff != "invincibility" || allow_inv
-		b.disabled = buff == "invincibility" && !allow_inv
 	var random: bool = server.buff in [ServerBuff.RANDOM, ServerBuff.RANDOM_SWAP]
 	for kind_name: String in _server_pool_buttons:
 		var button: Button = _server_pool_buttons[kind_name]
@@ -1197,6 +1193,8 @@ func _refresh_server_rows() -> void:
 	_server_area_buttons.room.set_pressed_no_signal(server.whole_room)
 	if _server_floor_wide_button != null:
 		_server_floor_wide_button.set_pressed_no_signal(server.get("floor_wide", true))
+	if _server_invincibility_note != null:
+		_server_invincibility_note.visible = server.buff == "invincibility"
 
 # --- UI ---
 
@@ -1234,7 +1232,6 @@ func _build_ui() -> void:
 	column.add_child(_tileset_row())
 	column.add_child(_floors_row())
 	column.add_child(_brightness_row())
-	column.add_child(_invincibility_tag_row())
 	column.add_child(HSeparator.new())
 	_info = Label.new()
 	column.add_child(_info)
@@ -1242,6 +1239,12 @@ func _build_ui() -> void:
 	_server_rows = [_server_buff_row(), _server_pool_row(), _server_area_row()]
 	for row in _enemy_rows + _server_rows:
 		column.add_child(row)
+	_server_invincibility_note = Label.new()
+	_server_invincibility_note.text = "Invincibility can't be a floor-wide server and is not in the random pool."
+	_server_invincibility_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_server_invincibility_note.add_theme_font_size_override("font_size", 16)
+	_server_invincibility_note.visible = false
+	column.add_child(_server_invincibility_note)
 	var clear_label := Label.new()
 	clear_label.text = "Room clears by:"
 	column.add_child(clear_label)
@@ -1605,30 +1608,7 @@ func _brightness_row() -> HBoxContainer:
 	row.add_child(_brightness_value)
 	return row
 
-# Room tag: allows placing invincibility servers in this room. Invincibility is never in the
-# default random pool, so rooms only get it when this is turned on.
-func _invincibility_tag_row() -> HBoxContainer:
-	var row := HBoxContainer.new()
-	_invincibility_tag_check = CheckBox.new()
-	_invincibility_tag_check.text = "Allow invincibility servers"
-	_invincibility_tag_check.focus_mode = Control.FOCUS_NONE
-	_invincibility_tag_check.tooltip_text = "Opt this room in to invincibility servers. Invincibility is not in the random server pool; pick it on a server's Boost row. Turn off to hide that option."
-	_invincibility_tag_check.button_pressed = design.allow_invincibility_servers
-	_invincibility_tag_check.toggled.connect(func(on: bool) -> void:
-		var before := design.snapshot()
-		design.allow_invincibility_servers = on
-		# If the room no longer allows invincibility, drop any invincibility picks back to random.
-		if !on:
-			for index: Vector2i in design.servers:
-				if design.servers[index].buff == "invincibility":
-					design.servers[index].buff = ServerBuff.RANDOM
-		design.record(before)
-		_refresh_server_rows()
-		_refresh_info()
-		_refresh_history()
-		_status.text = "This room can use invincibility servers" if on else "Invincibility servers are not allowed in this room")
-	row.add_child(_invincibility_tag_check)
-	return row
+
 
 # A drag is one undo step, recorded when it ends; a click on the track is one on its own.
 func _on_brightness_changed(value: float) -> void:
