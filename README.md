@@ -81,6 +81,14 @@ Bindings are saved with the volumes and survive a run reset. The arrow keys, lef
 extra attack keys stay active alongside your chosen inputs. In the pause menu, the pause key or
 **Back** returns to the previous page, then to the pause buttons.
 
+**Stats** on the title screen shows your lifetime records: runs started, deepest floor reached,
+floors cleared, rooms entered, enemies killed, coins picked up, deaths, bosses defeated and
+time played (time spent paused doesn't count). **Reset** clears them all, after asking to
+confirm; your coins, upgrades and progress are kept. They are saved with the rest of your
+progress. When a run ends, its own records (floor reached, floors cleared, rooms, kills,
+coins and time) appear once the game-over card has played, over the frozen game; **Continue**
+starts the next run.
+
 | Action | Keyboard | Controller |
 |---|---|---|
 | Move | WASD or arrow keys | D-pad or left stick |
@@ -206,8 +214,9 @@ back, then casts; it never bats one back, and only a returned fireball hurts it
 says they missed a chest. One key opens the tutorial's end room (`Tuning.tutorial_keys_to_finish`),
 and its exit goes back to the title screen.
 
-Progress (floor, coins, upgrade levels, and which secondaries you own and have equipped) is
-saved in `user://save.cfg` through the `SaveData` autoload. Delete it to start over.
+Progress (floor, coins, upgrade levels, which secondaries you own and have equipped, and your
+lifetime stats) is saved in `user://save.cfg` through the `SaveData` autoload. Delete it to
+start over.
 
 ## Checks
 
@@ -513,7 +522,8 @@ src/world/     floor layout (WorldGenerator), building it (Overworld), room scri
 src/editor/    room creator (RoomEditor), its design model and export (RoomDesign) and the
                blank room it paints on
 src/ui/        HUD widgets (timer, counters, minimap, item bar) and menus (title, boot,
-               pause, shop, game over); OptionsPanel holds the audio and controls pages
+               pause, shop, game over); OptionsPanel holds the audio and controls pages,
+               StatsPanel the lifetime and run stats pages
 src/audio/     enemy death sound players
 tools/         smoke test, test runner and tests, check script, screenshot tool, playtest bot
 .github/       pull request checks (workflows) and the Godot setup they share

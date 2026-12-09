@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://src/ui/menus/TitleScreen.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/sprites/title/title_background.png" id="2"]
@@ -10,6 +10,9 @@
 [ext_resource type="PackedScene" uid="uid://copiiftk2y8fu" path="res://src/ui/menus/OptionsPanel.tscn" id="9"]
 [ext_resource type="Texture2D" path="res://assets/sprites/title/options.png" id="10"]
 [ext_resource type="Texture2D" path="res://assets/sprites/title/options_selected.png" id="11"]
+[ext_resource type="Script" path="res://src/ui/menus/StatsPanel.gd" id="12"]
+[ext_resource type="Texture2D" path="res://assets/sprites/title/stats.png" id="13"]
+[ext_resource type="Texture2D" path="res://assets/sprites/title/stats_selected.png" id="14"]
 
 [node name="TitleScreen" type="Control"]
 layout_mode = 3
@@ -73,23 +76,42 @@ offset_top = 238.0
 offset_right = 556.0
 offset_bottom = 270.0
 focus_neighbor_top = NodePath("../Start")
-focus_neighbor_bottom = NodePath("../Quit")
-focus_next = NodePath("../Quit")
+focus_neighbor_bottom = NodePath("../Stats")
+focus_next = NodePath("../Stats")
 focus_previous = NodePath("../Start")
 texture_normal = ExtResource("10")
 texture_focused = ExtResource("11")
 
+[node name="Stats" type="TextureButton" parent="Canvas"]
+layout_mode = 0
+offset_left = 412.0
+offset_top = 280.0
+offset_right = 532.0
+offset_bottom = 312.0
+focus_neighbor_top = NodePath("../Options")
+focus_neighbor_bottom = NodePath("../Quit")
+focus_next = NodePath("../Quit")
+focus_previous = NodePath("../Options")
+texture_normal = ExtResource("13")
+texture_focused = ExtResource("14")
+
 [node name="Quit" type="TextureButton" parent="Canvas"]
 layout_mode = 0
 offset_left = 424.0
-offset_top = 280.0
+offset_top = 322.0
 offset_right = 520.0
-offset_bottom = 312.0
-focus_neighbor_top = NodePath("../Options")
+offset_bottom = 354.0
+focus_neighbor_top = NodePath("../Stats")
 focus_neighbor_bottom = NodePath("../Start")
 focus_next = NodePath("../Start")
-focus_previous = NodePath("../Options")
+focus_previous = NodePath("../Stats")
 texture_normal = ExtResource("5")
 texture_focused = ExtResource("6")
 
 [node name="OptionsPanel" parent="Canvas" instance=ExtResource("9")]
+
+[node name="StatsPanel" type="Control" parent="Canvas"]
+layout_mode = 0
+offset_right = 704.0
+offset_bottom = 396.0
+script = ExtResource("12")

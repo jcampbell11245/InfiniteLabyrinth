@@ -5,6 +5,10 @@ extends Node
 # Overworld registers itself when it enters the tree.
 
 signal room_entered(room_id: int) # The player walked into a room
+signal coins_collected(amount: int) # Coins picked up, rather than spent or handed out
+signal enemy_killed # A foe that counts towards clearing its room died
+signal boss_defeated
+signal floor_cleared # The end room's exit was taken and the next floor begins
 signal coins_changed(coins: int)
 signal keys_changed(keys: int)
 signal arrows_changed(arrows: int)
@@ -79,10 +83,19 @@ func add_coins(amount: int) -> void:
 	coins += amount
 	coins_changed.emit(coins)
 
+# Coins found on the floor, as opposed to ones spent (a negative amount) or set by the
+# debug menu. Records the pickup and then adds them as usual.
+func collect_coins(amount: int) -> void:
+	add_coins(amount)
+	coins_collected.emit(amount)
+
 # The floor is done: the keys the end room took are spent, the rest wait for the next floor.
-func finish_floor() -> void:
+# `record` is false for the debug menu's next-floor shortcut, which isn't a floor cleared.
+func finish_floor(record := true) -> void:
 	carried_keys = maxi(keys - Tuning.keys_to_finish, 0)
 	carried_items = items.duplicate()
+	if record:
+		floor_cleared.emit()
 
 func add_keys(amount: int) -> void:
 	keys += amount

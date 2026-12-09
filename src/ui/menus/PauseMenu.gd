@@ -55,6 +55,7 @@ func return_to_title() -> void:
 	if Game.overworld != null && Game.overworld.is_test():
 		Game.overworld.leave_test()
 		return
+	Stats.end_run() # Leaving ends the run, so its time and records are banked now
 	get_tree().paused = false
 	pause_state = false
 	Juice.end_time_effects()
@@ -65,6 +66,7 @@ func return_to_title() -> void:
 
 # Closes the application from the pause menu. The title screen's Quit does the same.
 func quit_to_desktop() -> void:
+	Stats.end_run() # Quitting ends the run, so its time and records are banked now
 	get_tree().quit()
 
 # Android's back button/gesture pauses (or unpauses) rather than closing the game; see

@@ -357,6 +357,8 @@ func die() -> void:
 		roundi(coin_reward * _coin_multiplier() * ItemEffects.coin_multiplier()))
 	if randf() < ItemEffects.arrow_drop_chance(): # Every time under a lucky cat
 		Juice.drop_arrows(room, global_position, randi_range(1, Tuning.arrow_drop_max))
+	if counts_towards_clearing(): # A server is a hazard, not a kill
+		Game.enemy_killed.emit()
 	died.emit(self)
 	queue_free()
 
