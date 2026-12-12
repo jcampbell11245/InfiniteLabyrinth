@@ -24,6 +24,9 @@ extends Node2D
 # starts: Up, Down, Left, Right, or Auto, which turns it to face the player as they come
 # into the room. Its sprite shows the facing; an Auto one is marked "auto".
 # For a spike slider they set which way it sets off (not Auto), shown by an arrow on it.
+# For a laser spinner they set which way its bar points when the room starts (not Auto), and
+# the CW and CCW buttons at the end of the Roaming row which way it turns; its bar's start
+# and a curved arrow the way it turns are drawn on it.
 #
 # The Pilot switch, at the end of the Roaming row while an orc, dragon or centaur is
 # selected, puts a goblin pilot on it from the start (Enemy.spawn_with_pilot); the pilot is
@@ -89,6 +92,9 @@ const AUTO_MARK_SIZE := 9 # Room pixels
 const AUTO_MARK_RISE := 27.0 # Room pixels above the enemy's origin
 const SLIDER_ARROW := Color(1, 0.9, 0.4, 0.95) # The arrow on a spike slider showing which way it sets off
 const SLIDER_ARROW_LENGTH := 8.0 # Room pixels from the middle of its cell to the arrow's tip
+const SPINNER_BAR := Color(1.0, 0.3, 0.3, 0.8) # A laser spinner's bar where it starts out
+const SPINNER_TURN_RADIUS := 9.0 # Room pixels; the curved arrow round a spinner's post
+const SPINNER_TURN_SWEEP := PI * 0.6 # Radians of the curved arrow, ending at its head
 const SKULL_IDLE_ALPHA := 0.35 # A marked enemy's skull while the room doesn't clear by Marked
 const SELECT_TOOL := 1 # Index of Select in TOOLS
 # The tool picker (see _build_tool_picker).
@@ -235,6 +241,8 @@ var _roam_buttons := {} # "none"/"path"/"area" -> its Button
 var _facing_buttons := {} # One of RoomDesign.FACINGS -> its Button
 var _pilot_button: Button # The Pilot switch
 var _pilot_separator: VSeparator # Before the Pilot switch on the Roaming row, shown with it
+var _spin_buttons := {} # true (clockwise) / false (counterclockwise) -> its Button, for a laser spinner
+var _spin_separator: VSeparator # Before the CW and CCW buttons on the Roaming row, shown with them
 var _seat_cache := {} # Mount kind -> where its pilot sits facing right, in room pixels
 var _skull_cache := {} # Enemy kind -> where its skull sits from its origin, in room pixels
 var _enemy_rows: Array[Control] = [] # Facing and Roaming (with Pilot), shown unless a server is selected
@@ -532,13 +540,30 @@ func _set_facing(facing: String) -> void:
 	design.set_facing(_selected, facing)
 	design.record(before)
 	if !RoomDesign.can_take_facing(design.objects[_selected], facing):
-		_status.text = "A spike slider sets off one way from the start: pick Up, Down, Left or Right"
+		_status.text = "A trap starts out one way: pick Up, Down, Left or Right"
 	elif design.objects[_selected] == "spike_slider":
 		_status.text = "It sets off %s, and turns round at walls, rocks and pits" % facing
+	elif design.objects[_selected] == "laser_spinner":
+		_status.text = "Its bar points %s when the room starts" % facing
 	elif facing == MeleeEnemy.AUTO_FACING:
 		_status.text = "It turns to face the player as they come into the room"
 	else:
 		_status.text = "It faces %s when the room starts" % facing
+	_refresh_objects()
+	_refresh_info()
+	_refresh_history()
+
+# --- Laser spinners ---
+
+# Sets which way the selected laser spinner turns.
+func _set_spin(clockwise: bool) -> void:
+	if design.objects.get(_selected) != "laser_spinner":
+		_refresh_info()
+		return
+	var before := design.snapshot()
+	design.set_spins_clockwise(_selected, clockwise)
+	design.record(before)
+	_status.text = "Its bar turns %s" % ("clockwise" if clockwise else "counterclockwise")
 	_refresh_objects()
 	_refresh_info()
 	_refresh_history()
@@ -1011,6 +1036,7 @@ func _draw_overlay() -> void:
 	_draw_radius()
 	_draw_auto_marks()
 	_draw_slider_arrows()
+	_draw_spinner_marks()
 	_draw_skulls()
 
 # A skull over each enemy that has to die to clear the room, where the game puts it; faint
@@ -1064,6 +1090,29 @@ func _draw_slider_arrows() -> void:
 		var points := PackedVector2Array([tip, back + side * 4.0, back - side * 4.0])
 		_overlay.draw_colored_polygon(points, SLIDER_ARROW)
 		_overlay.draw_polyline(points + PackedVector2Array([tip]), Color(0, 0, 0, 0.8), 1.0)
+
+# On each laser spinner, its bar where it starts out and a curved arrow round its post the
+# way it turns, since the post's art shows neither.
+func _draw_spinner_marks() -> void:
+	for index: Vector2i in design.objects:
+		if design.objects[index] != "laser_spinner":
+			continue
+		var centre := RoomDesign.cell_centre(index)
+		var start := Direction.to_vector(design.facing_at(index)).angle()
+		# Stopped at the floor's edge, as in the game.
+		var floor_rect := Rect2(Vector2.ONE * Room.FLOOR_FIRST * Room.CELL_SIZE, Vector2.ONE * RoomDesign.SIZE * Room.CELL_SIZE)
+		var length := LaserSpinner.reach_within(floor_rect, centre, start, design.radius_at(index))
+		_overlay.draw_line(centre, centre + Vector2.from_angle(start) * length, SPINNER_BAR, 2.0)
+		# The arc starts behind the bar and ends just past it, the way it turns.
+		var turn := 1.0 if design.spins_clockwise(index) else -1.0
+		var from := start - turn * SPINNER_TURN_SWEEP * 0.5
+		var to := start + turn * SPINNER_TURN_SWEEP * 0.5
+		_overlay.draw_arc(centre, SPINNER_TURN_RADIUS, minf(from, to), maxf(from, to), 12, SLIDER_ARROW, 1.5)
+		var head := centre + Vector2.from_angle(to) * SPINNER_TURN_RADIUS
+		var along := Vector2.from_angle(to + turn * PI / 2.0) # The way the arc runs at its end
+		var side := along.orthogonal()
+		var points := PackedVector2Array([head + along * 4.0, head + side * 3.0, head - side * 3.0])
+		_overlay.draw_colored_polygon(points, SLIDER_ARROW)
 
 func _refresh_objects() -> void:
 	_check_selection()
@@ -1123,8 +1172,9 @@ func _refresh_info() -> void:
 			_info.text += "\nSelected server: %s, %s%s" \
 				% [(SERVER_BUFF_LABELS.get(server.buff, server.buff) as String).to_lower(), area, scope]
 		elif kind == "laser_spinner":
-			_info.text += "\nSelected laser spinner: bar %d px\n(drag the circle's edge)" \
-				% design.radius_at(_selected)
+			_info.text += "\nSelected laser spinner: bar %d px, starts %s,\nturns %s (drag the circle's edge)" \
+				% [design.radius_at(_selected), design.facing_at(_selected),
+				"clockwise" if design.spins_clockwise(_selected) else "counterclockwise"]
 		elif kind == "spike_slider":
 			_info.text += "\nSelected spike slider: sets off %s\n(the Facing buttons)" % design.facing_at(_selected)
 		elif RoomDesign.has_radius(kind):
@@ -1149,6 +1199,13 @@ func _refresh_info() -> void:
 		_pilot_button.visible = can_carry
 		_pilot_separator.visible = can_carry
 		_pilot_button.set_pressed_no_signal(can_carry && design.has_pilot(_selected))
+	var can_spin: bool = design.objects.get(_selected) == "laser_spinner"
+	if _spin_separator != null:
+		_spin_separator.visible = can_spin
+	for clockwise: bool in _spin_buttons:
+		var button: Button = _spin_buttons[clockwise]
+		button.visible = can_spin
+		button.set_pressed_no_signal(can_spin && clockwise == design.spins_clockwise(_selected))
 	var can_roam := design.objects.has(_selected) && RoomDesign.can_roam(design.objects[_selected])
 	for mode: String in _roam_buttons:
 		var button: Button = _roam_buttons[mode]
@@ -1377,7 +1434,7 @@ func _icon_button(grid: GridContainer, i: int) -> Button:
 	button.clip_text = true
 	button.tooltip_text = TOOLS[i][0]
 	if TOOLS[i][2] is String && TOOLS[i][2] == "laser_spinner":
-		button.tooltip_text = "Laser spinner: a laser bar sweeps round the post, hurting the player and enemies it crosses (roll through it). Select it and drag its circle to set the bar's length"
+		button.tooltip_text = "Laser spinner: a laser bar sweeps round the post, hurting the player and enemies it crosses (roll through it). Select it and drag its circle to set the bar's length; the Facing buttons set where the bar starts and CW/CCW which way it turns"
 	if TOOLS[i][2] is String && TOOLS[i][2] == "spike_slider":
 		button.tooltip_text = "Spike slider: a spiked block that slides back and forth in a line, turning round at walls and rocks (it slides over pits, and can be placed on one), and hurts whoever it touches (roll through it). Select it and use the Facing buttons to set which way it sets off"
 	if TOOLS[i][1] == "cell":
@@ -1477,7 +1534,7 @@ func _facing_row() -> HBoxContainer:
 			button.tooltip_text = "Turns to face the player as they come into the room"
 		else:
 			button.tooltip_text = "Faces %s when the room starts" % facing
-		button.tooltip_text += " (select a goblin, knight or spike slider first)"
+		button.tooltip_text += " (select a goblin, knight, spike slider or laser spinner first)"
 		_facing_buttons[facing] = button
 	return row
 
@@ -1502,6 +1559,7 @@ func _roam_row() -> HBoxContainer:
 		button.tooltip_text = tips[mode] + " (select a goblin or knight first)"
 		_roam_buttons[mode] = button
 	_add_pilot_toggle(row) # On this row so the panel still fits the screen
+	_add_spin_buttons(row) # Likewise
 	return row
 
 # A row of toggle buttons after a label, for the selected server. `buttons` gets each
@@ -1686,6 +1744,23 @@ func _add_pilot_toggle(row: HBoxContainer) -> void:
 	_pilot_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_pilot_button.tooltip_text = "A goblin pilot rides it from the start"
 	_pilot_button.visible = false
+
+# The CW and CCW buttons, at the end of the Roaming row, shown only while a laser spinner is
+# selected: which way its bar turns.
+func _add_spin_buttons(row: HBoxContainer) -> void:
+	_spin_separator = VSeparator.new()
+	_spin_separator.visible = false
+	row.add_child(_spin_separator)
+	var group := ButtonGroup.new()
+	for clockwise: bool in [true, false]:
+		var button := _add_button(row, "CW" if clockwise else "CCW", _set_spin.bind(clockwise))
+		button.toggle_mode = true
+		button.button_group = group
+		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.tooltip_text = "The bar turns %s" % ("clockwise" if clockwise else "counterclockwise")
+		button.visible = false
+		_spin_buttons[clockwise] = button
 
 # The pilot's sprite, sitting where it rides a `kind` mount shown playing `mount_animation`
 # (mirrored facing left and centred facing up or down, as Enemy.seat_position does).

@@ -86,6 +86,7 @@ func shoot_laser() -> void:
 	attack_cooldown.start(Tuning.boss_laser_cooldown)
 
 func die() -> void:
+	Game.boss_defeated.emit()
 	$Won.visible = true
 	get_tree().paused = true
 

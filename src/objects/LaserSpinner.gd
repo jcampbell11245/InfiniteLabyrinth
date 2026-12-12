@@ -2,7 +2,10 @@ class_name LaserSpinner
 extends Node2D
 
 # A trap: a post in the middle of a floor cell with a laser bar `radius` pixels long that
-# sweeps round it, clockwise, at Tuning.spinner_speed. The bar lies along the floor, so it
+# sweeps round it, clockwise or counterclockwise (`clockwise`), at Tuning.spinner_speed,
+# starting out pointing `starting_direction`. The bar stops at the room's walls (and at its
+# doorways): a longer one is cut short where it meets them, so it never shows past the
+# floor's edge or hurts anyone beyond it. The bar lies along the floor, so it
 # hurts whoever's feet it crosses: the player (Tuning.spinner_damage), unless they're
 # rolling, which carries them through it, and enemies that walk (Tuning.spinner_enemy_damage;
 # flying ones pass over it, as over every floor trap). The player flinches and is knocked
@@ -11,7 +14,8 @@ extends Node2D
 # where the bar can't reach.
 #
 # The room creator places it as an object (RoomDesign "laser_spinner"), with its radius
-# dragged out like an enemy's detection radius. It only turns while the player is in its
+# dragged out like an enemy's detection radius, its Facing buttons setting which way the bar
+# starts out and its CW/CCW buttons which way it turns. It only turns while the player is in its
 # room, as the floor's traps only run then.
 
 const HUB_RADIUS := 6.0 # Pixels; the solid post the bar turns round
@@ -20,8 +24,11 @@ const BEAM_GLOW := Color(1.0, 0.15, 0.15, 0.35)
 const BEAM := Color(1.0, 0.3, 0.3)
 const BEAM_CORE := Color(1.0, 0.88, 0.88)
 const SPARK := Color(1.0, 0.45, 0.4)
+const WALL_GLOW_RADIUS := 2.0 # Pixels; the bright spot where a cut-short bar meets a wall
 
 @export var radius := 48.0 # Pixels from the post's centre to the bar's tip
+@export var starting_direction := Direction.RIGHT # Which way the bar points when the room starts
+@export var clockwise := true # Which way the bar turns
 
 var angle := 0.0 # Radians the bar points at; 0 is to the right, growing clockwise
 var _room: Room
@@ -29,6 +36,8 @@ var _room: Room
 func _ready() -> void:
 	_room = get_parent() as Room
 	z_index = 1 # Over the floor and its tiles, under the player and enemies
+	var start := Direction.to_vector(starting_direction)
+	angle = start.angle() if start != Vector2.ZERO else 0.0
 	_add_post()
 
 # A solid circle on the stalagmites' layer, so the player and enemies walk round the post.
@@ -47,7 +56,7 @@ func _physics_process(delta: float) -> void:
 	var player := Game.player
 	if _room == null || player == null || player.current_room != _room.room_id || player.in_transition:
 		return
-	angle = wrapf(angle + Tuning.spinner_speed * delta, 0.0, TAU)
+	angle = wrapf(angle + _turn_sign() * Tuning.spinner_speed * delta, 0.0, TAU)
 	queue_redraw()
 	if player.visible && player.rolling.time_left == 0 && touches(player.global_position + Player.FEET):
 		# A hit like an enemy's: a flinch and a push the way the bar is sweeping, then the
@@ -60,21 +69,52 @@ func _physics_process(delta: float) -> void:
 				&& touches(enemy.feet_position()):
 			enemy.hurt_by_floor(Tuning.spinner_enemy_damage)
 
-# The way the bar is moving: square to it, clockwise. A standing bar (Tuning.spinner_speed 0)
-# still pushes that way.
+# 1 turning clockwise (angles grow clockwise, as y points down), -1 counterclockwise.
+func _turn_sign() -> float:
+	return 1.0 if clockwise else -1.0
+
+# The way the bar is moving: square to it, the way it turns. A standing bar
+# (Tuning.spinner_speed 0) still pushes that way.
 func sweep() -> Vector2:
-	return Vector2.from_angle(angle + PI / 2.0)
+	return Vector2.from_angle(angle + _turn_sign() * PI / 2.0)
+
+# How long the bar is pointing at `angle`: `radius`, or less where the room's floor ends
+# first, since the walls round it (and the void past them) would otherwise show the bar
+# poking through.
+func reach() -> float:
+	if _room == null:
+		return radius
+	return reach_within(_room.floor_rect, position, angle, radius)
+
+# How far a bar `length` long from `from`, pointing at `bar_angle`, gets before leaving
+# `rect` (the floor, in the same coordinates). The room creator uses it to draw the bar too.
+static func reach_within(rect: Rect2, from: Vector2, bar_angle: float, length: float) -> float:
+	var ahead := Vector2.from_angle(bar_angle)
+	if ahead.x > 0.0:
+		length = minf(length, (rect.end.x - from.x) / ahead.x)
+	elif ahead.x < 0.0:
+		length = minf(length, (rect.position.x - from.x) / ahead.x)
+	if ahead.y > 0.0:
+		length = minf(length, (rect.end.y - from.y) / ahead.y)
+	elif ahead.y < 0.0:
+		length = minf(length, (rect.position.y - from.y) / ahead.y)
+	return maxf(length, 0.0)
 
 # True when the bar passes within HIT_REACH of `global_point`.
 func touches(global_point: Vector2) -> bool:
-	var tip := global_position + Vector2.from_angle(angle) * radius
+	var tip := global_position + Vector2.from_angle(angle) * reach()
 	var nearest := Geometry2D.get_closest_point_to_segment(global_point, global_position, tip)
 	return nearest.distance_to(global_point) <= HIT_REACH
 
 func _draw() -> void:
 	if _room == null:
 		return
-	var tip := Vector2.from_angle(angle) * radius
+	var length := reach()
+	var tip := Vector2.from_angle(angle) * length
 	draw_line(Vector2.ZERO, tip, BEAM_GLOW, 4.0)
 	draw_line(Vector2.ZERO, tip, BEAM, 2.0)
 	draw_line(Vector2.ZERO, tip, BEAM_CORE, 1.0)
+	if length < radius:
+		# Cut short by a wall: a bright spot where it burns against it.
+		draw_circle(tip, WALL_GLOW_RADIUS * 2.0, BEAM_GLOW)
+		draw_circle(tip, WALL_GLOW_RADIUS, BEAM_CORE)
