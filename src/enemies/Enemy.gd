@@ -54,6 +54,10 @@ const CLOSE_RANGE := 25 # Pixels on either axis
 # In a room cleared by its marked enemies (Room.completion_criteria "marked"), one of those
 # that must die to open the doors (the room creator's Mark tool). Means nothing elsewhere.
 @export var must_kill := false
+# Brought back by a necromancer (Room.raise_fallen). It paid out its coins and arrow
+# chance the first time it died, so it drops nothing again: otherwise a living
+# necromancer would be an endless source of loot.
+var raised := false
 
 const PILOT_SCENE := "res://src/enemies/Pilot.tscn"
 
@@ -353,14 +357,18 @@ func die() -> void:
 		rider.dismount()
 	Juice.burst(room, global_position, blood_color, 18, 100.0, Vector2.ZERO, 3.0, 0.5)
 	Juice.splat(room, global_position + FEET_OFFSET, blood_color.darkened(0.1))
-	Juice.drop_coins(room, global_position,
-		roundi(coin_reward * _coin_multiplier() * ItemEffects.coin_multiplier()))
-	if randf() < ItemEffects.arrow_drop_chance(): # Every time under a lucky cat
-		Juice.drop_arrows(room, global_position, randi_range(1, Tuning.arrow_drop_max))
+	if !raised:
+		_drop_loot()
 	if counts_towards_clearing(): # A server is a hazard, not a kill
 		Game.enemy_killed.emit()
 	died.emit(self)
 	queue_free()
+
+func _drop_loot() -> void:
+	Juice.drop_coins(room, global_position,
+		roundi(coin_reward * _coin_multiplier() * ItemEffects.coin_multiplier()))
+	if randf() < ItemEffects.arrow_drop_chance(): # Every time under a lucky cat
+		Juice.drop_arrows(room, global_position, randi_range(1, Tuning.arrow_drop_max))
 
 # Caught by the player's spin attack: an ordinary hit, outward from the player, with no
 # parry timing. It has to catch the enemy already attacking, though: one that's ready and

@@ -804,12 +804,13 @@ func _remember_fallen(enemy: Enemy) -> void:
 # Brings fallen[index] back to life where it fell, or on the nearest open floor cell if
 # that spot is a pit, rock or wall (it was knocked over a pit edge, say). It knows the
 # player is there and joins the fight at once, and counts towards clearing the room
-# again. Returns it, or null if there was nowhere to put it.
+# again, but drops no coins or arrows. Returns it, or null if there was nowhere to put it.
 func raise_fallen(index: int) -> Enemy:
 	var record: Dictionary = fallen[index]
 	var enemy: Enemy = (load(record.scene) as PackedScene).instantiate()
 	for property: String in record.kept:
 		enemy.set(property, record.kept[property])
+	enemy.raised = true # Drops no loot when it dies again
 	var feet := Enemy.FEET_OFFSET
 	var spot: Variant = nav().nearest_open(record.position + feet)
 	if spot == null:
