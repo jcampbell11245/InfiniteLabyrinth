@@ -129,7 +129,7 @@ enum Frame {
 	CONVEYOR_RIGHT_2 = 75, # To 77
 	SIMON = 78, SIMON_LIT, SIMON_WRONG, SIMON_DONE,
 	LAUNCHER_UP = 82, LAUNCHER_DOWN, LAUNCHER_LEFT, LAUNCHER_RIGHT,
-	POISON = 102, POISON_2, # To 105: its surface's slow ripple (ANIMATIONS)
+	POISON = 102, POISON_2, # To 109: its bubbling loop (ANIMATIONS)
 	# Columns 118 to 129 are quicksand's: the still frame, then the rest of its ripple loop.
 	QUICKSAND = 118,
 	QUICKSAND_2 = 119, # To 125
@@ -137,6 +137,7 @@ enum Frame {
 	# Metal bars, BARS_PIECES frames: BARS plus a mask of the sides with bars next door (1 up,
 	# 2 right, 4 down, 8 left), each drawn with bars along its other sides (bars_frame).
 	BARS = 86, # To 101
+	PASTE_2 = 130, # To 137: the rest of paste's bubbling loop (ANIMATIONS)
 }
 const BARS_PIECES := 16
 # Pixels thick the barrier along a cage's outside edge is, inside the edge cell. Thin, rather
@@ -185,10 +186,14 @@ static var ANIMATIONS := {
 	Frame.PLATE_LIVE: _loop(Frame.PLATE_LIVE, Frame.PLATE_LIVE_2, 8),
 	Frame.SLOW: _loop(Frame.SLOW, Frame.SLOW_2, 14),
 	Frame.FAST: _loop(Frame.FAST, Frame.FAST_2, 12),
-	# Each of poison's four frames held for three, so its ripple spreads slowly.
-	Frame.POISON: _held_loop(_loop(Frame.POISON, Frame.POISON_2, 4), 3),
+	Frame.PASTE: _loop(Frame.PASTE, Frame.PASTE_2, PASTE_FRAMES),
+	# Each of poison's frames held for two, so its bubbles rise slowly.
+	Frame.POISON: _held_loop(_loop(Frame.POISON, Frame.POISON_2, POISON_FRAMES), POISON_HOLD),
 	Frame.QUICKSAND: _loop(Frame.QUICKSAND, Frame.QUICKSAND_2, QUICKSAND_FRAMES),
 }
+const PASTE_FRAMES := 9 # Frames in paste's bubbling loop
+const POISON_FRAMES := 8 # Frames in poison's bubbling loop
+const POISON_HOLD := 2 # Animation frames each of poison's frames is shown for
 const QUICKSAND_FRAMES := 8 # Frames in quicksand's ripple loop
 const ANIMATION_FPS := 10.0
 # The pressure plate is drawn bigger than its cell (its rim and sparks spill onto the cells
@@ -197,6 +202,14 @@ const ANIMATION_FPS := 10.0
 # is what the room creator shows.
 const PLATE_ART := preload("res://assets/sprites/tiles/pressure_plate.png")
 const PLATE_ART_SIZE := 30
+# Poison and quicksand are drawn bigger than their cells too, the same way: a sprite over the
+# cell shows the kind's loop from its strip, frame for frame (the frames after the kind's own
+# run straight on from it in the atlas), and the cell keeps the middle 24x24 of each.
+const BIG_ART := {
+	Frame.POISON: preload("res://assets/sprites/tiles/poison.png"),
+	Frame.QUICKSAND: preload("res://assets/sprites/tiles/quicksand.png"),
+}
+const BIG_ART_SIZE := 32
 const SPIKE_STAB_TIME := 0.1 # Seconds the spikes show their stab frame on coming up
 const TEXTURE := preload("res://assets/sprites/tiles/special_tiles.png")
 const NODE_NAME := "SpecialTiles"
@@ -311,6 +324,7 @@ var _poisoning := {} # Poison cells under the player's feet this frame
 var _squishes := {} # Teleporter cell -> the Sprite2D springing back on it (_squish)
 var _fx: SpecialTilesFx # Draws the tiles' little animations over them
 var _plates := {} # Plate cell -> the Sprite2D drawing it full size (PLATE_ART)
+var _big_art := {} # Poison or quicksand cell -> the Sprite2D drawing it full size (BIG_ART)
 var _player_here := false # The player was in this room last physics frame
 var _simon := Simon.OFF
 var _simon_order: Array[Vector2i] = [] # The Simon says tiles in the order to step on them
@@ -575,6 +589,8 @@ func _ready() -> void:
 			_add_hole_body(cell)
 		elif frame == Frame.PLATE:
 			_add_plate_sprite(cell)
+		elif BIG_ART.has(frame):
+			_add_big_art_sprite(cell, frame)
 		elif frame == Frame.SIMON:
 			_simon_order.append(cell)
 			_simon_glows[cell] = _add_simon_glow()
@@ -838,7 +854,7 @@ func _update_tile(cell: Vector2i, delta: float) -> void:
 		Frame.CRACKED: _update_cracked(cell, tile, delta)
 		Frame.SPIKES: _update_spikes(cell, tile, delta)
 	# Their frames change with time (a plate's only while live: otherwise _show_plates).
-	if tile.frame in [Frame.WIRES, Frame.CRACKED, Frame.SPIKES, Frame.SLOW, Frame.FAST, Frame.POISON, Frame.QUICKSAND] \
+	if tile.frame in [Frame.WIRES, Frame.CRACKED, Frame.SPIKES, Frame.SLOW, Frame.FAST, Frame.PASTE, Frame.POISON, Frame.QUICKSAND] \
 			|| is_conveyor(tile.frame) || (tile.frame == Frame.PLATE && tile.phase == Phase.LIVE):
 		var frame := _frame_for(tile)
 		if get_cell_atlas_coords(0, cell).x != frame:
@@ -1006,6 +1022,10 @@ func _show_frame(cell: Vector2i, frame: int) -> void:
 	if _plates.has(cell):
 		var sprite: Sprite2D = _plates[cell]
 		sprite.region_rect = Rect2(_plate_art_index(frame) * PLATE_ART_SIZE, 0, PLATE_ART_SIZE, PLATE_ART_SIZE)
+	elif _big_art.has(cell):
+		var art: Sprite2D = _big_art[cell]
+		var kind: int = _tiles[cell].frame
+		art.region_rect = Rect2((frame - kind) * BIG_ART_SIZE, 0, BIG_ART_SIZE, BIG_ART_SIZE)
 
 func _add_plate_sprite(cell: Vector2i) -> void:
 	var sprite := Sprite2D.new()
@@ -1015,6 +1035,15 @@ func _add_plate_sprite(cell: Vector2i) -> void:
 	add_child(sprite) # Drawn after the layer's own cells, so over its neighbours' edges
 	_plates[cell] = sprite
 	_show_frame(cell, Frame.PLATE)
+
+func _add_big_art_sprite(cell: Vector2i, kind: int) -> void:
+	var sprite := Sprite2D.new()
+	sprite.texture = BIG_ART[kind]
+	sprite.region_enabled = true
+	sprite.position = map_to_local(cell)
+	add_child(sprite) # Drawn after the layer's own cells, so over its neighbours' edges
+	_big_art[cell] = sprite
+	_show_frame(cell, kind)
 
 # Where a plate's `frame` is in PLATE_ART.
 static func _plate_art_index(frame: int) -> int:

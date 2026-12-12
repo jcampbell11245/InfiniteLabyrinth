@@ -1,7 +1,36 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://src/projectiles/Projectile.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/sprites/secondary/magic_blast.png" id="2"]
+
+[sub_resource type="AtlasTexture" id="f0"]
+atlas = ExtResource("2")
+region = Rect2(0, 0, 8, 8)
+
+[sub_resource type="AtlasTexture" id="f1"]
+atlas = ExtResource("2")
+region = Rect2(8, 0, 8, 8)
+
+[sub_resource type="AtlasTexture" id="f2"]
+atlas = ExtResource("2")
+region = Rect2(16, 0, 8, 8)
+
+[sub_resource type="SpriteFrames" id="frames"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("f0")
+}, {
+"duration": 1.0,
+"texture": SubResource("f1")
+}, {
+"duration": 1.0,
+"texture": SubResource("f2")
+}],
+"loop": true,
+"name": &"default",
+"speed": 12.0
+}]
 
 [sub_resource type="CircleShape2D" id="2"]
 radius = 3.5
@@ -17,8 +46,9 @@ impact_color = Color(0.75, 0.3, 1, 1)
 
 [node name="SpritePivot" type="Marker2D" parent="."]
 
-[node name="Sprite2D" type="Sprite2D" parent="SpritePivot"]
-texture = ExtResource("2")
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="SpritePivot"]
+sprite_frames = SubResource("frames")
+autoplay = "default"
 
 [node name="ArrowHitbox" type="Area2D" parent="."]
 show_behind_parent = true
