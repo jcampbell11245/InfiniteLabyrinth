@@ -4,6 +4,11 @@
 
 ## Fixed
 
+- Walking along a wall below (or beside) a slow or speed tile didn't slow or speed the player
+  up: their feet sit about 2 px below their collision box, so pressed against the wall they
+  were inside the wall's square, off the tile. The tile they're over the edge of now counts
+  for every tile lookup (`SpecialTiles.frame_under`, through `_edge_cell`, which belts already
+  used), so poison and ice along a wall reach them too, and enemies the same way.
 - A teleporter could pull the player in when their feet weren't quite on it: it took feet
   up to 5 px outside its square on every side, and feet are only a pixel or two deep, so
   walking past just above or below one went through. It now takes feet only once their
