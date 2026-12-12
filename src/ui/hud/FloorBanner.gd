@@ -39,6 +39,9 @@ static func describe(premium: Array[Server]) -> String:
 		if server.buff == ServerBuff.RANDOM_SWAP:
 			swapping = true
 			continue
+		# Invincibility servers never roll premium floor-wide, but guard just in case.
+		if server.kind == ServerBuff.Kind.INVINCIBILITY:
+			continue
 		var name: String = ServerBuff.NAMES[server.kind]
 		if !boosts.has(name):
 			boosts.append(name)

@@ -78,9 +78,13 @@ func live_missiles() -> Array[RocketMissile]:
 func volley_left() -> int:
 	return _volley_left
 
-# A missile of its own, countered by the player, came back down on it: dead at once.
+# A missile of its own, countered by the player, came back down on it: dead at once. An
+# invincibility server protects the slime like any other source of damage.
 func hit_by_own_missile() -> void:
 	if health <= 0 || is_queued_for_deletion():
+		return
+	if buff_strength(ServerBuff.Kind.INVINCIBILITY) > 0.0:
+		_blocked_by_invincibility(Direction.DOWN)
 		return
 	health = 0
 	_hit_feedback(Vector2.ZERO, true)
