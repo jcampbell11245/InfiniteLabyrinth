@@ -98,6 +98,7 @@ var _pending_volley := -1 # Id of the fan whose first blast is being resolved (n
 # floor server's share (see ServerBuff). Kept up to date every frame by a ServerBuff.Watcher.
 var _buffs: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _could_notice := false # Last answer of can_notice_player
+var _pack_alerted_frame := -1 # Physics frame another enemy alerted it (_alerted_by_pack); -1 never
 var _sight_frame := -1 # Physics frame it was worked out in
 
 @onready var player: Player = Game.player
@@ -439,6 +440,31 @@ func can_notice_player() -> bool:
 		var reachable := nav.same_air_island(from, to) if flies() else nav.same_island(from, to)
 		_could_notice = nav.has_line_of_sight(from, to) && reachable
 	return _could_notice
+
+# Noticed the player (MeleeEnemy, Wyrm): so does every other enemy in the room within
+# Tuning.alert_radius. Only one that saw the player or was hit calls this; an enemy alerted
+# by it doesn't pass the alert on, or a room of enemies each just inside the radius of the
+# next would all wake as soon as the first one did.
+func _alert_pack() -> void:
+	if !is_player_in_room() || _just_alerted_by_pack():
+		return
+	for other in get_tree().get_nodes_in_group("enemies"):
+		if other != self && other is Enemy && "noticed" in other && other.room == room \
+				&& other.position.distance_to(position) <= Tuning.alert_radius:
+			(other as Enemy)._alerted_by_pack()
+
+# Another enemy in the room noticed the player: it does too. It still goes through its own
+# noticing step (a wyrm opens its fight there), but that step's _alert_pack does nothing.
+func _alerted_by_pack() -> void:
+	if get("noticed"):
+		return
+	set("noticed", true)
+	_pack_alerted_frame = Engine.get_physics_frames()
+
+# Alerted by another enemy this physics frame or the last: its own noticing step runs in the
+# same frame if it's processed after the one that alerted it, or the next if before.
+func _just_alerted_by_pack() -> bool:
+	return _pack_alerted_frame >= 0 && Engine.get_physics_frames() - _pack_alerted_frame <= 1
 
 # --- Special floor tiles (see SpecialTiles) ---
 

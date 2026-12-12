@@ -523,7 +523,7 @@ const FIELDS := [
 	["AI", "pack_turn_timeout", "Turn timeout (s)", 0.5, 10, 0.1, "new (AttackCoordinator)"],
 	["AI", "pack_ring_radius", "Circle radius (px)", 20, 150, 1, "new (MeleeEnemy)"],
 	["AI", "pack_circle_speed", "Circle speed multiplier", 0, 2, 0.05, "new (MeleeEnemy)"],
-	["AI", "alert_radius", "Alert others radius (px)", 0, 300, 1, "new (MeleeEnemy._alert_pack)"],
+	["AI", "alert_radius", "Alert others radius (px)", 0, 300, 1, "new (Enemy._alert_pack)"],
 	["AI", "threat_reach", "Windup on approach reach (px)", 0, 80, 1, "new (MeleeEnemy._player_in_threat_range)"],
 	["AI", "counter_attack", "Counter-attack when hit", 0, 0, 0, "new (MeleeEnemy._after_hit)"],
 	["AI", "combos_end_on_hit", "Enemy combos end on player hit", 0, 0, 0, "new (Enemy.landed_hit)"],

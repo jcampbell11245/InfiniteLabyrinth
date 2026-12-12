@@ -130,3 +130,31 @@ func test_a_flyer_sees_across_pits() -> void:
 		return
 	await stand_player_on(enemy, Vector2i(9, 6))
 	expect(enemy.get("noticed"), "a wyrm notices a player across the pits")
+
+# --- Alerting the room (Enemy._alert_pack) ---
+
+# Three goblins in a row, each 3 tiles (72 px) from the next: inside Tuning.alert_radius of
+# their neighbours, outside it of the far one. They face right, away from the player.
+const PACK_AT: Array[Vector2i] = [Vector2i(5, 6), Vector2i(8, 6), Vector2i(11, 6)]
+
+func test_an_alert_is_not_passed_on() -> void:
+	autoload("Tuning").pilot_spawn_chance = 0.0
+	var design := RoomDesign.new()
+	for index in PACK_AT:
+		design.set_object(index, "goblin")
+		design.set_radius(index, SMALL_RADIUS)
+	var room: Room = await boot_design(design)
+	var pack: Array[MeleeEnemy] = []
+	for child in room.get_children():
+		if child is MeleeEnemy:
+			pack.append(child)
+	pack.sort_custom(func(a: MeleeEnemy, b: MeleeEnemy) -> bool: return a.position.x < b.position.x)
+	expect_equal(pack.size(), 3, "three goblins were made")
+	if pack.size() != 3:
+		return
+	await physics_frames(5)
+	expect(!pack.any(func(e: MeleeEnemy) -> bool: return e.noticed), "nobody has noticed yet")
+	pack[0].noticed = true # As if it saw the player: it alerts its neighbour
+	await physics_frames(10)
+	expect(pack[1].noticed, "the goblin next to it is alerted")
+	expect(!pack[2].noticed, "the alerted goblin doesn't pass the alert on to the far one")

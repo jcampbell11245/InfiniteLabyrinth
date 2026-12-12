@@ -183,13 +183,6 @@ func _sees_player_nearby() -> bool:
 	var offset := _to_player()
 	return offset.length() <= detection_radius && Direction.to_vector(direction).dot(offset) >= 0 		&& can_notice_player()
 
-# Noticed the player: so does everyone else in the room within Tuning.alert_radius.
-func _alert_pack() -> void:
-	for other in get_tree().get_nodes_in_group("enemies"):
-		if other != self && "noticed" in other && other.room == room \
-				&& other.position.distance_to(position) <= Tuning.alert_radius:
-			other.noticed = true
-
 # Any hit gives the player away. One that lands (and doesn't stun it) sends it backing off
 # before it attacks again; landing while it charges a fireball (an arrow, a spin: the sword
 # is dealt with in _on_player_sword) also chokes the fireball off.

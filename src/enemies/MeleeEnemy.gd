@@ -310,15 +310,6 @@ func _sees_player_nearby() -> bool:
 	var offset := _to_player()
 	return offset.length() <= detection_radius && Direction.to_vector(direction).dot(offset) >= 0 		&& can_notice_player()
 
-# Noticed the player: so does everyone else in the room within Tuning.alert_radius.
-func _alert_pack() -> void:
-	if !is_player_in_room():
-		return
-	for other in get_tree().get_nodes_in_group("enemies"):
-		if other != self && "noticed" in other && other.room == room \
-				&& other.position.distance_to(position) <= Tuning.alert_radius:
-			other.noticed = true
-
 # --- Taking turns (AttackCoordinator) ---
 
 # Partway through a slash, up to the frame it strikes on.
