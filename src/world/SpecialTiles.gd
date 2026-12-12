@@ -202,14 +202,6 @@ const ANIMATION_FPS := 10.0
 # is what the room creator shows.
 const PLATE_ART := preload("res://assets/sprites/tiles/pressure_plate.png")
 const PLATE_ART_SIZE := 30
-# Poison and quicksand are drawn bigger than their cells too, the same way: a sprite over the
-# cell shows the kind's loop from its strip, frame for frame (the frames after the kind's own
-# run straight on from it in the atlas), and the cell keeps the middle 24x24 of each.
-const BIG_ART := {
-	Frame.POISON: preload("res://assets/sprites/tiles/poison.png"),
-	Frame.QUICKSAND: preload("res://assets/sprites/tiles/quicksand.png"),
-}
-const BIG_ART_SIZE := 32
 const SPIKE_STAB_TIME := 0.1 # Seconds the spikes show their stab frame on coming up
 const TEXTURE := preload("res://assets/sprites/tiles/special_tiles.png")
 const NODE_NAME := "SpecialTiles"
@@ -324,7 +316,6 @@ var _poisoning := {} # Poison cells under the player's feet this frame
 var _squishes := {} # Teleporter cell -> the Sprite2D springing back on it (_squish)
 var _fx: SpecialTilesFx # Draws the tiles' little animations over them
 var _plates := {} # Plate cell -> the Sprite2D drawing it full size (PLATE_ART)
-var _big_art := {} # Poison or quicksand cell -> the Sprite2D drawing it full size (BIG_ART)
 var _player_here := false # The player was in this room last physics frame
 var _simon := Simon.OFF
 var _simon_order: Array[Vector2i] = [] # The Simon says tiles in the order to step on them
@@ -589,8 +580,6 @@ func _ready() -> void:
 			_add_hole_body(cell)
 		elif frame == Frame.PLATE:
 			_add_plate_sprite(cell)
-		elif BIG_ART.has(frame):
-			_add_big_art_sprite(cell, frame)
 		elif frame == Frame.SIMON:
 			_simon_order.append(cell)
 			_simon_glows[cell] = _add_simon_glow()
@@ -1022,10 +1011,6 @@ func _show_frame(cell: Vector2i, frame: int) -> void:
 	if _plates.has(cell):
 		var sprite: Sprite2D = _plates[cell]
 		sprite.region_rect = Rect2(_plate_art_index(frame) * PLATE_ART_SIZE, 0, PLATE_ART_SIZE, PLATE_ART_SIZE)
-	elif _big_art.has(cell):
-		var art: Sprite2D = _big_art[cell]
-		var kind: int = _tiles[cell].frame
-		art.region_rect = Rect2((frame - kind) * BIG_ART_SIZE, 0, BIG_ART_SIZE, BIG_ART_SIZE)
 
 func _add_plate_sprite(cell: Vector2i) -> void:
 	var sprite := Sprite2D.new()
@@ -1035,15 +1020,6 @@ func _add_plate_sprite(cell: Vector2i) -> void:
 	add_child(sprite) # Drawn after the layer's own cells, so over its neighbours' edges
 	_plates[cell] = sprite
 	_show_frame(cell, Frame.PLATE)
-
-func _add_big_art_sprite(cell: Vector2i, kind: int) -> void:
-	var sprite := Sprite2D.new()
-	sprite.texture = BIG_ART[kind]
-	sprite.region_enabled = true
-	sprite.position = map_to_local(cell)
-	add_child(sprite) # Drawn after the layer's own cells, so over its neighbours' edges
-	_big_art[cell] = sprite
-	_show_frame(cell, kind)
 
 # Where a plate's `frame` is in PLATE_ART.
 static func _plate_art_index(frame: int) -> int:
