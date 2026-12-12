@@ -496,8 +496,8 @@ assets/        sprites, sfx (sources in assets/sfx/SOURCE.txt), music, fonts; pl
 src/autoload/  Tuning (every gameplay number, edited live by the debug menu), SaveData (save
                file), Bindings (keyboard/controller bindings applied to InputMap), Game (coins,
                keys, game-wide signals and references to the player, camera and rooms), Music,
-               Juice (hit-stop, slow motion, screen shake, sound pitch variation, flashes and
-               particle bursts), DebugMenu
+               Juice (hit-stop, slow motion, screen shake, sound pitch variation and keeping
+               the same sound from stacking, flashes and particle bursts), DebugMenu
 src/core/      Constants (room ids, grid size, physics layers) and Direction helpers
 src/player/    player scene and script, the level timer, curses
 src/enemies/   Enemy is the base for MeleeEnemy (goblin and knight families; Centaur,

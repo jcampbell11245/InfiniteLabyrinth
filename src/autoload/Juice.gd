@@ -44,6 +44,7 @@ const COIN_PITCH_STEP := 0.05
 const COIN_PITCH_MAX_STEPS := 6
 const COIN_VOLUME_DB := -4.0
 const COIN_VOICES := 4 # Players taken in turn, so a new coin doesn't cut off the last
+const SAME_PITCH := 0.01 # Pitch bases closer than this are the same sound, for _would_stack
 # The coin sound pitched down and run backwards: a troll stealing coins.
 const COIN_BAD := preload("res://assets/sfx/coin_bad.wav")
 
@@ -57,6 +58,7 @@ var _coin_bad_player: AudioStreamPlayer
 var _next_coin_player := 0
 var _last_coin := -100000 # Ticks (ms) of the last coin sound
 var _coin_chain := 0 # Coins in the current chain
+var _voices := {} # AudioStream -> [player, pitch base, ticks ms started] for each copy playing (_would_stack)
 
 func _ready() -> void:
 	# Keeps checking the clock while the game is paused or slowed.
@@ -123,12 +125,44 @@ func shake(preset: Array) -> void:
 		Game.camera.shake_at_least(preset[0], preset[1], preset[2] * Tuning.shake_multiplier)
 
 # Plays a sound with its pitch nudged up or down by up to `spread`, so repeats don't sound
-# identical. `base` shifts the centre pitch (used for combo pitch-ups).
-func play(sound: Node, spread := 0.08, base := 1.0) -> void:
+# identical. `base` shifts the centre pitch (used for combo pitch-ups). False if it was
+# skipped because it would only stack on copies already playing (see _would_stack).
+func play(sound: Node, spread := 0.08, base := 1.0) -> bool:
 	if sound == null:
-		return
+		return false
+	var stream := sound.get("stream") as AudioStream
+	if stream != null && _would_stack(sound, stream, base):
+		return false
 	sound.pitch_scale = base * randf_range(1.0 - spread, 1.0 + spread)
 	sound.play()
+	return true
+
+# True if `sound` starting `stream` at pitch `base` would just pile onto other players
+# already playing it at that pitch: several rocket slimes launching together, one swing
+# hitting a crowd. That only makes the same sound louder, so it's skipped when another copy
+# started under Tuning.sound_stack_window ago, or Tuning.sound_stack_max are still playing.
+# A player replaying its own sound cuts itself off, so it never counts against itself, and a
+# different pitch (a combo pitch-up, a detuned second voice) is a different sound.
+func _would_stack(sound: Node, stream: AudioStream, base: float) -> bool:
+	var now := Time.get_ticks_msec()
+	var window := int(Tuning.sound_stack_window * 1000.0)
+	var live: Array[Array] = [] # [player, pitch, ticks ms started] still playing
+	var stacks_on := 0
+	var recent := false
+	for voice: Array in _voices.get(stream, [] as Array[Array]):
+		var other: Variant = voice[0]
+		if !is_instance_valid(other) || other == sound || !(other as Node).get("playing"):
+			continue
+		live.append(voice)
+		if absf(float(voice[1]) - base) < SAME_PITCH:
+			stacks_on += 1
+			recent = recent || now - int(voice[2]) < window
+	if recent || stacks_on >= Tuning.sound_stack_max:
+		_voices[stream] = live
+		return true
+	live.append([sound, base, now])
+	_voices[stream] = live
+	return false
 
 # An arrow reaching the player: a coin sound pitched well down, so it reads as loot but
 # not money.
@@ -154,7 +188,8 @@ func one_shot(stream: AudioStream, spread := 0.08, base := 1.0) -> void:
 	voice.stream = stream
 	add_child(voice)
 	voice.finished.connect(voice.queue_free)
-	play(voice, spread, base)
+	if !play(voice, spread, base): # Skipped as a stack: it will never finish to free itself
+		voice.queue_free()
 
 # A fireball batted back, by the player's sword or a wizard.
 func deflect_sound() -> void:
