@@ -10,6 +10,8 @@ const FRAME_SIZE := Vector2(7, 7)
 const FRAME_TIME := 0.08
 const LAUNCH_SPEED := 120.0 # Pixels/sec it leaves the HUD at, in a random upward-ish direction
 const HOME_ACCEL := 1100.0 # Pixels/sec² towards the troll
+const MAX_SPEED := 450.0 # Pixels/sec
+const TURN_RATE := 18.0 # Per second; see Homing.steer
 const ARRIVE_DISTANCE := 6.0
 const FADE_TIME := 0.2
 const SHRINK := 0.6 # Scale it ends at as it reaches the troll
@@ -49,9 +51,10 @@ func _process(delta: float) -> void:
 	if distance < ARRIVE_DISTANCE:
 		queue_free()
 		return
-	_velocity += to_target / distance * HOME_ACCEL * delta
-	# Turn hard towards the troll so it doesn't orbit.
-	_velocity = _velocity.normalized().slerp(to_target / distance, 0.2) * _velocity.length()
+	_velocity = Homing.steer(_velocity, to_target, HOME_ACCEL, MAX_SPEED, TURN_RATE, delta)
+	if Homing.reaches(global_position, _velocity * delta, target.global_position, ARRIVE_DISTANCE):
+		queue_free()
+		return
 	global_position += _velocity * delta
 	scale = Vector2.ONE * lerpf(SHRINK, 1.0, clampf(distance / 60.0, 0.0, 1.0))
 

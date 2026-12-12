@@ -9,6 +9,13 @@
   were inside the wall's square, off the tile. The tile they're over the edge of now counts
   for every tile lookup (`SpecialTiles.frame_under`, through `_edge_cell`, which belts already
   used), so poison and ice along a wall reach them too, and enemies the same way.
+- Coins (and other loot) flying to the player sometimes circled them for seconds before
+  drifting in. Homing had no top speed and turned a fixed share of the angle each frame while
+  keeping its speed, so a fast coin that stepped past the 6 px collect radius in one frame
+  swung round at full speed and missed again. Homing now caps speed (`pickup_max_speed`),
+  bleeds off sideways speed as it turns (`pickup_turn_rate`, per second, so it no longer
+  depends on frame rate) and collects anything whose movement that frame passes the player
+  (`Homing`). Troll-stolen coins and chest pickups use the same steering.
 - A teleporter could pull the player in when their feet weren't quite on it: it took feet
   up to 5 px outside its square on every side, and feet are only a pixel or two deep, so
   walking past just above or below one went through. It now takes feet only once their

@@ -257,6 +257,8 @@ var coin_multiplier := 1.0 # On top of the floor and looting multiplier
 var upgrade_cost_multiplier := 1.0
 var pickup_collect_distance := 6.0 # Pixels; raise it for a coin magnet
 var pickup_home_accel := 900.0 # Pixels/sec² pickups fly towards the player
+var pickup_max_speed := 450.0 # Pixels/sec; faster than a rolling player on a speed tile
+var pickup_turn_rate := 18.0 # Per second: how fast a homing pickup's velocity swings round to face the player (higher turns tighter)
 
 # --- Special floor tiles (SpecialTiles) ---
 var spike_damage := 0.5 # Damage on stepping onto raised spikes, and again each spike_interval stood on them
@@ -561,6 +563,8 @@ const FIELDS := [
 	["Loot", "secondary_price", "Secondary weapon price", 0, 500, 10, "new (Secondaries)"],
 	["Loot", "pickup_collect_distance", "Pickup collect distance", 1, 400, 1, "Pickup.gd COLLECT_DISTANCE"],
 	["Loot", "pickup_home_accel", "Pickup homing accel", 50, 5000, 50, "Pickup.gd HOME_ACCEL"],
+	["Loot", "pickup_max_speed", "Pickup top speed", 50, 2000, 10, "new (Homing.steer)"],
+	["Loot", "pickup_turn_rate", "Pickup turn rate", 1, 60, 1, "Pickup.gd slerp 0.25 a frame"],
 
 	["Tiles", "spike_damage", "Spike damage", 0, 5, 0.25, "new (SpecialTiles)"],
 	["Tiles", "spike_interval", "Spike hit interval (s)", 0.1, 5, 0.05, "new (SpecialTiles)"],
