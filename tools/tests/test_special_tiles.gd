@@ -474,6 +474,25 @@ func test_speed_tile_speeds_up_and_shows_its_status() -> void:
 	await physics_frames(3)
 	expect_near(player()._ground_factor, 1.0, 0.001, "normal off them")
 
+# Feet sit a little below the player's collision box, so walking along a wall under a speed
+# or slow tile puts them inside the wall's square; the tile they're over the edge of counts.
+func test_speed_tiles_reach_feet_pressed_against_a_wall() -> void:
+	var design := RoomDesign.new()
+	design.set_cell(Vector2i(5, 6), RoomDesign.Cell.SLOW)
+	design.set_cell(Vector2i(5, 7), RoomDesign.Cell.INNER_WALL)
+	design.set_cell(Vector2i(8, 6), RoomDesign.Cell.FAST)
+	design.set_cell(Vector2i(8, 7), RoomDesign.Cell.INNER_WALL)
+	var room: Room = await boot_design(design)
+	var tuning := autoload("Tuning")
+	stand_on(room, Vector2i(5, 6))
+	player().move_and_collide(Vector2(0, Room.CELL_SIZE)) # Down against the wall below
+	await physics_frames(3)
+	expect_near(player()._ground_factor, tuning.slow_tile_multiplier, 0.001, "slower along a slow tile's bottom edge")
+	stand_on(room, Vector2i(8, 6))
+	player().move_and_collide(Vector2(0, Room.CELL_SIZE))
+	await physics_frames(3)
+	expect_near(player()._ground_factor, tuning.fast_tile_multiplier, 0.001, "faster along a speed tile's bottom edge")
+
 # Rolls in place (facing right, no direction held) using the real roll input.
 func roll_right() -> void:
 	player().direction = Direction.RIGHT
