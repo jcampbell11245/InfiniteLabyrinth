@@ -23,7 +23,7 @@ const DESCRIPTIONS := {
 	Kind.AXE: "Boomerang, parry for more",
 }
 
-# Placeholders, listed in PENDING_ASSETS.md. The bow uses the HUD's arrow icon.
+# The bow uses the HUD's arrow icon.
 const ICONS := {
 	Kind.BOW: preload("res://assets/sprites/hud/arrow_count.png"),
 	Kind.STAFF: preload("res://assets/sprites/secondary/wizard_staff.png"),

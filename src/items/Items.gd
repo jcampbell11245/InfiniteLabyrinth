@@ -25,7 +25,6 @@ const INFO := {
 	Kind.BROKEN_WATCH: {name = "Broken watch", text = "Stops the clock for %d s, even when you are hit"},
 }
 
-# Placeholders, listed in PENDING_ASSETS.md.
 const ICONS := {
 	Kind.SKELETON_KEY: preload("res://assets/sprites/hud/item_skeleton_key.png"),
 	Kind.METAL_DETECTOR: preload("res://assets/sprites/hud/item_metal_detector.png"),
