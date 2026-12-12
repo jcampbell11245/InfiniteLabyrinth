@@ -7,7 +7,7 @@ extends Sprite2D
 
 const POP_SPEED := 70.0 # Pixels/sec outward at the start
 const POP_TIME := 0.3 # Seconds before it starts homing
-# Homing acceleration and collect distance are Tuning.pickup_home_accel/_collect_distance.
+# Homing (accel, top speed, turn rate, collect distance) is in Tuning.pickup_*; see Homing.
 
 var _velocity := Vector2.ZERO
 var _age := 0.0
@@ -29,12 +29,12 @@ func _process(delta: float) -> void:
 		_velocity = _velocity.move_toward(Vector2.ZERO, POP_SPEED * 2.5 * delta)
 	else:
 		var to_player := player.global_position - global_position
-		if to_player.length() < Tuning.pickup_collect_distance:
+		_velocity = Homing.steer(_velocity, to_player, Tuning.pickup_home_accel,
+				Tuning.pickup_max_speed, Tuning.pickup_turn_rate, delta)
+		if Homing.reaches(global_position, _velocity * delta, player.global_position,
+				Tuning.pickup_collect_distance):
 			_collect()
 			return
-		_velocity += to_player.normalized() * Tuning.pickup_home_accel * delta
-		# Turn hard towards the player so it doesn't orbit.
-		_velocity = _velocity.normalized().slerp(to_player.normalized(), 0.25) * _velocity.length()
 	global_position += _velocity * delta
 
 func _collect() -> void:

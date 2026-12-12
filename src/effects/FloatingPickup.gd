@@ -50,20 +50,14 @@ func _process(delta: float) -> void:
 		var drift := (wander + dir_to_player * 0.7).normalized() * FLOAT_SPEED
 		_velocity = _velocity.move_toward(drift, FLOAT_SPEED * 3.0 * delta)
 	else:
-		var dir_to_player := to_player / dist
-		_velocity += dir_to_player * Tuning.pickup_home_accel * HOME_ACCEL_SCALE * delta
-		var speed := _velocity.length()
-		if speed > 0.001:
-			_velocity = _velocity.normalized().slerp(dir_to_player, 0.25) * speed
-		# Don't skip past the player in a single frame.
-		if speed * delta >= dist:
-			global_position = player.global_position
+		_velocity = Homing.steer(_velocity, to_player, Tuning.pickup_home_accel * HOME_ACCEL_SCALE,
+				Tuning.pickup_max_speed, Tuning.pickup_turn_rate, delta)
+		if Homing.reaches(global_position, _velocity * delta, player.global_position,
+				Tuning.pickup_collect_distance):
 			_collect()
 			return
 
 	global_position += _velocity * delta
-	if is_instance_valid(player) && global_position.distance_to(player.global_position) < Tuning.pickup_collect_distance:
-		_collect()
 
 # Configures optional frame animation for a sliced sprite sheet.
 func _set_frames(frames: Array[Vector2], frame_size: Vector2, frame_time: float) -> void:
