@@ -222,6 +222,73 @@ func test_a_batted_back_tank_missile_flies_at_the_tank() -> void:
 	expect(missile._heading.dot(to_tank) > 0.99, "aimed at the tank")
 	expect(missile.homing_target == null, "still not homing")
 
+# A room with two quiet rocket slimes in it (as quiet_slime), and the player well away from the
+# room's middle so the open lane's heading is known.
+func quiet_pair() -> Array[RocketSlime]:
+	var design := RoomDesign.new()
+	design.set_object(Vector2i(3, 3), "rocket_slime")
+	design.set_object(Vector2i(9, 9), "rocket_slime")
+	var room: Room = await boot_design(design)
+	var slimes: Array[RocketSlime] = []
+	for child in room.get_children():
+		if child is RocketSlime && !child.is_queued_for_deletion():
+			slimes.append(child)
+	for slime in slimes:
+		slime.reset_to_spawn()
+		slime.attack_cooldown.start(100.0)
+	return slimes
+
+func test_a_second_slime_firing_at_once_spreads_round_the_player() -> void:
+	var slimes: Array[RocketSlime] = await quiet_pair()
+	expect_equal(slimes.size(), 2, "two slimes in the room")
+	if slimes.size() < 2:
+		return
+	var tuning := autoload("Tuning")
+	slimes[0]._shoot()
+	slimes[1]._shoot()
+	expect(!slimes[0].is_spreading(), "the first to fire leads, aimed at the player")
+	expect(slimes[1].is_spreading(), "the second spreads its volley")
+	expect(slimes[0].live_missiles()[0].aim_offset == Vector2.ZERO, "the lead's missile tracks the player")
+	var ring: float = tuning.rocket_spread_ring * tuning.rocket_blast_radius
+	expect_near(slimes[1].live_missiles()[0].aim_offset.length(), ring, 0.01,
+		"the spread missile tracks a point on the ring round them")
+
+func test_the_spread_ring_always_leaves_a_lane() -> void:
+	var tuning := autoload("Tuning")
+	for gap_degrees: float in [60.0, 100.0, 180.0]:
+		for ring_radii: float in [1.5, 2.0, 3.0]:
+			var radius: float = tuning.rocket_blast_radius
+			var distance := ring_radii * radius
+			var gap := deg_to_rad(gap_degrees)
+			var lane := 0.7
+			var headings := MissileBarrage.slot_headings(lane, gap, distance, radius)
+			var label := "gap %s, ring %s" % [gap_degrees, ring_radii]
+			expect(!headings.is_empty(), "some headings: " + label)
+			# Walking straight down the lane, from the player out past the ring, no circle is hit.
+			for step in 20:
+				var point := Vector2.from_angle(lane) * (radius + step * distance / 8.0)
+				for heading in headings:
+					expect(point.distance_to(Vector2.from_angle(heading) * distance) > radius,
+						"the lane is clear: " + label)
+			# Outside the lane, neighbouring circles touch: no second way out between them.
+			for i in headings.size() - 1:
+				var apart := Vector2.from_angle(headings[i]).distance_to(
+					Vector2.from_angle(headings[i + 1])) * distance
+				expect(apart <= 2.0 * radius + 0.01, "the ring is closed: " + label)
+
+func test_the_lead_passes_on_once_its_volley_is_down() -> void:
+	var slimes: Array[RocketSlime] = await quiet_pair()
+	if slimes.size() < 2:
+		return
+	var barrage := MissileBarrage.for_room(slimes[0].room)
+	slimes[0]._shoot()
+	expect(barrage.lead() == slimes[0], "the first to fire leads")
+	slimes[0]._on_reset() # Its volley is called off and its missiles gone
+	await tree.process_frame
+	slimes[1]._shoot()
+	expect(barrage.lead() == slimes[1], "with the lead's volley over, the next to fire leads")
+	expect(!slimes[1].is_spreading(), "and aims at the player")
+
 func test_slimes_are_in_the_room_creator() -> void:
 	for kind: String in ["rocket_slime", "tank_slime"]:
 		expect(RoomDesign.OBJECT_SCENES.has(kind), "%s has a scene" % kind)

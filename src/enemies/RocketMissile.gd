@@ -6,7 +6,8 @@ extends Node2D
 #
 #   RISING:    shoots up out of the slime's launcher and off the top of the screen.
 #   TRACKING:  a red reticle on the floor chases the player at Tuning.rocket_reticle_speed for
-#              Tuning.rocket_track_time seconds.
+#              Tuning.rocket_track_time seconds. A missile of a spread volley chases a point
+#              aim_offset from the player instead (see MissileBarrage).
 #   FALLING:   the reticle locks and blinks, and the missile drops onto it over
 #              Tuning.rocket_fall_time. Tuning.rocket_parry_window (tighter than an enemy's) before
 #              it lands the usual twinkle shows on it, with sparks.
@@ -39,6 +40,7 @@ const BLAST_SMOKE := Color(0.35, 0.33, 0.33)
 var state := State.RISING
 var shooter: RocketSlime
 var room: Room
+var aim_offset := Vector2.ZERO # Pixels from the player its reticle chases; set by MissileBarrage
 var _elapsed := 0.0 # Seconds in the current state
 var _height := 0.0 # Pixels above its floor point
 var _twinkled_at := -1 # Ticks (ms) its twinkle showed; -1 before
@@ -222,9 +224,9 @@ func _draw() -> void:
 		draw_line(dir * (radius - 3), dir * (radius + 3), color, 1.0)
 	draw_rect(Rect2(-0.5, -0.5, 1, 1), color)
 
-# The player's floor point, room-local.
+# The floor point its reticle chases, room-local: the player's, or aim_offset from it.
 func _player_point() -> Vector2:
-	return room.to_local(Game.player.global_position)
+	return room.to_local(Game.player.global_position) + aim_offset
 
 static func _nearest_direction(v: Vector2) -> String:
 	if absf(v.x) >= absf(v.y):

@@ -47,7 +47,9 @@ mount's combos, so only parrying that slash stuns a ridden mount.
 Slimes fight from range. A rocket slime fires volleys of three missiles: a red reticle
 chases you, locks and the missile drops on it. Roll out of the circle, or swing as the
 missile sparks just before it lands (the timing is tight) to send it back onto the slime,
-which kills it outright. A tank slime is slow and very tough. Each time it attacks it either
+which kills it outright. When several slimes fire at once, only the first aims at you: the
+others' reticles ring you round, leaving one open lane (towards the middle of the room) to
+step into. A tank slime is slow and very tough. Each time it attacks it either
 fires a rocket slime's volley from its back, or its cannon glows, then sparks and a missile
 shoots out at once, fast. Swing as it sparks and the missile turns round and flies back at
 the tank.
@@ -498,8 +500,8 @@ assets/        sprites, sfx (sources in assets/sfx/SOURCE.txt), music, fonts; pl
 src/autoload/  Tuning (every gameplay number, edited live by the debug menu), SaveData (save
                file), Bindings (keyboard/controller bindings applied to InputMap), Game (coins,
                keys, game-wide signals and references to the player, camera and rooms), Music,
-               Juice (hit-stop, slow motion, screen shake, sound pitch variation, flashes and
-               particle bursts), DebugMenu
+               Juice (hit-stop, slow motion, screen shake, sound pitch variation and keeping
+               the same sound from stacking, flashes and particle bursts), DebugMenu
 src/core/      Constants (room ids, grid size, physics layers) and Direction helpers
 src/player/    player scene and script, the level timer, curses
 src/enemies/   Enemy is the base for MeleeEnemy (goblin and knight families; Centaur,

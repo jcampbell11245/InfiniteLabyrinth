@@ -8,6 +8,9 @@ extends Slime
 # lands (it twinkles and sparks when, with a window tighter than an enemy's) to send it
 # back onto the slime, which kills it outright.
 #
+# With other rocket slimes about, a volley may be a spread one: its missiles come down round
+# the player rather than on them, leaving a lane open (see MissileBarrage).
+#
 # A missile that hits the player ends the volley (combos end on a landed hit): the ones not
 # yet launched aren't, and the ones still coming fizzle out.
 
@@ -18,6 +21,7 @@ const TUBE_TIP := Vector2(-5, -14) # Facing right: the launcher's mouth, from th
 
 var _volley_left := 0 # Missiles still to launch in the volley under way
 var _volley_timer: Timer
+var _spread := false # The volley under way spreads round the player (see MissileBarrage)
 var _missiles: Array = [] # Its missiles still out (RocketMissile); untyped, as freed ones linger
 
 @onready var _launch_sound: AudioStreamPlayer = $Launch
@@ -40,6 +44,7 @@ func _cooldown() -> float:
 	return Tuning.rocket_volley_cooldown
 
 func _shoot() -> void:
+	_spread = !MissileBarrage.for_room(room).starts_volley(self)
 	_volley_left = Tuning.rocket_volley_size
 	_launch_next()
 
@@ -55,6 +60,8 @@ func _launch_next() -> void:
 	missile.position = position + tip
 	room.add_child(missile)
 	missile.launch(self)
+	if _spread:
+		MissileBarrage.for_room(room).spread(missile)
 	_missiles.append(missile)
 	Juice.play(_launch_sound, 0.1)
 	Juice.burst(room, global_position + tip, Color(0.85, 0.85, 0.85), 5, 40.0, Vector2.DOWN, 1.5, 0.4)
@@ -78,6 +85,9 @@ func live_missiles() -> Array[RocketMissile]:
 func volley_left() -> int:
 	return _volley_left
 
+func is_spreading() -> bool:
+	return _spread
+
 # A missile of its own, countered by the player, came back down on it: dead at once. An
 # invincibility server protects the slime like any other source of damage.
 func hit_by_own_missile() -> void:
@@ -100,6 +110,7 @@ func _end_combo_on_hit() -> void:
 func _on_reset() -> void:
 	super()
 	_volley_left = 0
+	_spread = false
 	_volley_timer.stop()
 	for missile in live_missiles():
 		missile.queue_free()

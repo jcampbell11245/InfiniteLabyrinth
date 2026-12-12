@@ -183,6 +183,10 @@ var rocket_blast_radius := 22.0 # Pixels: the reticle's radius; the player insid
 var rocket_blast_damage := 1.0 # Damage to the player caught in a missile's blast
 var rocket_counter_reach := 10.0 # Pixels beyond the blast radius the player can still swing at a landing missile from
 var rocket_return_time := 0.45 # Seconds a countered missile takes to fly back onto its slime
+# Spread volleys (MissileBarrage): a volley fired while another slime's is out lands round the player
+var rocket_spread_ring := 2.0 # Blast radii from the player that a spread missile's reticle sits (2: just outside the lead's circle)
+var rocket_spread_gap := 100.0 # Degrees of the ring kept clear of spread missiles: the lane to dodge into
+var rocket_spread_lane_jitter := 30.0 # Degrees the lane may turn either way from pointing at the room's middle
 # Tank slimes (TankSlime.gd, TankMissile.gd): very slow and tough; each attack is either a rocket
 # slime's volley or a cannon shot that sparks and fires at once, parried on the spark.
 var tank_slime_keep_away := 70.0 # Pixels: closer than this it backs away from the player
@@ -360,6 +364,8 @@ var hitstop_enabled := true
 var hitstop_time_scale := 0.05
 var shake_multiplier := 1.0
 var kill_combo_window := 1.0 # Seconds between kills for the death sound to keep pitching up
+var sound_stack_window := 0.06 # Seconds: the same sound started by another source this soon after is skipped, not stacked (Juice._would_stack)
+var sound_stack_max := 2 # Copies of the same sound (from different sources) that may play at once; more are skipped
 
 # --- Display ---
 var show_fps := false # Frames-per-second readout in the bottom-right corner (FpsCounter)
@@ -633,6 +639,9 @@ const FIELDS := [
 	["Slimes", "rocket_blast_damage", "Missile blast damage", 0, 10, 0.25, "new (RocketMissile.blast_damage)"],
 	["Slimes", "rocket_counter_reach", "Counter reach past the circle (px)", 0, 60, 1, "new (RocketMissile.swing_counters)"],
 	["Slimes", "rocket_return_time", "Countered missile return time (s)", 0.05, 3, 0.05, "new (RocketMissile._return)"],
+	["Slimes", "rocket_spread_ring", "Spread missiles out from player (blast radii)", 1, 6, 0.1, "new (MissileBarrage.spread)"],
+	["Slimes", "rocket_spread_gap", "Spread volley open lane (deg)", 30, 300, 5, "new (MissileBarrage.spread)"],
+	["Slimes", "rocket_spread_lane_jitter", "Spread lane turn from room middle (deg)", 0, 180, 5, "new (MissileBarrage._open_heading)"],
 	["Slimes", "tank_slime_keep_away", "Tank slime backs away inside (px)", 0, 300, 5, "new (TankSlime._keep_away)"],
 	["Slimes", "tank_slime_approach", "Tank slime creeps closer beyond (px)", 0, 400, 5, "new (TankSlime._approach_distance)"],
 	["Slimes", "tank_fire_cooldown", "Tank fire cooldown (s)", 0.5, 20, 0.25, "new (TankSlime._cooldown)"],
@@ -687,6 +696,8 @@ const FIELDS := [
 	["Feel", "hitstop_time_scale", "Hit-stop time scale", 0, 1, 0.01, "Juice.gd HITSTOP_TIME_SCALE"],
 	["Feel", "shake_multiplier", "Screen shake multiplier", 0, 5, 0.1, "new (Juice.shake)"],
 	["Feel", "kill_combo_window", "Kill combo window (s)", 0, 5, 0.05, "Room.gd _on_enemy_died (was per room visit)"],
+	["Feel", "sound_stack_window", "Same sound stack window (s)", 0, 0.5, 0.01, "new (Juice._would_stack)"],
+	["Feel", "sound_stack_max", "Max copies of one sound at once", 1, 8, 1, "new (Juice._would_stack)"],
 
 	["Display", "show_fps", "Show FPS", 0, 0, 0, "new (FpsCounter)"],
 	["Cheats", "god_mode", "God mode", 0, 0, 0, "new"],
