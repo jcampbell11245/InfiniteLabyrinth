@@ -90,7 +90,9 @@ See README → Layout for the folder map. The parts you'll touch most:
   `Slime` (rocket slime, tank slime) extends `Enemy`: slow, ranged, no melee. A
   `RocketSlime` fires volleys of `RocketMissile`s (not Projectiles: a reticle on the floor
   and a missile coming down on it; a swing after its twinkle sends it back to kill the
-  slime). A `TankSlime` extends `RocketSlime`: each attack is, at random, a volley or a
+  slime). With several slimes firing at once, `MissileBarrage` (one per room) keeps one lead
+  aiming at the player and rings the others' reticles round them, leaving a lane open.
+  A `TankSlime` extends `RocketSlime`: each attack is, at random, a volley or a
   `TankMissile` from its cannon, a Projectile with `homes` off, countered by a swing begun in
   the parry window from the spark (not by the sword touching it).
   Melee turns and group rushes are shared through `AttackCoordinator`, one per room;
