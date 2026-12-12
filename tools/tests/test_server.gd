@@ -222,6 +222,121 @@ func test_random_picks_from_its_pool_and_swap_keeps_switching() -> void:
 	expect(server.kind in pool && server.kind != first, "a swap moves to the other boost in its pool")
 	expect_equal(server.area_color(), ServerBuff.SWAP_COLOR, "its tint stays pink whatever it gives")
 
+func test_invincibility_is_not_in_default_random_pool() -> void:
+	expect(!ServerBuff.RANDOM_POOL.has(ServerBuff.Kind.INVINCIBILITY), "random pool excludes invincibility")
+	var design := RoomDesign.new()
+	design.set_object(SERVER_AT, "server")
+	design.set_server_buff(SERVER_AT, ServerBuff.RANDOM)
+	var room := await boot_design(design)
+	var server := find_server(room)
+	expect(server.kind != ServerBuff.Kind.INVINCIBILITY, "random pick never gives invincibility by default")
+
+func test_invincibility_server_blocks_hits_until_broken() -> void:
+	var design := RoomDesign.new()
+	design.set_object(SERVER_AT, "server")
+	design.set_server_buff(SERVER_AT, "invincibility")
+	design.set_object(NEAR, "goblin")
+	design.set_object(FAR, "goblin")
+	design.clear_by = "enemies"
+	var room := await boot_design(design)
+	refresh(room)
+	var near := goblin_at(room, NEAR)
+	var far := goblin_at(room, FAR)
+	var server := find_server(room)
+	expect_equal(near.buff_strength(ServerBuff.Kind.INVINCIBILITY), 1.0, "nearby enemy is invincible")
+	expect_equal(far.buff_strength(ServerBuff.Kind.INVINCIBILITY), 0.0, "enemy outside the area is not invincible")
+	var before := near.health
+	sword_hits(near, 3)
+	expect_equal(near.health, before, "sword hits do no damage while invincible")
+	near.hurt_by_floor(1.0)
+	expect_equal(near.health, before, "floor damage does nothing while invincible")
+	near.hurt_by_blast(near.global_position + Vector2(10, 0), 1.0)
+	expect_equal(near.health, before, "blast damage does nothing while invincible")
+	sword_hits(server, 3)
+	refresh(room)
+	expect_equal(near.buff_strength(ServerBuff.Kind.INVINCIBILITY), 0.0, "invincibility ends when server breaks")
+	before = near.health
+	sword_hits(near, 1)
+	expect(near.health < before, "enemy can be damaged after server breaks")
+
+func test_floor_wide_eligible_off_blocks_premium_floor_boost() -> void:
+	var room := await boot_server("attack")
+	var server := find_server(room)
+	server.floor_wide_eligible = false
+	server.make_floor_server() # Simulate being marked premium; strength_on must still refuse floor-wide.
+	refresh(room)
+	var far := goblin_at(room, FAR)
+	expect_equal(far.buff_strength(ServerBuff.Kind.ATTACK), 0.0, "ineligible server gives no floor-wide boost")
+	expect_equal(goblin_at(room, NEAR).buff_strength(ServerBuff.Kind.ATTACK), 1.0, "in-area boost still works")
+
+func test_roll_floor_servers_skips_ineligible() -> void:
+	var design := RoomDesign.new()
+	for x in 4:
+		var idx := Vector2i(x + 2, 2)
+		design.set_object(idx, "server")
+		design.set_server_floor_wide(idx, false)
+	var room := await boot_design(design)
+	var tuning := autoload("Tuning")
+	tuning.floor_server_chance_first = 1.0
+	tuning.floor_server_chance_max = 1.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	var premium := ServerBuff.roll_floor_servers(room.get_tree(), 1, rng)
+	expect_equal(premium.size(), 0, "ineligible servers are never rolled as premium")
+
+func test_roll_floor_servers_skips_invincibility() -> void:
+	var design := RoomDesign.new()
+	design.set_object(SERVER_AT, "server")
+	design.set_server_buff(SERVER_AT, "invincibility")
+	design.set_object(FAR, "goblin")
+	var room := await boot_design(design)
+	var tuning := autoload("Tuning")
+	tuning.floor_server_chance_first = 1.0
+	tuning.floor_server_chance_max = 1.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	var premium := ServerBuff.roll_floor_servers(room.get_tree(), 1, rng)
+	expect_equal(premium.size(), 0, "invincibility servers never become premium floor-wide")
+	var server := find_server(room)
+	expect(!server.floor_server, "invincibility server stays non-premium")
+	refresh(room)
+	var far := goblin_at(room, FAR)
+	expect_equal(far.buff_strength(ServerBuff.Kind.INVINCIBILITY), 0.0, "invincibility gives no off-area floor-wide boost")
+
+func test_invincibility_floor_server_flag_gives_no_off_area_boost() -> void:
+	var design := RoomDesign.new()
+	design.set_object(SERVER_AT, "server")
+	design.set_server_buff(SERVER_AT, "invincibility")
+	design.set_object(NEAR, "goblin")
+	design.set_object(FAR, "goblin")
+	var room := await boot_design(design)
+	var server := find_server(room)
+	server.make_floor_server() # Safeguard: even if marked premium, invincibility must not spread.
+	refresh(room)
+	var far := goblin_at(room, FAR)
+	expect_equal(far.buff_strength(ServerBuff.Kind.INVINCIBILITY), 0.0, "off-area enemy is not invincible from premium invincibility server")
+	expect_equal(goblin_at(room, NEAR).buff_strength(ServerBuff.Kind.INVINCIBILITY), 1.0, "in-area enemy is still protected")
+
+func test_invincible_rocket_slime_survives_own_missile() -> void:
+	var design := RoomDesign.new()
+	design.set_object(SERVER_AT, "server")
+	design.set_server_buff(SERVER_AT, "invincibility")
+	design.set_object(NEAR, "rocket_slime")
+	var room := await boot_design(design)
+	refresh(room)
+	var slime: RocketSlime = null
+	for child in room.get_children():
+		if child is RocketSlime:
+			slime = child
+			break
+	expect(slime != null, "room has a rocket slime")
+	if slime == null:
+		return
+	var before := slime.health
+	slime.hit_by_own_missile()
+	expect_equal(slime.health, before, "invincible rocket slime survives its own returned missile")
+	expect(!slime.is_queued_for_deletion(), "invincible rocket slime is not killed by own missile")
+
 func test_design_keeps_and_exports_server_settings() -> void:
 	var design := RoomDesign.new()
 	design.set_object(SERVER_AT, "server")
@@ -265,7 +380,7 @@ func test_pixel_ring_stays_inside_its_radius() -> void:
 	for piece: Array in pieces:
 		var rect: Rect2 = piece[0]
 		for corner in [rect.position, rect.end, Vector2(rect.position.x, rect.end.y), Vector2(rect.end.x, rect.position.y)]:
-			expect((corner as Vector2).length() <= 50.0 + ServerArea.PIXEL * 1.5, "every block is inside the circle")
+			expect(corner.length() <= 50.0 + ServerArea.PIXEL * 1.5, "every block is inside the circle")
 		if piece[1]:
 			ring += 1
 	expect(ring > 0, "it has a ring round the edge")

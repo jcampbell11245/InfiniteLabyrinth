@@ -155,7 +155,9 @@ const FACINGS: Array[String] = [Direction.UP, Direction.DOWN, Direction.LEFT, Di
 const DEFAULT_FACING := Direction.RIGHT
 # Servers (see Server): the circle a new one covers, in pixels (5 cells), and what it boosts.
 const SERVER_DEFAULT_RADIUS := 120.0
-const SERVER_DEFAULTS := {"buff": ServerBuff.RANDOM, "pool": ["attack", "defense", "speed"], "whole_room": false}
+# floor_wide: false means the server can never become a premium (silver) floor-wide server.
+# Designers turn that off for a server the player can't reach.
+const SERVER_DEFAULTS := {"buff": ServerBuff.RANDOM, "pool": ["attack", "defense", "speed"], "whole_room": false, "floor_wide": true}
 
 const NEIGHBOURS: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const NO_INDEX := Vector2i(-1, -1) # Not a floor cell
@@ -463,6 +465,11 @@ func set_server_whole_room(index: Vector2i, whole_room: bool) -> void:
 	if servers.has(index):
 		servers[index].whole_room = whole_room
 
+# Lets the server on `index` become a premium (silver) floor-wide server, or blocks that.
+func set_server_floor_wide(index: Vector2i, on: bool) -> void:
+	if servers.has(index):
+		servers[index].floor_wide = on
+
 # --- Roaming ---
 
 static func can_roam(kind: String) -> bool:
@@ -572,7 +579,8 @@ func snapshot() -> Dictionary:
 	return {"cells": cells.duplicate(), "objects": objects.duplicate(), "radii": radii.duplicate(),
 		"roams": roams.duplicate(true), "facings": facings.duplicate(), "pilots": pilots.duplicate(),
 		"servers": servers.duplicate(true), "marks": marks.duplicate(),
-		"counterclockwise": counterclockwise.duplicate(), "clear_by": clear_by, "floors": floors, "brightness": brightness}
+		"counterclockwise": counterclockwise.duplicate(), "clear_by": clear_by,
+		"floors": floors, "brightness": brightness}
 
 func restore(state: Dictionary) -> void:
 	cells = (state.cells as PackedByteArray).duplicate()
@@ -861,6 +869,7 @@ func build_room() -> Room:
 			node.set("buff_pool", PackedStringArray(server.pool))
 			node.set("whole_room", server.whole_room)
 			node.set("radius", radius_at(index))
+			node.set("floor_wide_eligible", server.get("floor_wide", true))
 		if kind == "laser_spinner":
 			node.set("radius", radius_at(index))
 			node.set("clockwise", spins_clockwise(index))
@@ -985,14 +994,18 @@ func to_text() -> String:
 			words.append("%d,%d" % [rect.end.x - 1, rect.end.y - 1])
 		lines.append(" ".join(words))
 	lines.append("# What each server boosts, by floor cell as column,row (Server.buff, buff_pool, whole_room,")
-	lines.append("# radius): attack, defense, speed, random (one kind from its pool, picked as the room is")
+	lines.append("# radius): attack, defense, speed, invincibility, random (one kind from its pool, picked as the room is")
 	lines.append("# built) or random_swap (switches between its pool's kinds); then \"room\" if it covers the")
-	lines.append("# whole room, or its circle's radius in pixels; then its pool, for random and random_swap.")
+	lines.append("# whole room, or its circle's radius in pixels; then \"local\" if it must never become a")
+	lines.append("# premium floor-wide server (an inaccessible server); then its pool, for random and random_swap.")
+	lines.append("# Invincibility is not in the random server pool and cannot be a floor-wide server.")
 	lines.append("servers:")
 	for index: Vector2i in _sorted(servers.keys()):
 		var server := server_at(index)
 		var words: PackedStringArray = ["%d,%d" % [index.x, index.y], server.buff,
 			"room" if server.whole_room else "%d" % radius_at(index)]
+		if !server.get("floor_wide", true):
+			words.append("local")
 		if server.buff in [ServerBuff.RANDOM, ServerBuff.RANDOM_SWAP]:
 			words.append(",".join(PackedStringArray(server.pool)))
 		lines.append(" ".join(words))
@@ -1139,11 +1152,17 @@ func _read_cell_line(section: String, words: PackedStringArray) -> void:
 			set_server_whole_room(index, words[2] == "room")
 			if words[2] != "room":
 				set_radius(index, words[2].to_float())
-			if words.size() > 3:
-				var pool := words[3].split(",", false)
-				for kind_name: String in ["attack", "defense", "speed"]:
+			var pool_word := ""
+			for i in range(3, words.size()):
+				if words[i] == "local":
+					set_server_floor_wide(index, false)
+				else:
+					pool_word = words[i]
+			if pool_word != "":
+				var pool := pool_word.split(",", false)
+				for kind_name: String in ["attack", "defense", "speed", "invincibility"]:
 					set_server_pool(index, kind_name, true) # Every kind in, so none is the last left
-				for kind_name: String in ["attack", "defense", "speed"]:
+				for kind_name: String in ["attack", "defense", "speed", "invincibility"]:
 					if !pool.has(kind_name):
 						set_server_pool(index, kind_name, false)
 
