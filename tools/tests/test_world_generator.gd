@@ -55,3 +55,38 @@ func test_every_floor_has_rooms() -> void:
 	for floor_number in range(1, 11):
 		expect(!WorldGenerator.rooms_for_floor(all, floor_number).is_empty(),
 			"some room can appear on floor %d" % floor_number)
+
+func test_floors_take_rooms_near_their_difficulty() -> void:
+	# Floor -> the easiest and hardest rooms it takes, with the default spread of 1.
+	var ranges := {1: [1, 2], 2: [1, 3], 3: [2, 4], 4: [3, 5], 5: [4, 5], 6: [4, 5], 12: [4, 5]}
+	for floor_number: int in ranges:
+		for difficulty in range(1, Room.MAX_DIFFICULTY + 1):
+			var wanted: bool = difficulty >= ranges[floor_number][0] && difficulty <= ranges[floor_number][1]
+			expect_equal(WorldGenerator.suits_floor(difficulty, floor_number), wanted,
+				"a %d on floor %d" % [difficulty, floor_number])
+		expect(WorldGenerator.suits_floor(0, floor_number), "an unrated room on floor %d" % floor_number)
+	autoload("Tuning").room_difficulty_spread = 0
+	expect(!WorldGenerator.suits_floor(2, 1), "no spread: only the floor's own difficulty")
+	expect(WorldGenerator.suits_floor(1, 1), "which still fits")
+
+func test_every_room_is_rated() -> void:
+	for path in WorldGenerator.list_scenes(WorldGenerator.ROOMS_DIR):
+		var difficulty := WorldGenerator.difficulty_of(path)
+		expect(difficulty >= 1 && difficulty <= Room.MAX_DIFFICULTY, "%s is rated (%d)" % [path, difficulty])
+
+func test_layouts_only_use_rooms_that_suit_the_floor() -> void:
+	for floor_number in range(1, 7):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = floor_number
+		var uses := {}
+		for row in WorldGenerator.generate(rng, floor_number):
+			for path in row:
+				if path.begins_with(WorldGenerator.ROOMS_DIR):
+					uses[path] = uses.get(path, 0) + 1
+					expect(WorldGenerator.suits_floor(WorldGenerator.difficulty_of(path), floor_number),
+						"%s on floor %d" % [path, floor_number])
+		# A room comes up again only once every other room for the floor has been used.
+		var pool := WorldGenerator.rooms_for_floor(
+			WorldGenerator.list_scenes(WorldGenerator.ROOMS_DIR), floor_number).size()
+		var slots := 27 # 5 rows by 6 columns, less the three key rooms
+		expect_equal(uses.size(), mini(pool, slots), "different rooms on floor %d" % floor_number)

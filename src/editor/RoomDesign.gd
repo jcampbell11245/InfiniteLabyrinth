@@ -832,9 +832,11 @@ func _paint_inner_wall(walls: TileMap, index: Vector2i) -> void:
 # --- Play-test ---
 
 # A playable Room of this design, not yet in the tree. Its doors are still open; the
-# caller closes them once it's added.
-func build_room() -> Room:
-	var room: Room = (load(BLANK_ROOM) as PackedScene).instantiate()
+# caller closes them once it's added. `edit_state` is for saving the room as a scene
+# (tools/room_builder.gd): other than disabled, each part remembers the scene it came from,
+# so only what differs from that is saved.
+func build_room(edit_state := PackedScene.GEN_EDIT_STATE_DISABLED) -> Room:
+	var room: Room = (load(BLANK_ROOM) as PackedScene).instantiate(edit_state)
 	paint_all(room)
 	# Every room gets a Switches node, even with none, since a switch room reads it.
 	var switches := Node2D.new()
@@ -843,7 +845,7 @@ func build_room() -> Room:
 	room.add_child(switches)
 	for index: Vector2i in objects:
 		var kind: String = objects[index]
-		var node: Node2D = (load(OBJECT_SCENES[kind]) as PackedScene).instantiate()
+		var node: Node2D = (load(OBJECT_SCENES[kind]) as PackedScene).instantiate(edit_state)
 		node.position = object_origin(kind, index)
 		if has_radius(kind):
 			node.set("detection_radius", radius_at(index))

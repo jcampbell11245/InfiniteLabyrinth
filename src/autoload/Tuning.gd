@@ -251,6 +251,7 @@ var start_keys := 0 # Keys given at the start of each floor, on top of any carri
 var keys_to_finish := 2 # Keys that open the end room; any spare carry over to the next floor
 var tutorial_keys_to_finish := 1 # Keys that open the tutorial's end room
 var start_floor := 1 # Floor a new run starts on
+var room_difficulty_spread := 1 # Floor n takes rooms rated from this far below n to this far above (WorldGenerator)
 var arrow_drop_chance := 0.1
 var arrow_drop_max := 2
 var coin_multiplier := 1.0 # On top of the floor and looting multiplier
@@ -556,6 +557,7 @@ const FIELDS := [
 	["Loot", "keys_to_finish", "Keys to open the end room", 0, 3, 1, "Room.gd (was 3)"],
 	["Loot", "tutorial_keys_to_finish", "Keys to open the tutorial's end room", 0, 3, 1, "new (tutorial)"],
 	["Loot", "start_floor", "Run start floor", 1, 10, 1, "Game.gd START_FLOOR"],
+	["Loot", "room_difficulty_spread", "Room difficulty spread (next floor)", 0, 4, 1, "new (WorldGenerator)"],
 	["Loot", "arrow_drop_chance", "Arrow drop chance", 0, 1, 0.05, "Constants.gd ARROW_DROP_CHANCE"],
 	["Loot", "arrow_drop_max", "Arrow drop max", 1, 10, 1, "Constants.gd ARROW_DROP_MAX"],
 	["Loot", "coin_multiplier", "Coin multiplier", 0, 20, 0.1, "new (Enemy._coin_multiplier)"],

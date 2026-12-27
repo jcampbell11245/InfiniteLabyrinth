@@ -4,7 +4,11 @@ class_name WorldGenerator
 # Column 0 holds only the start room and column 7 only the end room, both in the middle
 # row; columns 1..6 are the generated rooms, three of them key rooms
 # (Tuning.keys_to_finish of their keys open the end room; a spare carries over). Empty cells are "".
-# Pure: it only reads the scene lists and the RNG, and instances nothing.
+# Pure: it only reads the scene lists, Tuning and the RNG, and instances nothing.
+#
+# Rooms get harder floor by floor: each is rated 1 to 5 (Room.difficulty), and floor n takes
+# those rated within Tuning.room_difficulty_spread of n, so with a spread of 1 floor 1 has 1s
+# and 2s, floor 3 has 2s to 4s and floor 5 has 4s and 5s. Floors past 5 pick as floor 5 does.
 #
 # Room scenes are loaded once and kept (see scene). Godot drops a resource as soon as
 # nothing references it, so without the cache every load also reloaded everything the rooms
@@ -24,7 +28,7 @@ static var _scenes := {} # Scene path -> its PackedScene, kept loaded for the wh
 static var _loading := {} # Scene paths requested in the background and not yet collected
 
 # Returns layout[row][col], a scene path or "" for no room. Generated rooms are picked from
-# those allowed on `floor_number` (Room.floors). If there are too few to fill the floor,
+# those allowed on `floor_number` (rooms_for_floor). If there are too few to fill the floor,
 # some appear twice; if none are allowed, any room can appear.
 static func generate(rng: RandomNumberGenerator, floor_number := 1) -> Array[PackedStringArray]:
 	var allowed := rooms_for_floor(list_scenes(ROOMS_DIR), floor_number)
@@ -99,21 +103,38 @@ static func list_scenes(dir: String) -> Array[String]:
 			scenes.append(dir + file_name)
 	return scenes
 
-# The scenes in `scenes` whose room can appear on `floor_number`.
+# The scenes in `scenes` whose room can appear on `floor_number`: ticked for it (Room.floors)
+# and of a difficulty that suits it.
 static func rooms_for_floor(scenes: Array[String], floor_number: int) -> Array[String]:
 	var allowed: Array[String] = []
 	for path in scenes:
-		if Room.allowed_on(floor_number, floor_mask(path)):
+		if Room.allowed_on(floor_number, floor_mask(path)) \
+				&& suits_floor(difficulty_of(path), floor_number):
 			allowed.append(path)
 	return allowed
 
-# A room scene's Room.floors flags, read from the scene file without instancing it.
+# True if a room rated `difficulty` is about as hard as `floor_number` should be. Unrated
+# rooms (0) suit every floor.
+static func suits_floor(difficulty: int, floor_number: int) -> bool:
+	var target := clampi(floor_number, 1, Room.MAX_DIFFICULTY)
+	return difficulty == 0 || absi(difficulty - target) <= Tuning.room_difficulty_spread
+
+# A room scene's Room.floors flags.
 static func floor_mask(path: String) -> int:
+	return _root_property(path, &"floors", Room.ALL_FLOORS)
+
+# A room scene's Room.difficulty.
+static func difficulty_of(path: String) -> int:
+	return _root_property(path, &"difficulty", 0)
+
+# A number set on a room scene's root, read from the scene file without instancing it.
+# `default` is Room.gd's own default, which the scene file leaves out.
+static func _root_property(path: String, property: StringName, default: int) -> int:
 	var state := scene(path).get_state()
 	for i in range(state.get_node_property_count(0)):
-		if state.get_node_property_name(0, i) == &"floors":
+		if state.get_node_property_name(0, i) == property:
 			return state.get_node_property_value(0, i)
-	return Room.ALL_FLOORS # Room.gd's default, which the scene file leaves out
+	return default
 
 static func _distinct_rolls(rng: RandomNumberGenerator, count: int, low: int, high: int) -> PackedInt32Array:
 	var rolls := PackedInt32Array()
