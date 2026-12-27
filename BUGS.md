@@ -4,6 +4,11 @@
 
 ## Fixed
 
+- Wizards' staff swipes twinkled at the end of the swing instead of before it. The swipe
+  borrows the cast animation, whose swing starts a frame before the fireball comes out, so
+  the windup hold froze it mid-swing. It now holds and twinkles with the staff raised, the
+  twinkle on the staff's tip, and swings as the parry window closes
+  (`RangedEnemy.SWIPE_FRAMES`).
 - Falling (or sinking in quicksand) in a room before standing on any safe floor there put the
   player back in the room before, on the wrong side of a door that may have locked. A room
   whose floor is all quicksand, cracked floor or other traps did it every time. They now come

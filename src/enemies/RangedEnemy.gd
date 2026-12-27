@@ -14,8 +14,8 @@ extends Enemy
 # a weak melee attack (Tuning.wizard_melee_damage) that uses the same clash system as the
 # goblin and knight (see Enemy._on_player_sword): a windup hold, a twinkle, then the strike.
 # Parried in the window it's stunned; a swing before the twinkle is blocked and staggers the
-# player. The swipe borrows the cast animation, copied in as "slash_<dir>", until it has
-# art of its own. Casting itself still sits out parrying: a sword hit mid-cast just lands.
+# player. The swipe borrows the cast's frames, retimed as "slash_<dir>" (SWIPE_FRAMES) so it
+# holds and twinkles with the staff raised and swings after, until it has art of its own. Casting itself still sits out parrying: a sword hit mid-cast just lands.
 
 const Fireball := preload("res://src/projectiles/Fireball.tscn")
 const SWIPE_SOUND := preload("res://assets/sfx/slash1.wav")
@@ -29,6 +29,12 @@ const DEFLECT_FLASH := Color(0.8, 0.6, 1.0) # It flashes this as it bats a fireb
 const SWIPE_HITBOX_SIZE := Vector2(40, 48)
 const SWIPE_HITBOX_CENTRE := Vector2(22, -4)
 const SWIPE_ANIMATION_SPEED := 9.0 # Frames/sec; a touch slower than casting so it reads
+# The cast frames the swipe is made of, in order. The cast's own swing starts on its frame 2,
+# just before attack_frame, where the windup hold comes; holding there would freeze the
+# swipe mid-swing. Showing the raised staff (frame 1) twice puts the hold and the twinkle on
+# that pose, and the swing on attack_frame as it strikes.
+const SWIPE_FRAMES: Array[int] = [0, 1, 1, 2, 3, 4]
+const SWIPE_END_FRAME := 5 # Swipe frame that returns to idle, once the swing has played out
 const SWIPE_PITCH := 1.3
 const LAST_CASTER_META := &"last_wizard_caster" # Room meta: the wizard that cast last there
 
@@ -111,7 +117,8 @@ func _physics_process(delta: float) -> void:
 func animate() -> void:
 	if !is_player_in_room():
 		return
-	if (_animation_is("shoot") || _animation_is("slash")) && animator.frame == attack_end_frame:
+	if _animation_is("shoot") && animator.frame == attack_end_frame \
+			|| _animation_is("slash") && animator.frame == SWIPE_END_FRAME:
 		_play("idle")
 
 	if direction == "" || _animation_is("slash"):
@@ -226,7 +233,7 @@ func _face_player() -> void:
 func _point_hitbox() -> void:
 	_hitbox_pivot.rotation_degrees = Direction.to_rotation_degrees(direction)
 
-# "slash_<dir>" for each facing, copied from the cast animation, so the shared windup and
+# "slash_<dir>" for each facing, made from the cast's frames (SWIPE_FRAMES), so the shared windup and
 # parry code (which looks for "slash") has something to hold and time. The SpriteFrames is
 # shared by every wizard, so only the first adds them.
 func _add_swipe_animations() -> void:
@@ -239,7 +246,7 @@ func _add_swipe_animations() -> void:
 		frames.add_animation(swipe)
 		frames.set_animation_loop(swipe, false)
 		frames.set_animation_speed(swipe, SWIPE_ANIMATION_SPEED)
-		for i in frames.get_frame_count(cast):
+		for i in SWIPE_FRAMES:
 			frames.add_frame(swipe, frames.get_frame_texture(cast, i), frames.get_frame_duration(cast, i))
 
 # HitboxPivot/Hitbox, named and layered like a goblin's, so the player takes it as a melee
@@ -288,3 +295,5 @@ func _on_animated_sprite_2d_frame_changed() -> void:
 	elif _animation_is("slash") && animator.frame == attack_frame:
 		Juice.play(_swipe_sound, 0.08, SWIPE_PITCH)
 		_hitbox.disabled = false
+	elif _animation_is("slash") && animator.frame > attack_frame:
+		_hitbox.disabled = true # Following through; the strike is over
