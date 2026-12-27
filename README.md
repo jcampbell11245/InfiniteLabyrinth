@@ -344,8 +344,10 @@ premium chances are in the debug menu's Servers tab.
 **Tileset** switches the preview (and the play-test) between each floor's art, so a room can
 be checked on floor 2's tiles. **Floors** is a dropdown checklist of floors 1-10 that the room
 can appear on (floors after 10 follow Floor 10), with Every floor and No floors to set them
-all at once. In room scenes this is the room's `floors` flags; all existing rooms appear on
-every floor. If too few rooms are allowed on a floor to fill it, some appear twice.
+all at once. In room scenes this is the room's `floors` flags; all existing rooms are ticked for
+every floor, and their difficulty decides which they turn up on (see
+[Room difficulty](#room-difficulty)). If too few rooms are allowed on a floor to fill it,
+some appear twice.
 **Brightness** sets how lit the room is, as a percentage of the cave's usual light (the
 debug menu's Cave brightness): lower is darker, and about 120% is fully lit. The editor
 always draws the room fully lit; play the room to see it. In room scenes this is the
@@ -361,6 +363,24 @@ can't be written to). **Open folder** opens it. **Import** opens an exported fil
 (or drop one onto the window) so a room can be changed after it's been exported; it
 replaces the current design, and Ctrl+Z brings the old one back. Exports from older
 versions of the room creator load too, with anything they didn't have left at its default.
+
+### Room difficulty
+
+Every room scene has a `difficulty` from 1 (gentle) to 5 (hardest), and floors get harder by
+picking rooms near their own number: floor 1 has 1s and 2s, floor 2 has 1s to 3s, floor 3 has
+2s to 4s, floor 4 has 3s to 5s, and floor 5 on has 4s and 5s. How far either side a floor
+reaches is `room_difficulty_spread` in the debug menu. A room left at 0 is unrated and can
+appear on any floor. A floor has 27 rooms to fill besides its key rooms.
+
+To turn exported designs into room scenes, list each one's name and difficulty in a text file
+(`Jon33 4`, one a line) and run:
+
+```bash
+"$GODOT" --headless --path . -s res://tools/build_rooms.gd -- <designs folder> <that file>
+"$GODOT" --headless --path . --import
+```
+
+To change a room's difficulty later, edit `difficulty` on the scene's root node.
 
 ### Special tiles
 

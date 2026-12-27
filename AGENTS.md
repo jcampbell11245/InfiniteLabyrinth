@@ -111,7 +111,9 @@ See README → Layout for the folder map. The parts you'll touch most:
     `_in_rollable_recovery`. Red attacks that hit the player still do damage.
 - **Rooms**: every `.tscn` in `src/world/rooms/` is picked up by `WorldGenerator`, which
   caches loaded room scenes for the session; the room creator (F1 on the title screen)
-  exports designs to `room_designs/` that get turned into room scenes.
+  exports designs to `room_designs/`, which `tools/build_rooms.gd` turns into room scenes.
+  Each has a `difficulty` (1 to 5) that decides which floors it appears on
+  (`WorldGenerator.suits_floor`); give every new room one.
 - **HUD**: `src/world/GameCamera.tscn` (HudLayer is scaled 5×, so HUD units are 5 screen
   pixels; the screen is 376 units across) and the scripts in `src/ui/hud/`.
 

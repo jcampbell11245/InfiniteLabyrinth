@@ -4,6 +4,11 @@
 
 ## Fixed
 
+- Falling (or sinking in quicksand) in a room before standing on any safe floor there put the
+  player back in the room before, on the wrong side of a door that may have locked. A room
+  whose floor is all quicksand, cracked floor or other traps did it every time. They now come
+  back up in the room they fell in, on the nearest floor to where they came in that will hold
+  them (`Player._respawn_position`, `Room.landing_near`).
 - Walking along a wall below (or beside) a slow or speed tile didn't slow or speed the player
   up: their feet sit about 2 px below their collision box, so pressed against the wall they
   were inside the wall's square, off the tile. The tile they're over the edge of now counts

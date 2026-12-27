@@ -1,0 +1,98 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/world/Room.gd" id="1_043gj"]
+[ext_resource type="PackedScene" path="res://src/world/tiles/Tiles.tscn" id="2_4346e"]
+[ext_resource type="PackedScene" path="res://src/world/tiles/DoorBottoms.tscn" id="3_oxr3y"]
+[ext_resource type="PackedScene" path="res://src/world/tiles/Pitfalls.tscn" id="4_hgm5g"]
+[ext_resource type="PackedScene" path="res://src/world/tiles/PitfallTransitions.tscn" id="5_revvr"]
+[ext_resource type="PackedScene" path="res://src/world/tiles/Top.tscn" id="6_vl0s6"]
+[ext_resource type="PackedScene" path="res://src/world/tiles/Locks.tscn" id="7_oem5j"]
+[ext_resource type="PackedScene" path="res://src/world/tiles/TopWalls.tscn" id="8_k5wkg"]
+[ext_resource type="PackedScene" path="res://src/world/tiles/Stalagmites.tscn" id="9_u3bfe"]
+[ext_resource type="PackedScene" path="res://src/world/tiles/InnerWalls.tscn" id="10_461lp"]
+[ext_resource type="PackedScene" path="res://src/world/tiles/Decorations.tscn" id="11_j8w8f"]
+[ext_resource type="PackedScene" path="res://src/audio/GoblinDeath.tscn" id="12_hf7td"]
+[ext_resource type="PackedScene" path="res://src/audio/KnightDeath.tscn" id="13_inm1y"]
+[ext_resource type="PackedScene" path="res://src/objects/RoomDetection.tscn" id="14_28eo8"]
+[ext_resource type="PackedScene" path="res://src/objects/Void.tscn" id="15_sw5cc"]
+[ext_resource type="Script" path="res://src/objects/Switches.gd" id="16_7w8t2"]
+[ext_resource type="PackedScene" path="res://src/objects/Switch.tscn" id="17_x3rot"]
+[ext_resource type="PackedScene" path="res://src/enemies/Goblin.tscn" id="18_qu5aj"]
+[ext_resource type="PackedScene" path="res://src/enemies/Troll.tscn" id="19_ciluc"]
+[ext_resource type="PackedScene" path="res://src/enemies/RocketSlime.tscn" id="20_tnccr"]
+
+[node name="Gavin1" type="Node2D" unique_id=697913893]
+script = ExtResource("1_043gj")
+completion_criteria = "switches"
+enemy_count = 5
+difficulty = 3
+
+[node name="Tiles" parent="." unique_id=326158555 instance=ExtResource("2_4346e")]
+layer_0/tile_data = PackedInt32Array(458760, 9, 0, 458765, -1, -1, 458770, -1, -1, 524296, 8, 0, 524297, 6, 0, 524298, 6, 0, 524299, 6, 0, 524300, 6, 0, 524301, 6, 0, 524302, 6, 0, 524303, 1, 0, 524304, 6, 0, 524305, 6, 0, 524306, 6, 0, 589832, 7, 0, 589835, 0, 0, 589836, 0, 0, 589837, -1, -1, 589838, 0, 0, 589839, 0, 0, 589842, 0, 0, 655368, 7, 0, 655371, 0, 0, 655372, 0, 0, 655373, -1, -1, 655374, 0, 0, 655378, 0, 0, 720904, 7, 0, 720905, 0, 0, 720909, -1, -1, 720913, -1, -1, 720914, 0, 0, 786440, 7, 0, 786441, 0, 0, 786442, 0, 0, 786445, -1, -1, 786448, 0, 0, 786449, -1, -1, 786450, 0, 0, 851976, 7, 0, 851977, -1, -1, 851978, -1, -1, 851979, -1, -1, 851980, 0, 0, 851981, 0, 0, 851982, 0, 0, 851983, 0, 0, 851984, 0, 0, 851985, 0, 0, 851986, 0, 0, 917512, -1, -1, 917513, 0, 0, 917514, 0, 0, 917517, 0, 0, 917520, 0, 0, 917521, 0, 0, 917522, 0, 0, 983048, 16, 0, 983049, 0, 0, 983053, 0, 0, 983057, 0, 0, 983058, 0, 0, 1048584, 7, 0, 1048588, 0, 0, 1048589, 0, 0, 1048590, 0, 0, 1048594, 0, 0, 1114120, 7, 0, 1114123, -1, -1, 1114124, 0, 0, 1114125, 0, 0, 1114126, 0, 0, 1114127, 0, 0, 1114130, 0, 0, 1179656, 7, 0, 1179657, 0, 0, 1179658, 0, 0, 1179659, 0, 0, 1179660, 0, 0, 1179661, -1, -1, 1179662, 0, 0, 1179663, 0, 0, 1179664, 0, 0, 1179665, -1, -1, 1179666, 0, 0, 458767, 16, 0, 458774, 12, 0, 524307, 6, 0, 524308, 6, 0, 524309, 6, 0, 524310, 11, 0, 589833, 0, 0, 589834, 0, 0, 589840, 0, 0, 589841, -1, -1, 589843, 0, 0, 589844, 0, 0, 589845, 0, 0, 589846, 10, 0, 655369, 0, 0, 655370, 0, 0, 655375, 0, 0, 655376, 0, 0, 655377, -1, -1, 655379, 0, 0, 655380, 0, 0, 655381, 0, 0, 655382, 10, 0, 720906, 0, 0, 720907, 0, 0, 720908, 0, 0, 720910, 0, 0, 720911, 0, 0, 720912, 0, 0, 720915, 0, 0, 720916, 0, 0, 720917, 0, 0, 720918, 10, 0, 786443, 0, 0, 786444, 0, 0, 786446, 0, 0, 786447, 0, 0, 786451, 0, 0, 786452, 0, 0, 786453, 0, 0, 786454, 10, 0, 851987, -1, -1, 851988, -1, -1, 851989, -1, -1, 851990, 10, 0, 917515, 0, 0, 917516, 0, 0, 917518, 0, 0, 917519, 0, 0, 917523, 0, 0, 917524, 0, 0, 917525, 0, 0, 983050, 0, 0, 983051, 0, 0, 983052, 0, 0, 983054, 0, 0, 983055, 0, 0, 983056, 0, 0, 983059, 0, 0, 983060, 0, 0, 983061, 0, 0, 983062, 16, 0, 1048585, 0, 0, 1048586, 0, 0, 1048587, 0, 0, 1048591, 0, 0, 1048592, 0, 0, 1048593, 0, 0, 1048595, 0, 0, 1048596, 0, 0, 1048597, 0, 0, 1048598, 10, 0, 1114121, -1, -1, 1114122, -1, -1, 1114128, 0, 0, 1114129, 0, 0, 1114131, -1, -1, 1114132, -1, -1, 1114133, -1, -1, 1114134, 10, 0, 1179667, 0, 0, 1179668, 0, 0, 1179669, 0, 0, 1179670, 10, 0, 1245192, 7, 0, 1245193, 0, 0, 1245194, 0, 0, 1245195, 0, 0, 1245196, 0, 0, 1245197, -1, -1, 1245198, 0, 0, 1245199, 0, 0, 1245200, 0, 0, 1245201, -1, -1, 1245202, 0, 0, 1245203, 0, 0, 1245204, 0, 0, 1245205, 0, 0, 1245206, 10, 0, 1310728, 7, 0, 1310729, 0, 0, 1310730, 0, 0, 1310731, 0, 0, 1310732, 0, 0, 1310733, -1, -1, 1310734, 0, 0, 1310735, 0, 0, 1310736, 0, 0, 1310737, -1, -1, 1310738, 0, 0, 1310739, 0, 0, 1310740, 0, 0, 1310741, 0, 0, 1310742, 10, 0, 1376264, 7, 0, 1376265, 0, 0, 1376266, 0, 0, 1376267, 0, 0, 1376268, 0, 0, 1376269, -1, -1, 1376270, 0, 0, 1376271, 0, 0, 1376272, 0, 0, 1376273, -1, -1, 1376274, 0, 0, 1376275, 0, 0, 1376276, 0, 0, 1376277, 0, 0, 1376278, 10, 0, 1441800, 5, 0, 1441801, 5, 0, 1441802, 5, 0, 1441803, 5, 0, 1441804, 5, 0, 1441805, 5, 0, 1441806, 5, 0, 1441808, 5, 0, 1441809, 5, 0, 1441810, 5, 0, 1441811, 5, 0, 1441812, 5, 0, 1441813, 5, 0, 1441814, 5, 0)
+
+[node name="DoorBottoms" parent="." unique_id=294728977 instance=ExtResource("3_oxr3y")]
+layer_0/tile_data = PackedInt32Array(458765, -1, -1, 786440, -1, -1, 786450, -1, -1, 458767, 2, 0, 917512, 0, 0, 917526, 1, 0)
+
+[node name="Pitfalls" parent="." unique_id=1025748322 instance=ExtResource("4_hgm5g")]
+layer_0/tile_data = PackedInt32Array(589833, -1, -1, 589834, -1, -1, 589840, -1, -1, 589841, 0, 0, 655370, -1, -1, 655371, -1, -1, 655375, -1, -1, 655376, -1, -1, 720906, -1, -1, 720907, -1, -1, 720908, -1, -1, 720910, -1, -1, 720911, -1, -1, 720912, -1, -1, 786443, -1, -1, 786444, -1, -1, 786446, -1, -1, 786447, -1, -1, 917515, -1, -1, 917516, -1, -1, 917518, -1, -1, 917519, -1, -1, 983050, -1, -1, 983051, -1, -1, 983052, -1, -1, 983054, -1, -1, 983055, -1, -1, 983056, -1, -1, 1048585, -1, -1, 1048586, -1, -1, 1048587, -1, -1, 1048591, -1, -1, 1048592, -1, -1, 1048593, -1, -1, 1114121, 0, 0, 1114122, 0, 0, 1114128, -1, -1, 1114129, -1, -1, 589837, 0, 0, 655373, 0, 0, 655377, 0, 0, 720909, 0, 0, 720913, 0, 0, 786445, 0, 0, 786449, 0, 0, 851977, 0, 0, 851978, 0, 0, 851979, 0, 0, 851987, 0, 0, 851988, 0, 0, 851989, 0, 0, 1114123, 0, 0, 1114131, 0, 0, 1114132, 0, 0, 1114133, 0, 0, 1179661, 0, 0, 1179665, 0, 0, 1245197, 0, 0, 1245201, 0, 0, 1310733, 0, 0, 1310737, 0, 0, 1376269, 0, 0, 1376273, 0, 0)
+
+[node name="PitfallTransitions" parent="." unique_id=1546455129 instance=ExtResource("5_revvr")]
+
+[node name="Top" parent="." unique_id=664612336 instance=ExtResource("6_vl0s6")]
+layer_0/tile_data = PackedInt32Array(458761, 1, 0, 458762, 1, 0, 458763, 1, 0, 458764, 1, 0, 458765, 1, 0, 458766, 1, 0, 458767, 0, 0, 458768, 1, 0, 458769, 1, 0, 458770, 1, 0, 458771, 1, 0, 458772, 1, 0, 458773, 1, 0, 589832, 4, 0, 655368, 4, 0, 720904, 4, 0, 786440, 4, 0, 851976, 7, 0, 851990, 10, 0, 917512, 6, 0, 917526, 9, 0, 983048, 5, 0, 983062, 8, 0, 1048584, 4, 0, 1114120, 4, 0, 1179656, 4, 0, 1245192, 4, 0, 1310728, 4, 0, 1376264, 4, 0, 1441807, 13, 0)
+
+[node name="Locks" parent="." unique_id=206288250 instance=ExtResource("7_oem5j")]
+
+[node name="TopWalls" parent="." unique_id=585805869 instance=ExtResource("8_k5wkg")]
+layer_0/tile_data = PackedInt32Array(589832, -1, -1, 589842, -1, -1, 655368, -1, -1, 655378, -1, -1, 720904, -1, -1, 720914, -1, -1, 786440, -1, -1, 786450, -1, -1, 917512, -1, -1, 917522, -1, -1, 983048, -1, -1, 983058, -1, -1, 1048584, -1, -1, 1048594, -1, -1, 1114120, -1, -1, 1114130, -1, -1)
+
+[node name="Stalagmites" parent="." unique_id=702228189 instance=ExtResource("9_u3bfe")]
+
+[node name="InnerWalls" parent="." unique_id=1743498253 instance=ExtResource("10_461lp")]
+layer_0/tile_data = PackedInt32Array(786446, 0, 1, 786447, 65536, 1, 786448, 131072, 1, 851980, 0, 1, 851981, 65536, 1, 851982, 0, 9, 851983, 65536, 3, 851984, 65536, 10, 851985, 65536, 1, 851986, 131072, 1, 917516, 0, 2, 917517, 196608, 8, 917518, 131072, 3, 917520, 0, 3, 917521, 196608, 9, 917522, 131072, 2, 983052, 0, 2, 983053, 131072, 2, 983057, 0, 2, 983058, 131072, 2, 1048588, 0, 2, 1048589, 65536, 8, 1048590, 131072, 1, 1048592, 0, 1, 1048593, 0, 8, 1048594, 131072, 2, 1114124, 0, 3, 1114125, 65536, 3, 1114126, 65536, 10, 1114127, 65536, 1, 1114128, 0, 9, 1114129, 65536, 3, 1114130, 131072, 3, 1179662, 0, 3, 1179663, 65536, 3, 1179664, 131072, 3)
+
+[node name="Decorations" parent="." unique_id=1919010610 instance=ExtResource("11_j8w8f")]
+
+[node name="GoblinDeath" parent="." unique_id=1380663001 instance=ExtResource("12_hf7td")]
+
+[node name="KnightDeath" parent="." unique_id=1068225589 instance=ExtResource("13_inm1y")]
+
+[node name="RoomDetection" parent="." unique_id=720449856 instance=ExtResource("14_28eo8")]
+
+[node name="Void" parent="." unique_id=37377126 instance=ExtResource("15_sw5cc")]
+
+[node name="Switches" type="Node2D" parent="." unique_id=1425845247]
+script = ExtResource("16_7w8t2")
+
+[node name="Switch" parent="Switches" unique_id=173414622 instance=ExtResource("17_x3rot")]
+position = Vector2(-96, -94)
+
+[node name="Switch2" parent="Switches" unique_id=1923028123 instance=ExtResource("17_x3rot")]
+position = Vector2(192, -94)
+
+[node name="Switch3" parent="Switches" unique_id=1577693325 instance=ExtResource("17_x3rot")]
+position = Vector2(-96, 194)
+
+[node name="Switch4" parent="Switches" unique_id=1580363005 instance=ExtResource("17_x3rot")]
+position = Vector2(192, 194)
+
+[node name="Goblin" parent="." unique_id=1858924414 instance=ExtResource("18_qu5aj")]
+position = Vector2(252, 244)
+roam_path = PackedVector2Array()
+
+[node name="Troll" parent="." unique_id=1347151060 instance=ExtResource("19_ciluc")]
+position = Vector2(492, 244)
+starting_direction = "left"
+roam_path = PackedVector2Array()
+
+[node name="RocketSlime" parent="." unique_id=1473158606 instance=ExtResource("20_tnccr")]
+position = Vector2(372, 364)
+
+[node name="Goblin2" parent="." unique_id=1352728524 instance=ExtResource("18_qu5aj")]
+position = Vector2(252, 484)
+roam_path = PackedVector2Array()
+
+[node name="Goblin3" parent="." unique_id=249101632 instance=ExtResource("18_qu5aj")]
+position = Vector2(492, 484)
+starting_direction = "left"
+roam_path = PackedVector2Array()

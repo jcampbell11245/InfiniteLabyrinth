@@ -498,6 +498,15 @@ func bar_cells() -> Array[Vector2i]:
 func is_safe(cell: Vector2i) -> bool:
 	return painted(cell) in [-1, Frame.SLICK, Frame.SLOW, Frame.FAST] || is_launcher(painted(cell))
 
+# Cells the player can come back up on when the room has shown them nowhere safe
+# (Room.landing_near): not one that's a hole or about to be, that would move them or count as
+# a step in a puzzle, or that's solid.
+func can_land_on(cell: Vector2i) -> bool:
+	var frame := painted(cell)
+	if is_teleport(frame) || is_bumper(frame) || is_bars(frame) || frame == Frame.SIMON:
+		return false
+	return frame != Frame.CRACKED || !_tiles.has(cell) || _tiles[cell].phase == Phase.RESTING
+
 # The cell is an open hole (cracked floor that gave way).
 func is_hole(cell: Vector2i) -> bool:
 	return _tiles.has(cell) && _tiles[cell].frame == Frame.CRACKED && _tiles[cell].phase == Phase.LIVE
