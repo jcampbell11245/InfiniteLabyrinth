@@ -26,7 +26,8 @@ extends TileMap
 #             stepping on and again every Tuning.spike_interval, and stay up while anyone
 #             is on them; Tuning.spike_up_time after the last one leaves, they go back down.
 #   Cracked   cracks when stood on (two frames, deeper halfway), then opens into a pit,
-#             then mends.
+#             then mends. It's whole again whenever the player comes back to the room
+#             (mend_cracked_floor).
 #   Paste     holds whoever steps in within Tuning.paste_reach of its edge, pulling them back
 #             when they stop. It never wears off: the player breaks free with
 #             Tuning.paste_rolls_to_escape rolls, counted down by a bar over their head
@@ -979,6 +980,14 @@ func _mend_hole(cell: Vector2i) -> void:
 	var nav := _room.nav_if_built()
 	if nav != null:
 		nav.set_blocked(cell, false)
+
+# Makes all the cracked floor whole again, holes and floor that's only started to crack alike.
+# The room calls it when the player leaves: tiles stand still while they're away, so otherwise
+# they'd come back to the floor as they left it.
+func mend_cracked_floor() -> void:
+	for cell: Vector2i in _tiles:
+		if _tiles[cell].frame == Frame.CRACKED && _tiles[cell].phase != Phase.RESTING:
+			_mend_hole(cell)
 
 # Moves `cell` to `phase` for `left` seconds and shows it.
 func _set_phase(cell: Vector2i, phase: Phase, left := 0.0) -> void:

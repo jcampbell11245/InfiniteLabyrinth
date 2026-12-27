@@ -144,6 +144,47 @@ func test_cracked_floor_gives_way_then_mends() -> void:
 	await wait_real(1.6) # Past the fall and the hole's time
 	expect(!layer(room).is_hole(cell), "mended")
 
+# One hole and one tile that's only started to crack, left behind by a player who goes away
+# for `away` seconds. Both timers are far too long to run out by themselves.
+func check_cracked_floor_resets(away: float) -> void:
+	var tuning := autoload("Tuning")
+	tuning.crack_time = 60.0
+	tuning.crack_respawn_time = 60.0
+	var design := RoomDesign.new()
+	design.set_cell(Vector2i(3, 6), RoomDesign.Cell.CRACKED)
+	design.set_cell(Vector2i(5, 6), RoomDesign.Cell.CRACKED)
+	var room: Room = await boot_design(design)
+	var hole := RoomDesign.tile_cell(Vector2i(3, 6))
+	var cracking := RoomDesign.tile_cell(Vector2i(5, 6))
+	layer(room)._open_hole(hole)
+	stand_on(room, Vector2i(5, 6))
+	await physics_frames(3)
+	stand_on(room, SPAWN)
+	await physics_frames(3)
+	expect(layer(room).is_hole(hole), "a hole before leaving")
+	expect(!layer(room).can_land_on(cracking), "and a tile cracking")
+
+	var game := autoload("Game")
+	var elsewhere := room.room_id + 1
+	game.overworld._place_room(RoomDesign.new().build_room(), elsewhere, WorldGenerator.MIDDLE_ROW, 1)
+	await physics_frames(3)
+	player().current_room = elsewhere
+	game.room_entered.emit(elsewhere)
+	await wait_real(away)
+	player().current_room = room.room_id
+	game.room_entered.emit(room.room_id)
+	await physics_frames(3)
+	for cell: Vector2i in [hole, cracking]:
+		expect(layer(room).can_land_on(cell), "%s is whole on coming back" % cell)
+		expect_equal(layer(room).get_cell_atlas_coords(0, cell).x, SpecialTiles.Frame.CRACKED, "and looks it")
+	expect(layer(room)._holes[hole].disabled, "the hole's pit is gone")
+
+func test_cracked_floor_resets_when_the_player_leaves() -> void:
+	await check_cracked_floor_resets(1.0) # Long enough to fade out
+
+func test_cracked_floor_resets_for_a_player_who_turns_straight_back() -> void:
+	await check_cracked_floor_resets(0.1)
+
 func test_paste_takes_three_rolls_to_escape() -> void:
 	var design := RoomDesign.new()
 	design.set_cell(Vector2i(4, 6), RoomDesign.Cell.PASTE)

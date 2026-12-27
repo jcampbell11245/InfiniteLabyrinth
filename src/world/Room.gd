@@ -801,6 +801,7 @@ func _on_room_entered(id: int) -> void:
 	elif id == room_id && faded_out:
 		fade.play("FadeIn")
 		faded_out = false
+		_mend_cracked_floor() # In case they turned back before the fade out ended
 	if id == room_id:
 		_kill_streak = 0
 		visited = true
@@ -813,8 +814,8 @@ func _on_room_entered(id: int) -> void:
 	_refresh_doors()
 
 # Once the room has faded to black behind a player who left, any enemy still alive goes
-# back to where it started, unseen. (A player who turns back before the fade ends cuts it
-# short, and finds the enemies where they left them.)
+# back to where it started, unseen, and cracked floor mends. (A player who turns back before
+# the fade ends cuts it short, and finds the enemies where they left them.)
 func _on_fade_finished(anim_name: StringName) -> void:
 	if anim_name != "FadeOut":
 		return
@@ -822,10 +823,16 @@ func _on_fade_finished(anim_name: StringName) -> void:
 	# back in by any side.
 	if has_locked_doors():
 		_draw_unlocked_doors()
+	_mend_cracked_floor()
 	for child in get_children():
 		var enemy := child as Enemy
 		if enemy != null && !enemy.is_queued_for_deletion():
 			enemy.reset_to_spawn()
+
+func _mend_cracked_floor() -> void:
+	var special := _special_tiles()
+	if special != null:
+		special.mend_cracked_floor()
 
 func _on_keys_changed(_keys: int) -> void:
 	_refresh_doors()
