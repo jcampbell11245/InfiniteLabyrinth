@@ -4,6 +4,9 @@
 
 ## Fixed
 
+- Two tests (the cannon missile's and the ram stick's parry windows) failed when the
+  developer's save was past floor 1. Tests started on the save's floor, and the parry window
+  narrows floor by floor. The test runner now starts every test on floor 1.
 - Wizards' staff swipes twinkled at the end of the swing instead of before it. The swipe
   borrows the cast animation, whose swing starts a frame before the fireball comes out, so
   the windup hold froze it mid-swing. It now holds and twinkles with the staff raised, the

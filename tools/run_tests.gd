@@ -86,6 +86,7 @@ func _run() -> void:
 				continue
 			_reset_tuning() # The first test starts from the same settings as the rest
 			_reset_secondary() # A save with another weapon equipped must not change every test
+			_reset_floor() # Nor one saved further down
 			var case: RefCounted = script.new()
 			case.tree = self
 			counter.take() # Errors from before this test aren't its own
@@ -131,6 +132,11 @@ func _reset_secondary() -> void:
 	save_data.set("owned_secondaries", owned)
 	save_data.set("equipped_secondary", BOW_SECONDARY)
 	root.get_node("Game").secondary = BOW_SECONDARY
+
+# Every test starts on floor 1: some rules change floor by floor (the parry window narrows),
+# and a developer's save can be on any floor. Tests about later floors set it themselves.
+func _reset_floor() -> void:
+	root.get_node("SaveData").set("floor_number", 1)
 
 # SaveData back to what was loaded, so one test's progress or volumes can't leak into the
 # next. Writes stay off, in case a test turned them back on.
