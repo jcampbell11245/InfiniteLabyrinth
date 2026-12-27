@@ -9,7 +9,7 @@ extends Node
 # slow motion and the paused shop hold it too):
 # - Lucky cat: enemies drop Tuning.lucky_cat_coin_multiplier times the coins and an arrow
 #   drop Tuning.lucky_cat_arrow_drop_chance of the time (Enemy.die).
-# - Ram stick: the parry window is Tuning.ram_stick_parry_multiplier times as long
+# - Ram stick: the parry window (Tuning.floor_parry_window) is Tuning.ram_stick_parry_multiplier times as long
 #   (parry_window, read wherever a glint opens one).
 # - Broken watch: the level timer stops, and hits and falls take no time (LevelCountdown,
 #   Player.lose_time).
@@ -72,10 +72,10 @@ static func active(kind: Items.Kind) -> bool:
 	var effects := current()
 	return effects != null && effects.is_active(kind)
 
-# The parry window an enemy's glint opens: Tuning.parry_window (or `base`, for windows of
+# The parry window an enemy's glint opens: the floor's (or `base`, for windows of
 # their own like a dragon's breath), longer under a ram stick.
 static func parry_window(base := -1.0) -> float:
-	var window := base if base >= 0 else Tuning.parry_window
+	var window := base if base >= 0 else Tuning.floor_parry_window()
 	return window * Tuning.ram_stick_parry_multiplier if active(Items.Kind.RAM_STICK) else window
 
 # Times the coins an enemy drops.

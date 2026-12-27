@@ -6,7 +6,7 @@ extends MeleeEnemy
 # at them: no turn to wait for, no circling, no pause. Once its body is within
 # Tuning.hobgoblin_contact_reach of the player's (the gap between their hurtboxes) it stops dead
 # and glints (white, at once, with no random windup hold), and when the glint's
-# Tuning.parry_window runs out it goes off: a blast of Tuning.hobgoblin_blast_radius that
+# the parry window runs out it goes off: a blast of Tuning.hobgoblin_blast_radius that
 # hurts the player (rolling doesn't save them; only getting out of the blast does) and every
 # enemy caught in it.
 #

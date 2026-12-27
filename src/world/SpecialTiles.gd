@@ -17,7 +17,7 @@ extends TileMap
 #             plate and the slow and fast tiles.
 #   Plate     is stepped on, clicks down, then goes live like wires, then re-arms.
 #             Swinging the sword into live wires or a live plate breaks it for good. Wires
-#             twinkle as they go live. A plate twinkles Tuning.parry_window before it goes
+#             twinkle as they go live. A plate twinkles the floor's parry window before it goes
 #             live, as an enemy does before it strikes, and a swing in that window breaks
 #             it before it can shock anyone: that's how the player counters a plate they
 #             have stepped on (the swing reaches their own cell, SWORD_REACH).
@@ -897,7 +897,7 @@ func _update_plate(cell: Vector2i, tile: Dictionary, delta: float) -> void:
 	# Like an enemy's strike, it twinkles a parry window before it goes live, a moment after
 	# it clicks (Tuning.plate_twinkle_delay); from then a swing counters it (_counterable).
 	if tile.phase == Phase.WARNING && !tile.get("twinkled", false) \
-			&& tile.left <= Tuning.parry_window:
+			&& tile.left <= Tuning.floor_parry_window():
 		tile.twinkled = true
 		_twinkle(cell)
 	if tile.left > 0:
@@ -1277,7 +1277,7 @@ func _step_on(body: CharacterBody2D, record: Dictionary, cell: Vector2i, feet: V
 				_hurt(body, Tuning.spike_damage)
 		Frame.WIRES, Frame.PLATE:
 			if tile.frame == Frame.PLATE && tile.phase == Phase.RESTING && !tile.has("rearm_at"):
-				_set_phase(cell, Phase.WARNING, Tuning.plate_twinkle_delay + Tuning.parry_window) # Click
+				_set_phase(cell, Phase.WARNING, Tuning.plate_twinkle_delay + Tuning.floor_parry_window()) # Click
 				Juice.burst(self, _centre(cell), DUST, 4, 20.0, Vector2.ZERO, 1.0, 0.2)
 			if tile.phase == Phase.LIVE && !rolling && record.shocked.get(cell, -1) != tile.cycle:
 				record.shocked[cell] = tile.cycle

@@ -29,7 +29,9 @@ var sword_damage := 1.0
 var arrow_damage := 1.0
 var arrow_charge_time := 0.6 # Seconds the shoot button must be held for a charged arrow
 var arrow_charge_multiplier := 2.0 # Damage of a charged arrow, times arrow_damage
-var parry_window := 0.25 # Seconds from the twinkle to the strike; a sword hit in it parries
+var parry_window := 0.3 # Seconds from the twinkle to the strike on floor 1; a sword hit in it parries. Read it through floor_parry_window()
+var parry_window_step := 0.025 # Seconds the parry window loses each floor after the first
+var parry_window_last_floor := 5 # The floor it stops shrinking on (0.2 seconds from there on)
 var parried_stun_time := 1.0 # Seconds a parried enemy stands helpless
 var instant_finisher := true # While a parried enemy is stunned, swings skip the sword cooldown
 var parried_knockback := 0.5 # Times the enemy's knockback_speed for being parried
@@ -391,7 +393,7 @@ const FIELDS := [
 	["Player", "roll_cooldown", "Roll cooldown (s)", 0, 5, 0.05, "Player.gd roll_cooldown.start(1)"],
 	["Player", "sword_damage", "Sword damage", 0, 20, 0.5, "Enemy.gd SWORD_DAMAGE"],
 	["Player", "arrow_damage", "Arrow damage", 0, 20, 0.25, "Player.gd ARROW_DAMAGE"],
-	["Player", "parry_window", "Parry window (s)", 0, 2, 0.01, "Enemy.gd PARRY_WINDOW"],
+	["Player", "parry_window", "Parry window, floor 1 (s)", 0, 2, 0.01, "Enemy.gd PARRY_WINDOW"],
 	["Player", "seconds_per_damage", "Seconds lost per damage", 0, 60, 0.5, "new (Player.lose_time; replaced health)"],
 	["Enemies", "enemy_health_multiplier", "Health multiplier", 0.1, 10, 0.1, "new (enemy .tscn health)"],
 	["Enemies", "enemy_damage_multiplier", "Damage multiplier", 0, 10, 0.1, "new (enemy .tscn damage)"],
@@ -441,6 +443,13 @@ func reset(key: String) -> void:
 func reset_all() -> void:
 	for key: String in _defaults:
 		reset(key)
+
+# The parry window on the floor being played: it narrows floor by floor, then holds. It's how
+# long an enemy waits after its twinkle, so enemies also strike sooner on later floors.
+func floor_parry_window() -> float:
+	var floor_number := Game.overworld.floor_number if is_instance_valid(Game.overworld) else 1
+	var floors_down := clampi(floor_number, 1, parry_window_last_floor) - 1
+	return maxf(parry_window - parry_window_step * floors_down, 0.0)
 
 # The level timer's full length for the current time upgrade.
 func time_limit() -> float:

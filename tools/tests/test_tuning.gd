@@ -22,6 +22,17 @@ func test_reset_all_covers_values_outside_the_menu() -> void:
 	tuning.reset_all()
 	expect_equal(tuning.spike_interval, shipped, "spike_interval after reset_all")
 
+func test_the_parry_window_narrows_until_floor_5() -> void:
+	await boot_floor()
+	var tuning := autoload("Tuning")
+	var overworld: Overworld = autoload("Game").overworld
+	var wanted := {1: 0.3, 2: 0.275, 3: 0.25, 4: 0.225, 5: 0.2, 6: 0.2, 12: 0.2}
+	for floor_number: int in wanted:
+		overworld.floor_number = floor_number
+		expect_near(tuning.floor_parry_window(), wanted[floor_number], 0.0001, "floor %d" % floor_number)
+		expect_near(ItemEffects.parry_window(), wanted[floor_number], 0.0001, "enemies' on floor %d" % floor_number)
+		expect_near(ItemEffects.parry_window(0.15), 0.15, 0.0001, "a window of its own stays put")
+
 func test_reset_restores_the_default() -> void:
 	var tuning := autoload("Tuning")
 	var shipped: float = tuning.default_of("player_speed")

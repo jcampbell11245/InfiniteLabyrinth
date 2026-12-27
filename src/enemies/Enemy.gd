@@ -21,7 +21,7 @@ const CLOSE_RANGE := 25 # Pixels on either axis
 @export var attack_cooldown_length: float
 # Parrying. The attack animation freezes on its last windup frame (the one before
 # attack_frame) for a random windup hold, rolled within this range each attack. Then a
-# twinkle shows and the enemy holds Tuning.parry_window longer before striking. A sword hit in
+# twinkle shows and the enemy holds the floor's parry window longer before striking. A sword hit in
 # that window parries; one before the twinkle is blocked and staggers the player; one
 # after it is too late (see _on_player_sword). Both 0 means no hold, twinkle or parrying.
 @export var windup_hold_min := 0.0
@@ -901,7 +901,7 @@ func _show_dizzy(on: bool) -> void:
 		_dizzy = Juice.dizzy(self, dizzy_offset)
 
 # Call every frame. Freezes the attack animation on its last windup frame, once per
-# attack: a random windup hold, then the twinkle, then Tuning.parry_window, then the strike.
+# attack: a random windup hold, then the twinkle, then the parry window, then the strike.
 # The attack cooldown is paused too, so the hold adds to the time between attacks
 # instead of eating into it.
 func _update_windup() -> void:

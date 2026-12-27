@@ -26,6 +26,11 @@ it reaches 0:00. The clock stands still in the start and end rooms. The merchant
 **Upgrades** tab sells lasting upgrades, nine levels each: **Time** (more seconds on the
 clock) and **Looting** (more coins per kill).
 
+**Parrying gets tighter as you go down.** An enemy twinkles just before it strikes, and a sword
+hit in that moment parries it. The window is 0.3 seconds on floor 1 and shrinks by 0.025 each
+floor to 0.2 on floor 5, where it stays (`Tuning.floor_parry_window`). Pressure plates follow
+it too; dragons' breath and rocket barrages keep their own, tighter windows.
+
 The merchant's **Secondaries** tab is also the weapon menu. The bow is owned from the start;
 the **wizard staff** (a spread of three purple blasts), **catapult** (slow to arm, a blast over
 the impact square and its neighbours) and **axe arm** (a boomerang through several enemies)
