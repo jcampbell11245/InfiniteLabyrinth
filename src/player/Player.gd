@@ -149,7 +149,8 @@ var knockback_into_pits := false
 var _slide := Vector2.ZERO # Last frame's walking velocity, carried on slick floor
 var _ground_factor := 1.0 # Speed and attack speed from the tile underfoot (_apply_ground)
 var _ground_sound: AudioStreamPlayer # Speeding up or slowing down on a tile
-var last_tile := Vector2.ZERO # Where the player respawns after falling down a pitfall
+var last_tile := Vector2.ZERO # The last safe floor stood on, to respawn on after a fall (_respawn_position)
+var _entered_at := Vector2.ZERO # Where the player's feet were (global) as they came into the room they're in
 var last_velocity := Vector2.ZERO # Walking velocity when the boss-door cutscene started
 var _ghost_timer := 0.0
 var _roll_dir := Vector2.ZERO # The way the last roll went, for _enemy_push
@@ -863,6 +864,17 @@ func _update_respawn_point() -> void:
 	if tiles.get_cell_source_id(0, cell) != -1 && room.is_safe_ground(cell):
 		last_tile = room.position + tiles.map_to_local(cell) + RESPAWN_OFFSET
 
+# Where a fall puts the player back: the last safe floor they stood on, if it's in the room
+# they're in. In a room where they've stood on none (its floor may be all quicksand or
+# cracked), that's still in the room before, perhaps behind a locked door, so they come back
+# by the way they came in instead.
+func _respawn_position() -> Vector2:
+	var room := Game.room_by_id(current_room)
+	if room.is_inside_floor(last_tile):
+		return last_tile
+	var landing: Variant = room.landing_near(_entered_at)
+	return last_tile if landing == null else (landing as Vector2) + RESPAWN_OFFSET
+
 # A sound player made in code for the roll and landing sounds, which swap streams each play.
 func _add_sound(volume_db: float) -> AudioStreamPlayer:
 	var sound := AudioStreamPlayer.new()
@@ -1155,7 +1167,7 @@ func _fall() -> void:
 func _on_respawn_cooldown_timeout() -> void:
 	visible = true
 	Game.room_by_id(current_room).player_active = true
-	position = last_tile
+	position = _respawn_position()
 	take_damage(Tuning.pitfall_damage, "", true)
 	_land_sound.volume_db = PIT_LAND_DB
 	_play_random(_land_sound, LANDINGS, 0.05)
@@ -1322,6 +1334,7 @@ func _set_arches_in_front(in_front: bool) -> void:
 # Entered the next room
 func _on_room_detector_area_entered(area: Area2D) -> void:
 	current_room = area.get_parent().room_id
+	_entered_at = global_position + FEET
 	auto_walking = false
 	_door_lane = null
 	_set_arches_in_front(false)

@@ -247,6 +247,36 @@ func is_safe_ground(cell: Vector2i) -> bool:
 	var special := _special_tiles()
 	return special == null || special.is_safe(cell)
 
+# The centre (global) of the cell nearest global `point` that the player can come back up on
+# after a fall, for a room where they've stood on no safe ground yet: it may slow or hurt
+# them, but it's floor they can stand on. Null if there's none.
+func landing_near(point: Vector2) -> Variant:
+	var best: Variant = null
+	for x in range(FLOOR_FIRST, floor_last + 1):
+		for y in range(FLOOR_FIRST, floor_last + 1):
+			var cell := Vector2i(x, y)
+			var centre := tiles.to_global(tiles.map_to_local(cell))
+			if best != null && point.distance_squared_to(centre) >= point.distance_squared_to(best):
+				continue
+			if can_land_on(cell) && !_is_solid_at(centre):
+				best = centre
+	return best
+
+# True when `cell` is floor that will hold the player for now, traps included.
+func can_land_on(cell: Vector2i) -> bool:
+	var special := _special_tiles()
+	return _on_floor(cell) && !_is_pit(cell) && (special == null || special.can_land_on(cell))
+
+# A wall, an inner wall or a rock fills the middle of the cell centred on global `centre`.
+func _is_solid_at(centre: Vector2) -> bool:
+	var probe := RectangleShape2D.new()
+	probe.size = RoomNav.PROBE_SIZE
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = probe
+	query.transform = Transform2D(0, centre)
+	query.collision_mask = RoomNav.SOLID_MASK
+	return !get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty()
+
 func _special_tiles() -> SpecialTiles:
 	return get_node_or_null(SpecialTiles.NODE_NAME) as SpecialTiles
 
