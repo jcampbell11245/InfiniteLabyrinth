@@ -69,9 +69,9 @@ playtested, not heard, not checked on another OS).
 See README → Layout for the folder map. The parts you'll touch most:
 
 - **`src/autoload/Tuning.gd`** holds every gameplay number. Don't hard-code a balance value
-  in game code: add a `var` here with a comment (units, what it does) and a row in `FIELDS`
-  (`[category, key, label, min, max, step, where it used to live]`) so the F2 debug menu can
-  change it live. Read it as `Tuning.<name>` where it's used, so changes apply at once.
+  in game code: add a `var` here with a comment (units, what it does). The F2 debug menu shows only the
+  values listed in `FIELDS` (`[category, key, label, min, max, step, where it used to live]`).
+  It's kept short on purpose: add a row only when the developer asks for one. Read it as `Tuning.<name>` where it's used, so changes apply at once.
 - **`Game`** (signals and references to the player, camera, rooms), **`SaveData`** (the save
   file: add a field to `load_from_disk`, `save` and `reset` together; old saves must still
   load), **`Juice`** (hit-stop, slow motion, shake, flashes, particle bursts, sound pitch
@@ -102,7 +102,7 @@ See README → Layout for the folder map. The parts you'll touch most:
     after that one don't come: `Player` calls `Enemy.landed_hit`, which calls
     `_end_combo_on_hit` (`MeleeEnemy` drops the rest of its turn's swings and any double
     attack, `Centaur` ends its combo). A new enemy with multi-hit attacks overrides
-    `_end_combo_on_hit`. It can be switched off with `Tuning.combos_end_on_hit` (F2, AI tab).
+    `_end_combo_on_hit`. It can be switched off with `Tuning.combos_end_on_hit`.
   - *Rolling through a red (unparryable) attack and hitting the enemy from behind dazes it
     like a parry, with no damage* (`Enemy._dazed_from_behind`). That works during the attack
     and while the enemy is still stuck recovering from it (`_in_rollable_recovery`: a

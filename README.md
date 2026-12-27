@@ -309,12 +309,12 @@ spots inside it. Seeing the player, being hit (arrows included) or being alerted
 enemy ends roaming and it fights as usual. Wizards can't roam, since they react to the
 player anywhere in the room, and nor can dragons, which hover where they start. In room
 scenes these are each enemy's `roam_mode`, `roam_path` and `roam_area`;
-roaming speed and pauses are in `Tuning.gd` (the debug menu's AI tab).
+roaming speed and pauses are in `Tuning.gd`.
 
 **Pilot**, at the end of the Roaming row while an orc, dragon or centaur is selected, puts a
 goblin pilot on it from the start; the editor
-draws it riding. Without it, each of them still has a small chance (the debug menu's Goblins
-tab) of getting one in the game, and a pilot placed on foot may run to the nearest free mount and
+draws it riding. Without it, each of them still has a small chance (`pilot_spawn_chance` in
+`Tuning.gd`) of getting one in the game, and a pilot placed on foot may run to the nearest free mount and
 climbs on (once it has noticed you, 40% of its decisions). A pilot takes hits before its
 mount, and its slash ends each of the mount's combos. In room scenes this is the mount's `spawn_with_pilot`; pilots made this way
 aren't in the room's `enemy_count` (the room counts them as they appear).
@@ -339,7 +339,7 @@ premium server: it also gives half its boost to every enemy anywhere on the floo
 breaks, its room shows silver on the minimap from the start, and a "Premium servers online"
 banner announces it as the floor begins. In room scenes these are each server's `buff`,
 `buff_pool`, `whole_room`, `radius` and `floor_wide_eligible`; the strengths, swap time and
-premium chances are in the debug menu's Servers tab.
+premium chances are in `Tuning.gd`.
 
 **Tileset** switches the preview (and the play-test) between each floor's art, so a room can
 be checked on floor 2's tiles. **Floors** is a dropdown checklist of floors 1-10 that the room
@@ -403,14 +403,14 @@ player from spikes and shocks.
 | Simon says | White tiles that open a room cleared by switches, in place of switches (the room creator won't put both in one room). Shortly after you come in they light up one at a time in a random order, each with its own note; step on them in that order and each stays lit, and the room opens once all are. Stepping on the wrong one hurts, flashes it red and shows the order again from the start. Stepping back on one you've already done doesn't count (nor hurt). If you wait a few seconds without stepping on one, the order is shown again; stepping on one while it's being shown cuts the show short and counts. Rolling over one doesn't press it, and enemies don't press them. Leaving and coming back shows the order again. |
 | Quicksand | Slows walking, rolling and attacking (to half speed) and slowly draws you under: you sink into it, with a bar over your head counting down, and after two and a half seconds in it you go under and fall as down a pitfall (the same damage, back on the last solid floor you stood on). A stretch of quicksand counts as one, so moving from cell to cell doesn't help. Step out and you pop straight back up; rolling neither sinks you further nor lifts you out. Enemies are only slowed, never sink, and walk round it when they can. |
 | Arrow launcher | A hole in the wall that shoots an arrow straight out across the room every two seconds, starting a second after you come in; every launcher in a room shoots together. The arrows hurt you (not enemies) and break on walls and rocks. It only goes against the room's wall or an inner wall, facing out of the wall, never where a doorway opens (it can sit in the two upper cells of a side door, above the doorway itself); in a corner, click it again to turn it to the other wall. Taking away the inner wall it's in takes it away too. The floor in front of it is ordinary floor. |
-| Poison | Drains your time while your feet are on it: the level timer runs down an extra two seconds every second (Tuning.poison_drain, F2 Tiles tab), rolling or not, with no flinch or knockback. A green bar over your head, motes rising from your feet, faster bubbling and a quiet repeating bubble sound show it's working. Enemies don't mind it (it's your time it drains), so they walk over it and can be placed on it. You're never put back on it after a fall. |
+| Poison | Drains your time while your feet are on it: the level timer runs down an extra two seconds every second (Tuning.poison_drain), rolling or not, with no flinch or knockback. A green bar over your head, motes rising from your feet, faster bubbling and a quiet repeating bubble sound show it's working. Enemies don't mind it (it's your time it drains), so they walk over it and can be placed on it. You're never put back on it after a fall. |
 | Metal bars | A barred fence that stops you and every enemy (dragons too) like a wall, but every shot flies through it, yours and the enemies'. Enemies see you through bars, but only come for you if they could get to you: one shut in by bars and walls ignores you. A group of bar cells shows bars only round its outside, so a 2x2 block is one cage. An enemy placed on bars stands inside the cage (in the middle of its cell), free to move about in it but never out, and walled off from you; shots still go both ways through the bars. |
 | Laser spinner | A post with a laser bar sweeping round it, clockwise or counterclockwise (about one turn every four seconds), that hurts the player and walking enemies whose feet it crosses. A hit knocks you back the way the bar is sweeping and gives you the usual moment of invincibility, as an enemy's hit does. Roll through it to take no damage. The post is solid. In the room creator it's placed like an enemy (one per cell, on plain floor or a pitfall, not counted as an enemy): select it and drag its circle to set how long the bar is (48 px, two cells, to start), use the Facing buttons (Up, Down, Left or Right; not Auto) to set which way the bar points when the room starts, and CW or CCW (at the end of the Roaming row) for which way it turns. Right and clockwise to start; the bar's start and a curved arrow the way it turns are drawn on it. A bar long enough to reach a wall stops there. Clearing enemies leaves it; clearing tiles takes it away. |
 | Bumper | A round pinball bumper standing in its cell, solid like a rock: enemies path round it and arrows, fireballs and lasers break on it. Run (or roll) into it and it knocks you back the opposite way to the one you were going (run in diagonally and you go back out diagonally), with no damage, flinch or invincibility, and it can bounce you into a pit (an enemy's hit never knocks you into one); it squashes, lights up and boings. Every touch bounces you, so pressing on into it bounces you again and again. Walking enemies that run into it bounce off too (flying ones pass over). |
 | Spike slider | A spiked block that slides back and forth in a straight line (about two and a half cells a second), turning straight round when it runs into a wall, an inner wall, a rock, a laser spinner's post or anything else solid. Pits don't stop it: it slides straight over them as if they were floor. Touching it hurts, knocks you away from it and gives you the usual moment of invincibility, as an enemy's hit does; roll through it to take no damage. It hurts walking enemies it touches too. It isn't solid. In the room creator it's placed like an enemy (one per cell, on plain floor or a pitfall, not counted as an enemy): select it and use the Facing buttons (Up, Down, Left or Right; not Auto) to set which way it sets off, shown by an arrow on it. Right to start. Clearing enemies leaves it; clearing tiles takes it away. |
 | Teleporter | Sends whoever steps on it, and any arrow, fireball or laser flying over it, to the other square of the same colour and symbol (the next one in reading order, if there are more than two). Step off before using it again. Standing right by one lights up the square it sends to. Going through squashes the square the way it was entered and stretches the far one out. |
 
-Their timings, damage and strengths are in the debug menu's **Tiles** tab (`Tuning.gd`). In a
+Their timings, damage and strengths are in `Tuning.gd`. In a
 room scene they're a `SpecialTiles` layer (`src/world/tiles/SpecialTiles.tscn`), painted with
 the frames of `assets/sprites/tiles/special_tiles.png` (placeholder art, see
 [PENDING_ASSETS.md](PENDING_ASSETS.md)); the room creator's
@@ -419,14 +419,17 @@ export lists them in its grid.
 ### Debug menu
 
 In debug builds (running from the editor or a debug export), **F2** opens the debug menu over
-the game and pauses it; F2 or **Close** shuts it again. The **Progress** tab edits the running
+the game and pauses it; F2 or **Close** shuts it again. A strip under the title shows the room
+you're in: what kind it is (normal, key, start, end or boss), its name (its scene's file name) and
+its [difficulty](#room-difficulty). The **Progress** tab edits the running
 floor (coins, keys, arrows, time left, floor, upgrade levels) and has Refill time, Kill
-enemies in this room and Next floor buttons. The other tabs edit the gameplay numbers in
-`src/autoload/Tuning.gd` (roll, parry window, damage, enemy multipliers, special tiles, timer,
-loot, hit-stop, cheats like god mode), which game code reads live. **Display → Show FPS** puts a
+enemies in this room and Next floor buttons. The other tabs hold the settings worth
+changing while playing: **Cheats** (god mode, freeze enemies), **Player**, **Enemies**, **Floors**
+(time, starting items, room difficulty) and **Display** (FPS, lighting, game speed, screen shake).
+They apply live. Every other gameplay number is changed in `src/autoload/Tuning.gd`. **Display → Show FPS** puts a
 frames-per-second readout in the bottom-right corner, above the minimap. Each row has a **Reset**: Tuning rows go back
 to their shipped value, Progress rows to what they were when the menu opened. **Reset all**
-resets every row. **Export** writes every Tuning value, changed ones first and marked `*`, to a
+resets every row. **Export** writes the menu's Tuning values, changed ones first and marked `*`, to a
 `tuning_exports` folder (same locations as the room creator's export) and copies it to the
 clipboard. Hover a row's name to see where its value lives in the code. Changed values last
 until the game closes; copy the ones you want to keep into the defaults in `Tuning.gd`.
@@ -517,7 +520,7 @@ See [BUGS.md](BUGS.md) and the open issues.
 ```
 assets/        sprites, sfx (sources in assets/sfx/SOURCE.txt), music, fonts; placeholders
                are listed in PENDING_ASSETS.md, with previews in docs/pending_assets/
-src/autoload/  Tuning (every gameplay number, edited live by the debug menu), SaveData (save
+src/autoload/  Tuning (every gameplay number; the debug menu edits the main ones live), SaveData (save
                file), Bindings (keyboard/controller bindings applied to InputMap), Game (coins,
                keys, game-wide signals and references to the player, camera and rooms), Music,
                Juice (hit-stop, slow motion, screen shake, sound pitch variation and keeping

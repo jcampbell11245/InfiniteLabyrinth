@@ -2,7 +2,7 @@ extends Timer
 
 # Time limit for the floor: 90 seconds plus 30 per time upgrade, 6 minutes at max level.
 
-# Both numbers live in Tuning (base_time, time_per_level) so the debug menu can change them.
+# Both numbers live in Tuning (base_time, time_per_level) with the other gameplay numbers.
 #
 # It only runs in the cave: the clock holds still while the player is in the start room
 # (shopping, getting ready) or the end room (the floor is as good as done), and while a

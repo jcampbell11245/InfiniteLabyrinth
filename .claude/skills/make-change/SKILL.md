@@ -105,7 +105,7 @@ git switch -c <branch> origin/master
 
 ## 5. Make the change
 
-Follow [AGENTS.md](../../../AGENTS.md): gameplay numbers in `Tuning.gd` with a `FIELDS` row,
+Follow [AGENTS.md](../../../AGENTS.md): gameplay numbers in `Tuning.gd`,
 static typing, comments that explain why, LF line endings, careful `.tscn` edits, sound
 provenance in `assets/sfx/SOURCE.txt`, README/BUGS.md updates. Add or update a test in
 `tools/tests/` for rules that can be checked without the screen.

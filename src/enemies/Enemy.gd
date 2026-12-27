@@ -701,7 +701,7 @@ func _dazed_from_behind(from_direction: String) -> void:
 		stagger(from_direction)
 
 # The player calls this when this enemy's hit took health off them. With
-# Tuning.combos_end_on_hit (on by default; F2) the hit ends the enemy's combo: whatever it had
+# Tuning.combos_end_on_hit (on by default) the hit ends the enemy's combo: whatever it had
 # lined up after it doesn't come (_end_combo_on_hit), so being hit is never followed by a
 # string of more hits.
 func landed_hit() -> void:

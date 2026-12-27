@@ -15,8 +15,8 @@ extends Node
 # fireballs and lasers so they stand out in the dark, and a blue one on knights, whose
 # visor and sword also glow (GlowMask). Dropped loot doesn't glow. Inner walls block the light: each room gets light
 # occluders over its wall cells, so they cast shadows. Lights and occluders are attached as
-# nodes spawn, so nothing else needs to know about lighting. Every number is in Tuning (the
-# F2 menu's Lighting tab) and applies live.
+# nodes spawn, so nothing else needs to know about lighting. Every number is in Tuning and
+# applies live.
 #
 # The start and end rooms stay fully lit: walking into one fades the darkness (and the
 # lights, which would only wash it out) away, and walking out brings them back.

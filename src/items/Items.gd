@@ -39,7 +39,7 @@ static func description(kind: Kind) -> String:
 	var text: String = INFO[kind].text
 	return text % roundi(duration(kind)) if text.contains("%d") else text
 
-# Coins the merchant asks for `kind` (Tuning, so the debug menu can change it).
+# Coins the merchant asks for `kind` (set in Tuning).
 static func price(kind: Kind) -> int:
 	match kind:
 		Kind.SKELETON_KEY: return Tuning.skeleton_key_price

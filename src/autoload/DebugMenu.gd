@@ -1,10 +1,11 @@
 extends CanvasLayer
 
 # Debug menu, debug builds only. F2 opens it over the game (pausing it) and closes it
-# again. Tabs hold the Tuning values plus a Progress tab for the running floor (coins,
+# again. A strip under the title says which room the player is in, its name and its
+# difficulty. Tabs hold the main Tuning values (Tuning.FIELDS) plus a Progress tab for the running floor (coins,
 # keys, arrows, time, upgrade levels). Every row has its own Reset; Reset all
 # resets every row. Tuning rows reset to the shipped value, Progress rows to what they
-# were when the menu was opened. Export writes every Tuning value, changed ones marked,
+# were when the menu was opened. Export writes those Tuning values, changed ones marked,
 # to a tuning_exports folder (like the room creator's export) and copies it to the
 # clipboard.
 
@@ -52,6 +53,7 @@ class Row:
 var _root: Control
 var _tabs: TabContainer
 var _progress_box: VBoxContainer
+var _room_info: Label
 var _status: Label
 var _open_folder: Button
 var _rows: Array[Row] = []
@@ -84,6 +86,7 @@ func _input(event: InputEvent) -> void:
 func open() -> void:
 	_paused_by_menu = !get_tree().paused
 	get_tree().paused = true
+	_room_info.text = _room_text()
 	_build_progress()
 	for row in _rows:
 		_refresh(row)
@@ -96,6 +99,34 @@ func close() -> void:
 	if _paused_by_menu:
 		get_tree().paused = false
 	_paused_by_menu = false
+
+# --- Current room ---
+
+# What the strip under the title says about the room the player is in.
+func _room_text() -> String:
+	if !is_instance_valid(Game.player) || !is_instance_valid(Game.overworld):
+		return "Current room: none (start a run)"
+	var room := Game.room_by_id(Game.player.current_room)
+	if room == null:
+		return "Current room: none"
+	return "Current room: %s     Name: %s     Difficulty: %s" % [_room_kind(room), _room_name(room),
+		"%d of %d" % [room.difficulty, Room.MAX_DIFFICULTY] if room.difficulty > 0 else "not rated"]
+
+func _room_kind(room: Room) -> String:
+	if Game.overworld.is_test():
+		return "room creator play-test"
+	match room.room_id:
+		Constants.START_ROOM: return "start room"
+		Constants.END_ROOM: return "end room"
+		Constants.BOSS_ROOM: return "boss room"
+	if Overworld.tutorial:
+		return "tutorial room"
+	return "key room" if room.is_key_room() else "normal room"
+
+# The scene's file name, as in src/world/rooms/. The node's own name can have a number added
+# when a room is on the floor twice, and a play-test's room isn't saved as a scene.
+func _room_name(room: Room) -> String:
+	return "unsaved design" if Game.overworld.is_test() else room.scene_file_path.get_file().get_basename()
 
 # --- Rows ---
 
@@ -418,6 +449,10 @@ func _build() -> void:
 	_open_folder = _button(header, "Open folder", _open_export_folder)
 	_open_folder.disabled = true
 	_button(header, "Close", close)
+
+	_room_info = Label.new()
+	_room_info.add_theme_stylebox_override("normal", _box(FIELD))
+	column.add_child(_room_info)
 
 	_tabs = TabContainer.new()
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
