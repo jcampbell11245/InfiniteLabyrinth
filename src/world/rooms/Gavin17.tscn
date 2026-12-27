@@ -21,6 +21,7 @@
 
 [node name="Gavin17" type="Node2D" unique_id=697913893]
 script = ExtResource("1_oji5j")
+completion_criteria = "switches"
 difficulty = 1
 
 [node name="Tiles" parent="." unique_id=326158555 instance=ExtResource("2_my2kp")]

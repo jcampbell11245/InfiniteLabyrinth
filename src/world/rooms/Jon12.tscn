@@ -22,6 +22,7 @@
 
 [node name="Jon12" type="Node2D" unique_id=697913893]
 script = ExtResource("1_ii5kv")
+completion_criteria = "switches"
 enemy_count = 4
 difficulty = 2
 

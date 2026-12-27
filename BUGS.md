@@ -4,6 +4,8 @@
 
 ## Fixed
 
+- Jon12, Gavin13 and Gavin17 had switches but never locked: nothing was set to clear them. They
+  now stay locked until every switch is hit.
 - Two tests (the cannon missile's and the ram stick's parry windows) failed when the
   developer's save was past floor 1. Tests started on the save's floor, and the parry window
   narrows floor by floor. The test runner now starts every test on floor 1.

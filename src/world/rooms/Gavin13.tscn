@@ -23,6 +23,7 @@
 
 [node name="Gavin13" type="Node2D" unique_id=697913893]
 script = ExtResource("1_jorw2")
+completion_criteria = "switches"
 enemy_count = 1
 difficulty = 2
 
