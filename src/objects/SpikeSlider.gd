@@ -19,7 +19,9 @@ extends Node2D
 # (starting_direction). It only moves while the player is in its room, as the floor's traps
 # only run then.
 
-const HALF := 11.0 # Pixels from its middle to the tips of its spikes (the sprite is 22 square)
+# Pixels from its middle to where it turns: a pixel short of the tips of its spikes (the
+# sprite is 24 square), which just touch the wall.
+const HALF := 11.0
 # Pixels from its middle, each way, that it hurts: the player's hurtbox overlapping that
 # square, or an enemy's feet inside it.
 const HIT_HALF := 10.0

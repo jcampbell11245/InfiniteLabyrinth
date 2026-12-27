@@ -133,7 +133,7 @@ enum Frame {
 	# Columns 118 to 129 are quicksand's: the still frame, then the rest of its ripple loop.
 	QUICKSAND = 118,
 	QUICKSAND_2 = 119, # To 125
-	BUMPER = 110, BUMPER_LIT, # Columns 112-117 are kept for more bumper art
+	BUMPER = 110, # Lit, it shows BUMPER_LIT_ART. Columns 111-117 are kept for more bumper art
 	# Metal bars, BARS_PIECES frames: BARS plus a mask of the sides with bars next door (1 up,
 	# 2 right, 4 down, 8 left), each drawn with bars along its other sides (bars_frame).
 	BARS = 86, # To 101
@@ -141,10 +141,10 @@ enum Frame {
 }
 const BARS_PIECES := 16
 # Pixels thick the barrier along a cage's outside edge is, inside the edge cell. Thin, rather
-# than following the art (whose front and back fences are 8 px tall), so a one-cell cage
+# than following the art (whose front and back fences are 10 px tall), so a one-cell cage
 # still has room in it for an enemy's feet.
 const BARS_WALL := 2.0
-const BARS_FRONT_HEIGHT := 8 # Pixels at the bottom of a bars frame its front fence takes up
+const BARS_FRONT_HEIGHT := 10 # Pixels at the bottom of a bars frame its front fence takes up
 # The sides of a cell, in the order of the bars mask's bits.
 const SIDES: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 # Each arrow launcher's frame -> the way it shoots (a Direction).
@@ -290,6 +290,9 @@ const SQUISH_TIME := 0.5
 const BUMPER_RADIUS := 9.0
 const BUMPER_TOUCH_SLACK := 1.0
 const BUMPER_LIT_TIME := 0.2
+# A lit bumper's glow spills past its cell, so its art is a picture of its own (28 px square,
+# shown over the cell's middle) rather than a frame.
+const BUMPER_LIT_ART := preload("res://assets/sprites/tiles/bumper_lit.png")
 const BUMPER_MAX_BODIES := 8
 const BUMPER_SPARK := Color(1.0, 0.85, 0.4)
 # Pixels a body's feet must have moved the frame before it hit a bumper for it to count as
@@ -1396,15 +1399,18 @@ func _bump(body: CharacterBody2D, cell: Vector2i) -> void:
 		player.knockback_into_pits = true # A bumper can bounce them into a pit
 	else:
 		(body as Enemy).knockback = away * Tuning.bumper_enemy_knockback
-	_squish(cell, -away, true, Frame.BUMPER_LIT)
+	_squish(cell, -away, true)
 	var lit: Sprite2D = _squishes[cell]
+	lit.region_enabled = false
+	lit.texture = BUMPER_LIT_ART
 	lit.create_tween().tween_callback(_unlight.bind(lit)).set_delay(BUMPER_LIT_TIME)
 	Juice.burst(self, _centre(cell) + away * BUMPER_RADIUS, BUMPER_SPARK, 6, 50.0, away, 1.0, 0.25)
 	Juice.play(_sounds.bump, 0.1)
 
 # A bumper's springing sprite goes back to its resting art.
 func _unlight(sprite: Sprite2D) -> void:
-	sprite.region_rect = Rect2(Frame.BUMPER * Room.CELL_SIZE, 0, Room.CELL_SIZE, Room.CELL_SIZE)
+	sprite.texture = TEXTURE # _squish left its region on the resting frame
+	sprite.region_enabled = true
 
 # The bumpers' cells, for the tests.
 func bumper_cells() -> Array[Vector2i]:
@@ -1447,18 +1453,16 @@ func _travel_direction(body: Node2D, cell: Vector2i, feet: Vector2) -> Vector2:
 
 # The teleporter on `cell` squashes along `travel`, pushed the way it was entered, and
 # springs back; the square it sends to (`entered` false) stretches out the same way, as
-# if pushed out of. Shown on a sprite over the cell, which isn't drawn meanwhile, drawn with
-# `frame` (a bumper lights up) or, if it's -1, with what the cell is painted.
-func _squish(cell: Vector2i, travel: Vector2, entered: bool, frame := -1) -> void:
+# if pushed out of. Shown on a sprite over the cell, which isn't drawn meanwhile.
+# Bumpers spring the same way (_bump).
+func _squish(cell: Vector2i, travel: Vector2, entered: bool) -> void:
 	if _squishes.has(cell): # Still springing back from the last one
 		var old: Sprite2D = _squishes[cell]
 		old.queue_free()
-	if frame < 0:
-		frame = painted(cell)
 	var sprite := Sprite2D.new()
 	sprite.texture = TEXTURE
 	sprite.region_enabled = true
-	sprite.region_rect = Rect2(frame * Room.CELL_SIZE, 0, Room.CELL_SIZE, Room.CELL_SIZE)
+	sprite.region_rect = Rect2(painted(cell) * Room.CELL_SIZE, 0, Room.CELL_SIZE, Room.CELL_SIZE)
 	var home := map_to_local(cell)
 	sprite.position = home
 	add_child(sprite)
