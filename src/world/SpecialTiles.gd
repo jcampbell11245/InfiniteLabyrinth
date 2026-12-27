@@ -1797,7 +1797,7 @@ func _update_launchers(delta: float) -> void:
 	_launch_left -= delta
 	if _launch_left > 0:
 		return
-	# A short interval set in the debug menu mustn't shoot every frame.
+	# A very short interval mustn't shoot every frame.
 	_launch_left = maxf(_launch_left + Tuning.launcher_interval, delta)
 	for cell: Vector2i in _launchers:
 		_launch(cell)

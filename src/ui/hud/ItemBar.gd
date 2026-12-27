@@ -127,7 +127,7 @@ func _on_item_refused(slot: int) -> void:
 	_refused_tween.tween_method(_set_refused, 1.0, 0.0, REFUSE_TIME)
 	Juice.play(_refused_sound, 0.06, REFUSED_PITCH)
 
-# Changing the box count from the debug menu (F2) keeps the highlight on a box that exists.
+# Changing the box count (Tuning.item_slots) keeps the highlight on a box that exists.
 func _on_tuning_changed(key: String) -> void:
 	if key == "item_slots":
 		Game.cycle_item(0)
