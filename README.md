@@ -16,6 +16,10 @@ Each floor is a 5×6 grid of rooms between a start room and an end room. Three k
 hold keys that open the end room, and a chest also releases an hourglass that adds 30
 seconds to the level timer; a boss waits behind a door in the start room.
 
+Many rooms lock their doors until you clear them. The door you came in by stays unlocked for
+good, so you can always go back that way, and coming in by another side unlocks that door too.
+(The tutorial's rooms lock every door until the lesson is done.)
+
 **There's no health: you have time.** Each floor starts with a time limit (longer with the
 Time upgrade). Getting hit takes time off it, more for harder hits, and the run ends when
 it reaches 0:00. The clock stands still in the start and end rooms. The merchant's

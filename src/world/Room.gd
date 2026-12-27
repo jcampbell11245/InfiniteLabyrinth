@@ -6,7 +6,9 @@ extends Node2D
 # movement tiles and teleporters are on its SpecialTiles layer, if it has one, which runs
 # them itself.
 # While playing it fades with the player's room changes and draws its doors: closed at the
-# dungeon edge, locked while the player clears it, opened once it's cleared.
+# dungeon edge, locked while the player clears it, opened once it's cleared. A door the player
+# has come in by stays unlocked for good, so they can always go back that way (not in the
+# tutorial, whose lessons need them to stay).
 #
 # Cells are TileMap coordinates. The floor is floor_size cells square, starting at cell 9 on
 # both axes (9..21 for the usual 13x13 floor, 9..17 for the boss room's 9x9), and the doors
@@ -143,6 +145,8 @@ var player_active := true # False while the player is down a pitfall; enemies wa
 var locked := false # Lock tiles have been drawn (first time the player enters)
 var faded_out := true
 var doors: Array[bool] = [true, true, true, true] # Open state, indexed by Door
+# Doors the player has come in by, indexed by Door: these never lock again (enter_by).
+var entered_doors: Array[bool] = [false, false, false, false]
 var visited := false # The player has been in this room
 var marked := false # A metal detector has shown it on the minimap (Items)
 var _forced_open := false # A skeleton key opened its locked doors (Items)
@@ -322,7 +326,28 @@ func is_key_room() -> bool:
 # True while the room's open doorways are locked until it's cleared. Doors shut at the
 # dungeon's edge don't count, and neither does the end room's key gate.
 func has_locked_doors() -> bool:
-	return locked && (completion_criteria != "none" || _held_shut) && !is_cleared() && doors.has(true)
+	return locked && (completion_criteria != "none" || _held_shut) && !is_cleared() && _any_door_locks()
+
+# True for an open doorway that's shut while the room is locked: any but those the player
+# has come in by.
+func _locks_shut(door: Door) -> bool:
+	return doors[door] && !entered_doors[door]
+
+func _any_door_locks() -> bool:
+	for door: Door in door_cells:
+		if _locks_shut(door):
+			return true
+	return false
+
+# The player is walking in by `door`: it stays unlocked from now on, cleared or not. Call it
+# before Game.room_entered, which locks the rest.
+func enter_by(door: Door) -> void:
+	if Overworld.tutorial || entered_doors[door]:
+		return
+	var was_shut := has_locked_doors() && doors[door]
+	entered_doors[door] = true
+	if was_shut:
+		_draw_unlocked_door(door)
 
 # Opens the locked doors as if the room had been cleared (a skeleton key), with the same
 # sound and dust. Its enemies stay, and its switches still work, but change nothing.
@@ -641,11 +666,12 @@ func _refresh_doors() -> void:
 			_key_gate = null
 	if is_cleared():
 		_draw_unlocked_doors()
-		if locked && !_was_cleared:
+		if locked && !_was_cleared && _any_door_locks():
 			_celebrate_unlock()
 	_was_cleared = is_cleared()
 
-# The payoff for clearing a locked room: a heavy unlock sound, a thud and dust at each door.
+# The payoff for clearing a locked room: a heavy unlock sound, a thud and dust at each door
+# that was locked.
 func _celebrate_unlock() -> void:
 	var sound := AudioStreamPlayer.new()
 	sound.bus = &"SFX"
@@ -659,7 +685,7 @@ func _celebrate_unlock() -> void:
 	Juice.shake(Juice.SHAKE_MEDIUM)
 	var cells := door_cells
 	for door: Door in cells:
-		if doors[door]:
+		if _locks_shut(door):
 			var at := tiles.to_global(tiles.map_to_local(cells[door]))
 			Juice.burst(self, at, Color(0.75, 0.7, 0.6), 12, 50.0, Vector2.ZERO, 2.5, 0.6)
 
@@ -710,7 +736,8 @@ func _open_side_doorways() -> void:
 				top_walls.erase_cell(0, cell)
 
 # Lock tiles differ by what clears the room: switches or enemies. Closed doors are
-# redrawn over them straight after, except on the Locks layer.
+# redrawn over them straight after, except on the Locks layer. Doors the player has come in
+# by are left open.
 func _draw_locks() -> void:
 	var switches := completion_criteria == "switches" || _held_shut
 	if !switches && !(completion_criteria in ["enemies", "marked"]):
@@ -722,39 +749,41 @@ func _draw_locks() -> void:
 		var lock_cells := floor2_lock_cells
 		for door: Door in lock_cells:
 			for cell: Vector2i in lock_cells[door]:
-				if doors[door]:
+				if _locks_shut(door):
 					locks.set_cell(0, cell, source, Vector2i.ZERO)
 				source += 1
 		return
 	var cells := door_cells
-	tiles.set_cell(0, cells[Door.TOP], 21 if switches else 20, Vector2i.ZERO)
-	locks.set_cell(0, cells[Door.LEFT], 1 if switches else 0, Vector2i.ZERO)
-	locks.set_cell(0, cells[Door.LEFT] + Vector2i.UP, 5 if switches else 4, Vector2i.ZERO)
-	tiles.set_cell(0, cells[Door.BOTTOM], 18, Vector2i.ZERO)
-	locks.set_cell(0, cells[Door.RIGHT], 2 if switches else 3, Vector2i.ZERO)
-	locks.set_cell(0, cells[Door.RIGHT] + Vector2i.UP, 6 if switches else 7, Vector2i.ZERO)
+	if !entered_doors[Door.TOP]:
+		tiles.set_cell(0, cells[Door.TOP], 21 if switches else 20, Vector2i.ZERO)
+	if !entered_doors[Door.LEFT]:
+		locks.set_cell(0, cells[Door.LEFT], 1 if switches else 0, Vector2i.ZERO)
+		locks.set_cell(0, cells[Door.LEFT] + Vector2i.UP, 5 if switches else 4, Vector2i.ZERO)
+	if !entered_doors[Door.BOTTOM]:
+		tiles.set_cell(0, cells[Door.BOTTOM], 18, Vector2i.ZERO)
+	if !entered_doors[Door.RIGHT]:
+		locks.set_cell(0, cells[Door.RIGHT], 2 if switches else 3, Vector2i.ZERO)
+		locks.set_cell(0, cells[Door.RIGHT] + Vector2i.UP, 6 if switches else 7, Vector2i.ZERO)
 
 func _draw_unlocked_doors() -> void:
+	for door: Door in door_cells:
+		if doors[door]:
+			_draw_unlocked_door(door)
+
+func _draw_unlocked_door(door: Door) -> void:
 	var locks: TileMap = get_node_or_null("Locks")
 	if _floor2_doors:
 		if locks != null:
-			var lock_cells := floor2_lock_cells
-			for door: Door in lock_cells:
-				if doors[door]:
-					for cell: Vector2i in lock_cells[door]:
-						locks.erase_cell(0, cell)
+			for cell: Vector2i in floor2_lock_cells[door]:
+				locks.erase_cell(0, cell)
 		return
-	var cells := door_cells
-	if doors[Door.TOP]:
-		tiles.set_cell(0, cells[Door.TOP], 1, Vector2i.ZERO)
-	if doors[Door.LEFT]:
-		locks.set_cell(0, cells[Door.LEFT], 8, Vector2i.ZERO)
-		locks.set_cell(0, cells[Door.LEFT] + Vector2i.UP, 8, Vector2i.ZERO)
-	if doors[Door.BOTTOM]:
-		tiles.set_cell(0, cells[Door.BOTTOM], 16, Vector2i.ZERO)
-	if doors[Door.RIGHT]:
-		locks.set_cell(0, cells[Door.RIGHT], 8, Vector2i.ZERO)
-		locks.set_cell(0, cells[Door.RIGHT] + Vector2i.UP, 8, Vector2i.ZERO)
+	var cell: Vector2i = door_cells[door]
+	match door:
+		Door.TOP: tiles.set_cell(0, cell, 1, Vector2i.ZERO)
+		Door.BOTTOM: tiles.set_cell(0, cell, 16, Vector2i.ZERO)
+		_:
+			locks.set_cell(0, cell, 8, Vector2i.ZERO)
+			locks.set_cell(0, cell + Vector2i.UP, 8, Vector2i.ZERO)
 
 # --- Signals ---
 
@@ -776,8 +805,9 @@ func _on_room_entered(id: int) -> void:
 		_kill_streak = 0
 		visited = true
 
-	# Lock the doors the first time the player comes in.
-	if id == room_id && !locked && get_node_or_null("Locks") != null:
+	# Lock the doors the first time the player comes in, and each time they come back to a
+	# room they left uncleared, whose locks were lifted behind them (_on_fade_finished).
+	if id == room_id && (!locked || !is_cleared()) && get_node_or_null("Locks") != null:
 		locked = true
 		_draw_locks()
 	_refresh_doors()
@@ -788,6 +818,10 @@ func _on_room_entered(id: int) -> void:
 func _on_fade_finished(anim_name: StringName) -> void:
 	if anim_name != "FadeOut":
 		return
+	# Locks are solid from outside too, so they lift while the player is away: they can come
+	# back in by any side.
+	if has_locked_doors():
+		_draw_unlocked_doors()
 	for child in get_children():
 		var enemy := child as Enemy
 		if enemy != null && !enemy.is_queued_for_deletion():

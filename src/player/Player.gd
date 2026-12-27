@@ -1307,14 +1307,16 @@ func end_transition() -> void:
 
 # Global centre of the doorway the player is walking out through, picked by direction.
 func _doorway_centre() -> Vector2:
-	var door: Room.Door
-	match direction:
-		Direction.RIGHT: door = Room.Door.RIGHT
-		Direction.LEFT: door = Room.Door.LEFT
-		Direction.UP: door = Room.Door.TOP
-		_: door = Room.Door.BOTTOM
 	var room := Game.room_by_id(current_room)
-	return room.tiles.to_global(room.tiles.map_to_local(room.door_cells[door]))
+	return room.tiles.to_global(room.tiles.map_to_local(room.door_cells[_door_towards(direction)]))
+
+# The door on the `towards` (Direction) side of a room.
+func _door_towards(towards: String) -> Room.Door:
+	match towards:
+		Direction.RIGHT: return Room.Door.RIGHT
+		Direction.LEFT: return Room.Door.LEFT
+		Direction.UP: return Room.Door.TOP
+	return Room.Door.BOTTOM
 
 # Keeps the auto-walk going through a doorway. Sliding into the frame zeroes the velocity,
 # which would leave the player stuck there, so it is set afresh every frame: full speed
@@ -1335,6 +1337,8 @@ func _set_arches_in_front(in_front: bool) -> void:
 func _on_room_detector_area_entered(area: Area2D) -> void:
 	current_room = area.get_parent().room_id
 	_entered_at = global_position + FEET
+	if _door_lane != null: # Null if they came some other way (the boss door)
+		Game.room_by_id(current_room).enter_by(_door_towards(Direction.from_vector(-Direction.to_vector(direction))))
 	auto_walking = false
 	_door_lane = null
 	_set_arches_in_front(false)
