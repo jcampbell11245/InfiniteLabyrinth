@@ -24,7 +24,7 @@
 
 [node name="Gavin16" type="Node2D" unique_id=697913893]
 script = ExtResource("1_2htkw")
-completion_criteria = "switches"
+completion_criteria = "enemies"
 enemy_count = 4
 brightness = 0.25
 difficulty = 3
