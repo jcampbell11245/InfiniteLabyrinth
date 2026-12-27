@@ -26,7 +26,6 @@ line in `assets/sfx/SOURCE.txt`.
 | Name | Used for | Preview |
 | --- | --- | --- |
 | `assets/sprites/tiles/special_tiles.png` frame 8 (`SLICK`) | Slick (icy) floor | ![slick](docs/pending_assets/tile_slick.png) |
-| `assets/sprites/traps/laser_spinner.png` | The laser spinner's post ([LaserSpinner.tscn](src/objects/LaserSpinner.tscn)), drawn by script. The bar itself is drawn in code | ![spinner](docs/pending_assets/trap_laser_spinner.png) |
 | `special_tiles.png` frames 110-111 (`BUMPER`, `BUMPER_LIT`) | Bumper, drawn by script: resting, and lit for a moment after something bounces off it | ![bumper](docs/pending_assets/tile_bumper.png) |
 | `assets/sprites/traps/spike_slider.png` | The spike slider's spiked block ([SpikeSlider.tscn](src/objects/SpikeSlider.tscn)), drawn by script. One sprite, never flipped or turned as it changes direction | ![spike slider](docs/pending_assets/trap_spike_slider.png) |
 | `special_tiles.png` frames 82-85 (`LAUNCHER_*`) | Arrow launchers, drawn by script: the slot in the wall behind the cell, shooting up, down, left, right. Their arrows reuse the player's arrow sprite (`TrapArrow.tscn`) | ![launcher](docs/pending_assets/tile_arrow_launcher.png) |
