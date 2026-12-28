@@ -152,6 +152,42 @@ func _swap() -> void:
 
 # --- Being hit ---
 
+# It's tall, so standing below a wall its top reaches nearly to the wall's far side, where a
+# sword, spin or shot would touch it. Hits only count if nothing solid is between them and
+# its base, judged on the floor (where whoever swung or fired stood), not at sprite height.
+func _on_hurtbox_area_shape_entered(area_id: RID, area: Area2D, area_shape: int, self_shape: int) -> void:
+	if !_reached_by(area):
+		return
+	super._on_hurtbox_area_shape_entered(area_id, area, area_shape, self_shape)
+
+func _reached_by(area: Area2D) -> bool:
+	# The middle of the player's collision box: Player.FEET is a pixel or two lower, which is
+	# inside a wall they're pressed against from above.
+	var feet := (player.get_node("CollisionShape2D") as Node2D).global_position
+	match String(area.name):
+		"Hitbox":
+			return _reached_by_swing(feet, player.direction)
+		"SpinHitbox":
+			return _reached_from(feet)
+		"ArrowHitbox", "ProjectileHitbox": # Shots fly at the height of the player's middle
+			return _reached_from(area.global_position + feet - player.global_position)
+	return true
+
+# A swing goes straight ahead of the player, then across to it. A straight line would let a
+# swing into the side of a wall past the wall's corner.
+func _reached_by_swing(from: Vector2, facing: String) -> bool:
+	var base := feet_position()
+	var level := Vector2(from.x, base.y) if Direction.to_vector(facing).x == 0 else Vector2(base.x, from.y)
+	return !room.nav().blocks_sight(room.to_local(level)) \
+		&& room.nav().has_line_of_sight(room.to_local(from), room.to_local(level)) && _reached_from(level)
+
+func _reached_from(from: Vector2) -> bool:
+	return room.nav().has_line_of_sight(room.to_local(from), room.to_local(feet_position()))
+
+func hurt_by_blast(from: Vector2, amount: float) -> void:
+	if _reached_from(from):
+		super.hurt_by_blast(from, amount)
+
 # One sword swing, or one spin, takes one hit. Its invincibility after a hit is shorter than
 # either, so the blade, still out, would hit it again as it wore off; this remembers which
 # swing and spin (by the physics frame each started on) last landed and ignores them after.

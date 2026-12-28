@@ -200,6 +200,10 @@ func has_line_of_sight(from: Vector2, to: Vector2) -> bool:
 			return false
 	return true
 
+# True when `point` (room-local) is in a cell that blocks sight: a wall or a stalagmite.
+func blocks_sight(point: Vector2) -> bool:
+	return _sight_blocked.has(_cell_of(point))
+
 # True when feet at `a` could walk to `b` (room-local pixels): both on the same stretch of
 # floor, not cut apart by pits, walls, rocks or bars. A point over a pit edge or a rock counts
 # as the open cell nearest it; one with no open floor near it is never on the same island.

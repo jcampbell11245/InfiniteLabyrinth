@@ -4,6 +4,10 @@
 
 ## Fixed
 
+- Servers could be hit through walls. A server is tall enough that its top reaches nearly to
+  the far side of a wall above it, so a sword, spin or shot on the other side touched it, and
+  blasts didn't look for walls at all. A hit now needs a clear way along the floor to the
+  server's base (`Server._reached_by`).
 - The player could walk past a pit by hugging the wall above or below it. A pit's collision
   stops short of its edges so the ledge drawn there can be stood on, but it did so against
   walls too, leaving a strip as deep as the player's feet. The same strip ran above and below

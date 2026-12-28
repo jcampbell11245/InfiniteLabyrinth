@@ -91,6 +91,99 @@ func test_one_spin_hits_it_once() -> void:
 	expect_equal(server.health, after_one, "the same spin doesn't hit it again")
 	expect(after_one > 0, "and it's still standing after one spin")
 
+# --- Walls between it and a hit ---
+
+# A room with one server and `walls` cells of inner wall.
+func boot_walled(walls: Array[Vector2i]) -> Server:
+	var design := RoomDesign.new()
+	design.set_object(SERVER_AT, "server")
+	for wall in walls:
+		design.set_cell(wall, RoomDesign.Cell.INNER_WALL)
+	var room := await boot_design(design)
+	autoload("Tuning").freeze_enemies = false # A frozen enemy's hurtbox is off
+	var server := find_server(room)
+	server.apply_tuning()
+	return server
+
+# Puts the player on floor cell `index`, pressed `towards` as far as they'll go, facing `facing`.
+func stand(index: Vector2i, towards: Vector2, facing: String) -> void:
+	var player: Player = autoload("Game").player
+	var room: Room = autoload("Game").room_by_id(Overworld.TEST_ROOM_ID)
+	player.global_position = room.to_global(RoomDesign.cell_centre(index)) - Player.FEET
+	player.force_update_transform()
+	player.move_and_collide(towards * Room.CELL_SIZE)
+	player.direction = facing
+	for i in 3:
+		await tree.physics_frame
+
+# True if a real swing by the player where they stand hurts `server`.
+func swing_hurts(server: Server) -> bool:
+	var player: Player = autoload("Game").player
+	while !player.can_swing(): # Done with the last swing
+		await tree.physics_frame
+	server.health = 3.0 # So it never breaks
+	var before := server.health
+	Input.action_press("melee_attack")
+	await tree.physics_frame
+	await tree.physics_frame
+	Input.action_release("melee_attack")
+	await wait_real(0.5)
+	return server.health < before
+
+func spin_hurts(server: Server) -> bool:
+	server.health = 3.0
+	var before := server.health
+	autoload("Game").player._start_spin()
+	await wait_real(0.5)
+	return server.health < before
+
+const ABOVE := SERVER_AT + Vector2i.UP
+
+func test_sword_and_spin_dont_reach_it_through_a_wall() -> void:
+	var server := await boot_walled([ABOVE])
+	await stand(ABOVE + Vector2i.UP, Vector2.DOWN, Direction.DOWN)
+	expect(!await swing_hurts(server), "a swing down onto the wall above it")
+	expect(!await spin_hurts(server), "a spin above the wall")
+	await stand(ABOVE + Vector2i.LEFT, Vector2.RIGHT, Direction.RIGHT)
+	expect(!await swing_hurts(server), "a swing into the side of the wall above it")
+
+func test_sword_still_hits_it_with_a_wall_behind() -> void:
+	var server := await boot_walled([ABOVE, ABOVE + Vector2i.LEFT, ABOVE + Vector2i.RIGHT])
+	await stand(SERVER_AT + Vector2i.LEFT, Vector2.UP, Direction.RIGHT) # Hugging the wall
+	expect(await swing_hurts(server), "from its left")
+	await stand(SERVER_AT + Vector2i.DOWN, Vector2.UP, Direction.UP)
+	expect(await swing_hurts(server), "from below")
+	expect(await spin_hurts(server), "a spin from below")
+
+func test_sword_hits_it_with_no_wall_about() -> void:
+	var server := await boot_walled([])
+	await stand(ABOVE, Vector2.DOWN, Direction.DOWN)
+	expect(await swing_hurts(server), "a swing down from above")
+
+# Fires an arrow right across column SERVER_AT.x, shot by a player with their feet at the
+# bottom of row `row` (or the top, if `high`). True if it hurt `server`.
+func arrow_hurts(server: Server, row: int, high := false) -> bool:
+	var before := server.health
+	var player: Player = autoload("Game").player
+	await stand(Vector2i(SERVER_AT.x - 3, row), Vector2.UP if high else Vector2.DOWN, Direction.RIGHT)
+	player._fire_arrow(false)
+	await wait_real(0.8)
+	return server.health < before
+
+func test_arrows_past_the_far_side_of_a_wall_miss_it() -> void:
+	var server := await boot_walled([ABOVE, ABOVE + Vector2i.LEFT, ABOVE + Vector2i.LEFT * 2,
+		ABOVE + Vector2i.LEFT * 3, ABOVE + Vector2i.LEFT * 4])
+	expect(!await arrow_hurts(server, ABOVE.y - 1), "along the top of the wall")
+	expect(await arrow_hurts(server, SERVER_AT.y, true), "along the bottom of the wall")
+
+func test_blasts_dont_reach_it_through_a_wall() -> void:
+	var server := await boot_walled([ABOVE])
+	var before := server.health
+	server.hurt_by_blast(server.feet_position() + Vector2(0, -40), 1.0)
+	expect_equal(server.health, before, "from above the wall")
+	server.hurt_by_blast(server.feet_position() + Vector2(-20, 0), 1.0)
+	expect(server.health < before, "from beside it")
+
 func test_attack_boost_inside_its_circle_only() -> void:
 	var room := await boot_server("attack")
 	refresh(room)
