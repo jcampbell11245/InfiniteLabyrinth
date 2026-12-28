@@ -49,7 +49,8 @@ const PITFALL_EDGES := {
 }
 # How far a pit's collision is pulled in from each side that borders floor, in pixels, so
 # the ledge art drawn over the pit's edge counts as ground. The top is the deepest because
-# the cliff face fills most of the top of a pit cell.
+# the cliff face fills most of the top of a pit cell. Sides against something solid aren't
+# pulled in (_has_ledge), or the player could walk round the pit by hugging the wall.
 const PIT_INSET_TOP := 12.0
 const PIT_INSET_SIDE := 4.0
 const PIT_INSET_BOTTOM := 4.0
@@ -212,6 +213,7 @@ func close_door(door: Door) -> void:
 	# The end room's top door is the key gate, which opens later, so it keeps its detector.
 	if !(room_id == Constants.END_ROOM && door == Door.TOP):
 		_detectors.erase_cell(0, door_cells[door])
+	_trim_pitfall_collision() # The doorway is wall now, so a pit beside it loses its ledge
 	_refresh_doors()
 
 # Blocks the end room's top door. The gate tile has no collision of its own, so this
@@ -533,8 +535,8 @@ func _add_pitfall_edges() -> void:
 		else:
 			add_child(layer)
 
-# Swaps every pit cell for a tile whose collision stops short of the sides that border
-# floor, by the PIT_INSET amounts. Pit tiles all look the same (plain black), so only the
+# Swaps every pit cell for a tile whose collision stops short of the sides that have a
+# ledge, by the PIT_INSET amounts. Pit tiles all look the same (plain black), so only the
 # collision changes.
 func _trim_pitfall_collision() -> void:
 	if get_node_or_null("Pitfalls") == null:
@@ -542,16 +544,31 @@ func _trim_pitfall_collision() -> void:
 	var masks := {}
 	for cell: Vector2i in pitfalls.get_used_cells(0):
 		var mask := 0
-		if !_is_pit(cell + Vector2i.UP): mask |= 1
-		if !_is_pit(cell + Vector2i.RIGHT): mask |= 2
-		if !_is_pit(cell + Vector2i.DOWN): mask |= 4
-		if !_is_pit(cell + Vector2i.LEFT): mask |= 8
+		if _has_ledge(cell + Vector2i.UP): mask |= 1
+		if _has_ledge(cell + Vector2i.RIGHT): mask |= 2
+		if _has_ledge(cell + Vector2i.DOWN): mask |= 4
+		if _has_ledge(cell + Vector2i.LEFT): mask |= 8
 		masks[cell] = mask
 	for cell: Vector2i in masks:
 		pitfalls.set_cell(0, cell, 0, Vector2i.ZERO, _trimmed_pit_tile(masks[cell]))
 
-# The alternative of pit source 0 trimmed for `mask` (1 top, 2 right, 4 bottom, 8 left
-# open). Rooms share the pit TileSet, so each one is made once and remembered on it.
+# True if a pit has a ledge to stand on along its side facing `neighbour`: that's floor or an
+# open doorway, not more pit or anything solid (a wall, inner wall, stalagmite or metal bars).
+func _has_ledge(neighbour: Vector2i) -> bool:
+	if !_on_floor(neighbour):
+		var door: Variant = door_cells.find_key(neighbour)
+		return door != null && doors[door]
+	if _is_pit(neighbour):
+		return false
+	for layer_name: String in ["InnerWalls", "Stalagmites"]:
+		var layer: TileMap = get_node_or_null(layer_name)
+		if layer != null && layer.get_cell_source_id(0, neighbour) != -1:
+			return false
+	var special := _special_tiles()
+	return special == null || !SpecialTiles.is_bars(special.painted(neighbour))
+
+# The alternative of pit source 0 trimmed for `mask` (the sides with a ledge: 1 top,
+# 2 right, 4 bottom, 8 left). Rooms share the pit TileSet, so each one is made once and remembered on it.
 func _trimmed_pit_tile(mask: int) -> int:
 	var tile_set := pitfalls.tile_set
 	var made: Dictionary = tile_set.get_meta("trimmed_pits", {})

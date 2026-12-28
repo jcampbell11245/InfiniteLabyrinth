@@ -4,6 +4,11 @@
 
 ## Fixed
 
+- The player could walk past a pit by hugging the wall above or below it. A pit's collision
+  stops short of its edges so the ledge drawn there can be stood on, but it did so against
+  walls too, leaving a strip as deep as the player's feet. The same strip ran above and below
+  inner walls, stalagmites and metal bars. Only sides facing floor or an open doorway keep
+  their ledge now (`Room._has_ledge`).
 - Jon12, Gavin13 and Gavin17 had switches but never locked: nothing was set to clear them. They
   now stay locked until every switch is hit.
 - Two tests (the cannon missile's and the ram stick's parry windows) failed when the
