@@ -4,6 +4,10 @@
 
 ## Fixed
 
+- Falling after walking along the top of an inner wall or stalagmite put the player back
+  inside it. Pressed against it their feet are a pixel or two inside its square, so that
+  square was remembered as the last safe floor. The square is now picked by the middle of
+  their collision box, and is never one with a wall or rock on it (`Room.is_safe_ground`).
 - Servers could be hit through walls. A server is tall enough that its top reaches nearly to
   the far side of a wall above it, so a sword, spin or shot on the other side touched it, and
   blasts didn't look for walls at all. A hit now needs a clear way along the floor to the

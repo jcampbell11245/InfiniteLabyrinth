@@ -17,7 +17,6 @@ const ACTION_END_FRAME := {Action.SLASH: 7, Action.SHOOT: 1, Action.DAMAGE: 4}
 const WALK_FIRST_STEP := 1 # Walk frame a walk starts on; frame 0 is the standing pose
 
 # Respawn points sit on the room's floor (Room.floor_rect, in cells of its Tiles map).
-const RESPAWN_PROBE := Vector2(0, 14) # Point below the player's origin that picks the tile
 const RESPAWN_OFFSET := Vector2(0, -5) # Player's origin relative to the respawn tile's centre
 
 # How long enemies stay frozen after the player starts walking through a door, by direction.
@@ -857,7 +856,9 @@ func die() -> void:
 func _update_respawn_point() -> void:
 	var room := Game.room_by_id(current_room)
 	var tiles: TileMap = room.get_node("Tiles")
-	var local := position - room.position + RESPAWN_PROBE
+	# The middle of the collision box, not FEET: pressed against a wall below, FEET is a pixel
+	# or two inside the wall's square, and the player would come back up in the wall.
+	var local := tiles.to_local(($CollisionShape2D as Node2D).global_position)
 	var first := Vector2i.ONE * Room.FLOOR_FIRST
 	var cell := tiles.local_to_map(local).clamp(first, Vector2i.ONE * room.floor_last)
 	# Never on a trap or teleporter: cracked floor in particular would still be a hole.

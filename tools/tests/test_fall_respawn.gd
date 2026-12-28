@@ -99,3 +99,20 @@ func test_safe_floor_in_the_room_is_still_where_they_return() -> void:
 	stand_on(room, Vector2i(9, 6))
 	expect(await fall_and_return(), "went under and came back up")
 	expect_equal(feet_index(room), Vector2i(5, 6), "on the safe floor they last stood on")
+
+# Walking pressed against a wall or rock, the player's feet are a pixel or two inside its square.
+func test_never_come_back_up_inside_a_wall_or_rock() -> void:
+	for kind: RoomDesign.Cell in [RoomDesign.Cell.INNER_WALL, RoomDesign.Cell.STALAGMITE]:
+		var design := RoomDesign.new()
+		design.set_cell(Vector2i(6, 6), kind)
+		var room: Room = await boot_beside_plain_room(design)
+		for side: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var beside := Vector2i(6, 6) + side
+			stand_on(room, beside)
+			player().force_update_transform()
+			player().move_and_collide(Vector2(-side) * Room.CELL_SIZE)
+			await physics_frames(5)
+			player()._fall()
+			expect(await fall_and_return(), "fell and came back up")
+			expect_equal(feet_index(room), beside,
+				"back beside the %s, standing %s of it" % [RoomDesign.Cell.keys()[kind], side])

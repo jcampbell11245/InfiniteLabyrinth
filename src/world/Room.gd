@@ -253,9 +253,12 @@ func is_floor_at(point: Vector2) -> bool:
 func is_inside_floor(point: Vector2) -> bool:
 	return _on_floor(tiles.local_to_map(tiles.to_local(point)))
 
-# True when the player can safely come back up on `cell` after a fall: not on a trap or
-# teleporter (SpecialTiles.is_safe).
+# True when the player can safely come back up on `cell` after a fall: not in an inner wall
+# or stalagmite (which have floor under them), nor on a trap or teleporter
+# (SpecialTiles.is_safe).
 func is_safe_ground(cell: Vector2i) -> bool:
+	if _is_wall_or_rock(cell):
+		return false
 	var special := _special_tiles()
 	return special == null || special.is_safe(cell)
 
@@ -558,17 +561,22 @@ func _has_ledge(neighbour: Vector2i) -> bool:
 	if !_on_floor(neighbour):
 		var door: Variant = door_cells.find_key(neighbour)
 		return door != null && doors[door]
-	if _is_pit(neighbour):
+	if _is_pit(neighbour) || _is_wall_or_rock(neighbour):
 		return false
-	for layer_name: String in ["InnerWalls", "Stalagmites"]:
-		var layer: TileMap = get_node_or_null(layer_name)
-		if layer != null && layer.get_cell_source_id(0, neighbour) != -1:
-			return false
 	var special := _special_tiles()
 	return special == null || !SpecialTiles.is_bars(special.painted(neighbour))
 
+# An inner wall or a stalagmite stands on `cell`.
+func _is_wall_or_rock(cell: Vector2i) -> bool:
+	for layer_name: String in ["InnerWalls", "Stalagmites"]:
+		var layer: TileMap = get_node_or_null(layer_name)
+		if layer != null && layer.get_cell_source_id(0, cell) != -1:
+			return true
+	return false
+
 # The alternative of pit source 0 trimmed for `mask` (the sides with a ledge: 1 top,
-# 2 right, 4 bottom, 8 left). Rooms share the pit TileSet, so each one is made once and remembered on it.
+# 2 right, 4 bottom, 8 left). Rooms share the pit TileSet, so each one is made once and
+# remembered on it.
 func _trimmed_pit_tile(mask: int) -> int:
 	var tile_set := pitfalls.tile_set
 	var made: Dictionary = tile_set.get_meta("trimmed_pits", {})
