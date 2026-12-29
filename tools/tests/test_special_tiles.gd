@@ -987,6 +987,23 @@ func test_simon_order_is_shown_again_when_idle() -> void:
 		if layer(room).simon_state() != SpecialTiles.Simon.WAITING:
 			break
 
+# A lit tile's glow is drawn above the cave's darkness, so one left on shows in the void
+# beside whichever room the player went to.
+func test_simon_glow_goes_out_when_the_player_leaves() -> void:
+	var tiles: Array[Vector2i] = [Vector2i(3, 3), Vector2i(5, 3), Vector2i(7, 3)]
+	var room: Room = await boot_simon_room(tiles)
+	autoload("Tuning").simon_flash_time = 5.0 # Still lit as the player goes
+	var glows: Array = layer(room)._simon_glows.values()
+	var is_lit := func(glow: Sprite2D) -> bool: return glow.visible
+	for i in 60:
+		if glows.any(is_lit):
+			break
+		await physics_frames(1)
+	expect(glows.any(is_lit), "a tile glows while the order is shown")
+	player().in_transition = true
+	await physics_frames(2)
+	expect(!glows.any(is_lit), "no tile glows once the player is on their way out")
+
 func test_simon_tiles_do_nothing_outside_a_switch_room() -> void:
 	var design := RoomDesign.new()
 	design.clear_by = "none"

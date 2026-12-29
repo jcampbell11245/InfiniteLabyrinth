@@ -785,7 +785,9 @@ func _add_bars_body(cell: Vector2i) -> void:
 func _physics_process(delta: float) -> void:
 	var player := Game.player
 	if player == null || player.current_room != _room.room_id || player.in_transition:
-		_player_here = false
+		if _player_here:
+			_player_here = false
+			_hide_simon_glows()
 		return
 	if !_player_here:
 		_player_here = true
@@ -1738,6 +1740,12 @@ func _update_simon(delta: float) -> void:
 		var glow: Sprite2D = _simon_glows[cell]
 		glow.visible = _simon == Simon.SHOWING && frame == Frame.SIMON_LIT
 		glow.position = map_to_local(cell)
+
+# The tiles stop updating when the player leaves, and a glow is drawn above the darkness that
+# hides the room they left, so one still lit then would hang in the void beside the next room.
+func _hide_simon_glows() -> void:
+	for glow: Sprite2D in _simon_glows.values():
+		glow.visible = false
 
 # What the Simon says tile `cell`, `i`th in the order, shows now.
 func _simon_frame(cell: Vector2i, i: int) -> int:

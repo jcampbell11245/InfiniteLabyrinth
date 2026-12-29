@@ -4,6 +4,9 @@
 
 ## Fixed
 
+- Leaving a room while a Simon says tile was lit left it glowing in the void beside the next
+  room. A lit tile's glow is drawn above the cave's darkness, and the tiles stop updating once
+  the player leaves, so nothing put it out. Leaving now does (`SpecialTiles._hide_simon_glows`).
 - Falling after walking along the top of an inner wall or stalagmite put the player back
   inside it. Pressed against it their feet are a pixel or two inside its square, so that
   square was remembered as the last safe floor. The square is now picked by the middle of
