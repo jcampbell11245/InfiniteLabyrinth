@@ -90,9 +90,10 @@ func test_inner_walls_block_light() -> void:
 func test_room_brightness_scales_the_cave_light() -> void:
 	await boot_floor()
 	var id := cave_room_id()
+	var room: Room = autoload("Game").room_by_id(id)
+	room.brightness = 1.0 # The floor is random, and some rooms are made darker than 0.5
 	await enter_room(id)
 	var usual := ambient()
-	var room: Room = autoload("Game").room_by_id(id)
 	room.brightness = 0.5
 	await enter_room(Constants.START_ROOM)
 	await enter_room(id)
